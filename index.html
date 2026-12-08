@@ -739,8 +739,28 @@ const setRole=(id,role)=>memberSet(id,{role});
 async function removeMember(id){if(await ask('Toegang van deze gebruiker intrekken?','Intrekken'))AUTH.db.doc('members/'+id).delete().catch(()=>toast('Verwijderen mislukt'))}
 function vBeheer(){
   const act=AUTH.members.filter(m=>m.status==='approved').sort((a,b)=>(b.aangevraagd||0)-(a.aangevraagd||0));
-  return `<div class="mut" style="margin:0 2px 10px">Iedereen die met een toegangscode inlogt, verschijnt hier. Je kan hun rol wijzigen of de toegang intrekken (ze moeten dan opnieuw de code invullen).</div>`+
+  setTimeout(loadCodes,0);
+  return `<div class="card"><b>🔑 Toegangscodes</b><div class="mut" style="margin:2px 0 8px">Wijzig hier de codes waarmee mensen inloggen. Wie al ingelogd is blijft binnen; de nieuwe code geldt voor de volgende keer.</div><div id="codes"><span class="mut">Laden…</span></div></div>
+  <div class="mut" style="margin:0 2px 10px">Iedereen die met een toegangscode inlogt, verschijnt hier. Je kan hun rol wijzigen of de toegang intrekken (ze moeten dan opnieuw de code invullen).</div>`+
   (act.length?act.map(m=>`<div class="card"><div class="row"><div class="col"><b data-uid="${esc(m.id)}">…</b> <span class="badge ${m.role==='beheerder'?'':'b'}">${roleName(m.role)}</span><div class="mut">Sinds ${fmt(m.aangevraagd||Date.now())}${m.id===AUTH.id?' · jij':''}</div></div></div>${m.id===AUTH.id?'':`<div class="row" style="margin-top:8px"><button class="btn sec sm col" onclick="setRole('${m.id}','${m.role==='beheerder'?'medewerker':'beheerder'}')">Maak ${roleName(m.role==='beheerder'?'medewerker':'beheerder').toLowerCase()}</button><button class="btn danger sm" onclick="removeMember('${m.id}')">Intrekken</button></div>`}</div>`).join(''):'<div class="empty">Nog niemand.</div>');
+}
+async function loadCodes(){
+  const box=$('#codes');if(!box)return;
+  try{const {data,error}=await SB.rpc('list_codes');if(error)throw error;
+    const by={};(data||[]).forEach(x=>by[x.role]=x.code);
+    box.innerHTML=[['beheerder','Uitvoerder (beheerder)'],['medewerker','Betonploeg']].map(([k,l])=>`<div class="row" style="margin-top:6px"><div class="col"><div class="mut">${l}</div><b style="font-size:18px;letter-spacing:1px">${esc(by[k]||'–')}</b></div><button class="btn sec sm" onclick="changeCode('${k}','${l}')">Wijzig</button></div>`).join('')}
+  catch(e){box.innerHTML='<span class="mut">Codes laden mislukt. Heb je het bijgewerkte codes.sql uitgevoerd in Supabase? ('+esc((e&&e.message)||'fout')+')</span>'}
+}
+function changeCode(role,label){
+  modal(`<h3 style="margin-top:0">Code wijzigen</h3><div class="mut">${esc(label)}</div><label>Nieuwe code (minstens 4 tekens)</label><input type="text" id="nc" inputmode="text" autocomplete="off"><div id="ncm" class="mut" style="color:var(--err,#c33);margin-top:6px"></div>
+  <div class="row" style="margin-top:14px"><button class="btn sec col" onclick="closeModal()">Annuleer</button><button class="btn col" id="ncs">Opslaan</button></div>`);
+  $('#ncs').onclick=async()=>{const v=$('#nc').value.trim();$('#ncs').disabled=true;
+    try{const {data,error}=await SB.rpc('set_code',{r:role,c:v});if(error)throw error;
+      if(data==='ok'){closeModal();toast('Code gewijzigd');loadCodes();return}
+      $('#ncm').textContent=data==='te kort'?'Minstens 4 tekens.':data==='in gebruik'?'Deze code is al in gebruik voor de andere rol.':'Niet gelukt.'}
+    catch(e){$('#ncm').textContent='Niet gelukt: '+((e&&e.message)||'fout')}
+    $('#ncs').disabled=false};
+  setTimeout(()=>$('#nc')&&$('#nc').focus(),50);
 }
 async function fillNames(){
   const els=[...document.querySelectorAll('[data-uid]')];if(!els.length||!AUTH.user||!AUTH.user.profiles)return;

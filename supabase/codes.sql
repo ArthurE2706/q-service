@@ -45,3 +45,29 @@ grant execute on function public.redeem_code(text, text) to authenticated;
 -- Leden worden voortaan enkel via een code aangemaakt: zelf een lid aanmaken of herstellen kan niet meer.
 drop policy if exists members_insert on public.members;
 drop policy if exists members_update_self on public.members;
+
+-- Codes beheren (alleen beheerders): bekijken en wijzigen via de app.
+create or replace function public.list_codes() returns table(role text, code text)
+  language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_beheer() then raise exception 'niet toegestaan'; end if;
+  return query select a.role, a.code from public.access_codes a order by a.role;
+end $$;
+revoke all on function public.list_codes() from public, anon;
+grant execute on function public.list_codes() to authenticated;
+
+-- Vervangt de code van een rol door een nieuwe. Geeft 'ok', 'te kort', 'in gebruik' of 'ongeldige rol' terug.
+create or replace function public.set_code(r text, c text) returns text
+  language plpgsql security definer set search_path = public as $$
+declare nc text := btrim(coalesce(c,''));
+begin
+  if not public.is_beheer() then raise exception 'niet toegestaan'; end if;
+  if r not in ('beheerder','medewerker') then return 'ongeldige rol'; end if;
+  if length(nc) < 4 then return 'te kort'; end if;
+  if exists (select 1 from public.access_codes where code = nc and role <> r) then return 'in gebruik'; end if;
+  delete from public.access_codes where role = r;
+  insert into public.access_codes(code, role, label) values (nc, r, case r when 'beheerder' then 'Uitvoerder' else 'Betonploeg' end);
+  return 'ok';
+end $$;
+revoke all on function public.set_code(text, text) from public, anon;
+grant execute on function public.set_code(text, text) to authenticated;
