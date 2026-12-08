@@ -50,6 +50,9 @@ De regels worden afgedwongen in de database (zie `supabase/schema.sql`), niet al
 - `supabase/codes.sql`: inloggen met toegangscode
 - `vercel.json`, `manifest.webmanifest`, `icon.svg`: hosting en installeerbaar op het startscherm
 
+## Adressen
+Bij elke foto met locatie zoekt de app automatisch het adres erbij (OpenStreetMap Nominatim, gratis, max. 1 aanvraag per seconde) en bewaart het bij het betonvak. Oudere items krijgen hun adres automatisch achteraf. Bij "Locatie invullen" kan je ook een adres typen. Voor zeer veel gebruik: een eigen geocoder of betaalde dienst nemen (zie het gebruiksbeleid van Nominatim).
+
 ## Bekende beperkingen / volgende stappen
 - Foto's staan (verkleind tot 900 px) in de database. Voor veel volume: verhuizen naar Supabase Storage.
 - Rijtijden zijn geschat (hemelsbreed +30%). Echte rijtijden vragen een routedienst (bv. OpenRouteService of Google Routes).
