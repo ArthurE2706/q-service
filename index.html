@@ -425,6 +425,21 @@ function newProject(){
   $('#pc').onclick=async()=>{const naam=$('#pn').value.trim()||('Project '+new Date().toLocaleDateString('nl-BE'));const p={id:uid(),naam,soort,datum:Date.now(),status:'open',door:AUTH.id};if(soort==='overig')p.label=($('#pl').value||'').trim()||'Andere';closeModal();await putProj(p);openProject(p.id)};
   setTimeout(()=>$('#pn')&&$('#pn').focus(),50);
 }
+function editProject(id){
+  const p=proj(id);if(!p)return;let soort=p.soort;
+  modal(`<h3 style="margin-top:0">Project aanpassen</h3><label>Naam / locatie</label><input type="text" id="en" value="${esc(p.naam)}">
+  <label>Soort project</label><div class="chips" id="es">${SOORTEN.map(([k,l])=>`<button class="chip ${k===soort?'on':''}" data-s="${k}">${l}</button>`).join('')}</div>
+  <div id="el" style="display:${soort==='overig'?'':'none'}"><label>Welk soort werk?</label><input type="text" id="elb" value="${esc(p.label||'')}"></div>
+  <label>Datum</label><input type="text" id="ed" value="${new Date(p.klaarOp||p.datum).toISOString().slice(0,10)}" placeholder="JJJJ-MM-DD">
+  <button class="btn big" style="margin-top:14px" id="esv">Opslaan</button>
+  <div class="row" style="margin-top:10px"><button class="btn sec col" id="ere">${p.status==='klaar'?'Heropenen':'Markeer als klaar'}</button><button class="btn danger col" id="edl">🗑 Verwijderen</button></div>`);
+  document.querySelectorAll('#es .chip').forEach(c=>c.onclick=()=>{soort=c.dataset.s;document.querySelectorAll('#es .chip').forEach(x=>x.classList.toggle('on',x===c));$('#el').style.display=soort==='overig'?'':'none'});
+  $('#esv').onclick=async()=>{const patch={naam:$('#en').value.trim()||p.naam,soort};if(soort==='overig')patch.label=($('#elb').value||'').trim()||'Andere';
+    const dt=new Date($('#ed').value+'T12:00');if(!isNaN(dt)){if(p.status==='klaar')patch.klaarOp=+dt;else patch.datum=+dt}
+    closeModal();await updProj(id,patch);toast('Opgeslagen')};
+  $('#ere').onclick=()=>{closeModal();if(p.status==='klaar')reopen(id);else updProj(id,{status:'klaar',klaarOp:Date.now()})};
+  $('#edl').onclick=async()=>{closeModal();if(await ask('Project en alle foto’s definitief verwijderen?')){const its=RAW.items.filter(i=>i.pid===id);await Promise.all(its.map(i=>delDoc('items/'+i.id)));await delDoc('projects/'+id);toast('Verwijderd')}};
+}
 function finish(id){updProj(id,{status:'klaar',klaarOp:Date.now()});closeModal();waShare(id,true);go('dash')}
 function reopen(id){updProj(id,{status:'open'})}
 async function delProject(id){if(await ask('Project en alle foto’s definitief verwijderen?')){const its=RAW.items.filter(i=>i.pid===id);await Promise.all(its.map(i=>delDoc('items/'+i.id)));await delDoc('projects/'+id);go('projects')}}
@@ -563,7 +578,7 @@ function vDash(){
   return h+[...d].sort((a,b)=>(b.klaarOp||0)-(a.klaarOp||0)).map(p=>{
     const items=[...(p.cores||[]).map(c=>({f:c.foto,c:`Kern ${c.nr} – ${c.type}`})),...(p.vakken||[]).map(v=>({f:v.foto,c:`Betonvak – ${v.taak||'geen taak'}${v.gedaan?' (gedaan)':''}`})),...(p.fotos||[]).map(x=>({f:x.foto,c:x.nota||'Signalisatie'}))];
     const comments=(p.fotos||[]).filter(x=>x.nota).map(x=>`<li>${esc(x.nota)}</li>`).join('');
-    return `<div class="card"><div class="row"><div class="col"><b>${esc(p.naam)}</b> <span class="badge g">✔ Klaar</span><div class="mut">${fmtD(p.klaarOp||p.datum)} · ${items.length} foto’s</div></div><button class="btn sec sm" onclick="reportPdf('${p.id}')">📄 PDF</button><button class="btn wa sm" onclick="waShare('${p.id}')">WhatsApp</button></div>
+    return `<div class="card"><div class="row"><div class="col"><b>${esc(p.naam)}</b> <span class="badge g">✔ Klaar</span><div class="mut">${fmtD(p.klaarOp||p.datum)} · ${items.length} foto’s</div></div><button class="btn sec sm" onclick="reportPdf('${p.id}')">📄 PDF</button><button class="btn wa sm" onclick="waShare('${p.id}')">WhatsApp</button><button class="btn sec sm" onclick="editProject('${p.id}')" aria-label="Project aanpassen">⚙︎</button></div>
     <div class="grid" style="margin-top:10px">${items.slice(0,12).map(i=>`<img src="${i.f}" data-lb data-cap="${esc(i.c)}" loading="lazy">`).join('')}</div><div style="margin-top:6px"><a href="#" onclick="event.preventDefault();openProject('${p.id}')">${items.length>12?`Alle ${items.length} bekijken`:'Project openen'}</a></div>${comments?`<ul class="mut">${comments}</ul>`:''}</div>`}).join('');
 }
 
