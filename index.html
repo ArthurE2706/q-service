@@ -113,7 +113,7 @@ a{color:#2f6f00}
 <script>
 'use strict';
 /* ============ Lokale instellingen (per toestel) ============ */
-const DEFAULT = {projects:[], settings:{startNaam:'Depot Ternat', startLat:50.8667, startLng:4.1667, wa:'', lastType:'Greppel – schraalbeton', lastTaak:'Voegvullen', lastProj:'',lastNaam:'',lastVoeg:'Wegdek',rstart:'07:30',minPerStop:20,speed:50}};
+const DEFAULT = {projects:[], settings:{startNaam:'Depot Ternat', startLat:50.8667, startLng:4.1667, wa:'', lastType:'Greppel', lastTaak:'Voegvullen', lastProj:'',lastNaam:'',lastVoeg:'Wegdek',rstart:'07:30',minPerStop:20,speed:50}};
 let S = JSON.parse(JSON.stringify(DEFAULT));
 let db0=null, saveT=null;
 function idb(){return new Promise((res)=>{try{const r=indexedDB.open('quinten',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}})}
@@ -412,9 +412,10 @@ function vProject(){
   h+=`<div style="margin-top:24px"><button class="btn danger sm" onclick="delProject('${p.id}')">Project verwijderen</button> <button class="btn wa sm" onclick="waShare('${p.id}')">WhatsApp</button> <button class="btn sec sm" onclick="reportPdf('${p.id}')">📄 Rapport (PDF)</button></div>`;
   return h;
 }
-const TYPES=['Greppel – schraalbeton','Greppel – rijke beton','Zandcement','Asfalt (KWS)'];
+const TYPES=['Greppel','Schraalbeton','Rijke beton','Zandcement','Asfalt (KWS)'];
+const curType=()=>TYPES.includes(S.settings.lastType)?S.settings.lastType:TYPES[0];
 function pCores(p){
-  return `<label style="margin-top:0">Type kern</label><div class="chips">${TYPES.map(t=>`<button class="chip ${S.settings.lastType===t?'on':''}" onclick="S.settings.lastType='${t}';save();render()">${t}</button>`).join('')}</div>
+  return `<label style="margin-top:0">Type kern</label><div class="chips">${TYPES.map(t=>`<button class="chip ${curType()===t?'on':''}" onclick="S.settings.lastType='${t}';save();render()">${t}</button>`).join('')}</div>
   <button class="btn big" onclick="addCore('${p.id}')">📷 Foto boorkern + locatie</button>
   <div class="mut" style="margin:6px 2px 12px">Locatie en tijdstip worden automatisch bij de foto bewaard.</div>`+
   (p.cores.length?p.cores.map(c=>`<div class="card"><div class="row"><img class="thumb" src="${c.foto}" data-lb data-cap="Kern ${c.nr} – ${esc(c.type)}"><div class="col"><b>Kern ${c.nr}</b> <span class="badge">${esc(c.type)}</span><div class="mut">${fmt(c.tijd)}${c.lat!=null?'':' · 📍 geen locatie'}</div>${c.lat!=null?`<div class="mut">📍 ${esc(c.adres||c.lat.toFixed(5)+', '+c.lng.toFixed(5))}</div>`:''}</div></div>
@@ -422,7 +423,7 @@ function pCores(p){
 }
 async function addCore(pid){
   const f=await takePhoto();if(!f)return;const g=await ensureLoc(f[0].gps);if(g==='cancel')return;
-  await putItem({id:uid(),pid,kind:'core',foto:f[0].d,type:S.settings.lastType,lat:g?g.lat:null,lng:g?g.lng:null,adres:g?g.adres||null:null,tijd:Date.now(),door:AUTH.id});
+  await putItem({id:uid(),pid,kind:'core',foto:f[0].d,type:curType(),lat:g?g.lat:null,lng:g?g.lng:null,adres:g?g.adres||null:null,tijd:Date.now(),door:AUTH.id});
   fillMissingAdres();toast(g?'Kern bewaard met locatie':'Bewaard – geen locatie gevonden');
 }
 function pVakken(p){
