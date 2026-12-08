@@ -3,5 +3,5 @@
    Zet hier NOOIT de "service_role" sleutel. */
 window.QS_CONFIG = {
   url: '',   // bv. https://abcdefgh.supabase.co
-  anon: ''   // bv. eyJhbGciOi...
+  anon: 'sb_publishable_xFJIZCQlmsA82O5iwe7ysA_wtdlqDCB'   // publieke sleutel (mag in de website)
 };
