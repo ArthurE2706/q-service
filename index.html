@@ -230,6 +230,23 @@ async function revGeo(lat,lng){
   catch(e){GEO.cache[key]=null}
   return GEO.cache[key];
 }
+async function streetGeo(lat,lng){
+  await gslot();
+  try{const r=await fetch(`${NOM}/reverse?format=jsonv2&zoom=17&addressdetails=1&accept-language=nl&lat=${lat}&lon=${lng}`);if(!r.ok)return null;const a=(await r.json()).address||{};
+    const s=a.road||a.pedestrian||a.footway||a.path||a.cycleway||'';if(!s)return null;return{street:s,town:a.village||a.town||a.city||a.municipality||''}}catch(e){return null}
+}
+async function nearStreets(box){
+  box.innerHTML='<span class="mut">📍 Locatie zoeken…</span>';
+  let pos;try{pos=await new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(ok,no,{enableHighAccuracy:true,timeout:15000}):no())}catch(e){box.innerHTML='<span class="mut">Locatie niet beschikbaar. Typ de straat zelf in.</span>';return}
+  const la=pos.coords.latitude,lo=pos.coords.longitude,d=0.0011,dl=d/Math.cos(la*Math.PI/180),seen=new Set(),pts=[[0,0],[d,0],[-d,0],[0,dl],[0,-dl]];
+  box.innerHTML='<span class="mut">Straten in de buurt zoeken…</span>';let n=0;
+  for(const [a,b] of pts){const s=await streetGeo(la+a,lo+b);if(!$('#pn'))return;
+    if(s&&!seen.has(s.street)){seen.add(s.street);const nm=[s.street,s.town].filter(Boolean).join(' ');
+      if(!n)box.innerHTML='';n++;const bt=document.createElement('button');bt.className='chip'+(n===1?' on':'');bt.textContent=(n===1?'📍 ':'')+nm;
+      bt.onclick=()=>{$('#pn').value=nm;box.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===bt))};box.appendChild(bt);
+      if(n===1)$('#pn').value=nm}}
+  if(!n)box.innerHTML='<span class="mut">Geen straat gevonden. Typ de naam zelf in.</span>';
+}
 async function fwdGeo(q){
   await gslot();
   try{for(const cc of ['&countrycodes=be','']){const r=await fetch(`${NOM}/search?format=jsonv2&limit=1&accept-language=nl${cc}&q=${encodeURIComponent(q)}`);if(!r.ok)continue;const j=await r.json();if(j[0])return{lat:+(+j[0].lat).toFixed(6),lng:+(+j[0].lon).toFixed(6),adres:q.trim()}}}catch(e){}
@@ -398,10 +415,12 @@ function pcard(p){const a=p.vakken||[];const d=a.filter(v=>v.gedaan||!v.taak).le
 function openProject(id){const p=proj(id);V.ptab=p.soort==='voegvullen'?'b':'a';go('project',id)}
 function newProject(){
   modal(`<h3 style="margin-top:0">Nieuw project</h3><label>Naam / locatie</label><input type="text" id="pn" placeholder="bv. Dorpsstraat Ophasselt">
+  <div class="chips" id="ns" style="margin-top:8px"><button class="chip" id="nb">📍 Straat waar ik sta</button></div>
   <label>Soort project</label><div class="chips" id="ps">${SOORTEN.map(([k,l],i)=>`<button class="chip ${i?'':'on'}" data-s="${k}">${l}</button>`).join('')}</div>
   <div id="lw" style="display:none"><label>Welk soort werk?</label><input type="text" id="pl" placeholder="bv. Kantstenen, Wegmarkering"></div>
   <button class="btn big" style="margin-top:14px" id="pc">Aanmaken</button>`);
   let soort='boring';
+  $('#nb').onclick=()=>nearStreets($('#ns'));
   document.querySelectorAll('#ps .chip').forEach(c=>c.onclick=()=>{soort=c.dataset.s;document.querySelectorAll('#ps .chip').forEach(x=>x.classList.toggle('on',x===c));$('#lw').style.display=soort==='overig'?'':'none'});
   $('#pc').onclick=async()=>{const naam=$('#pn').value.trim()||('Project '+new Date().toLocaleDateString('nl-BE'));const p={id:uid(),naam,soort,datum:Date.now(),status:'open',door:AUTH.id};if(soort==='overig')p.label=($('#pl').value||'').trim()||'Andere';closeModal();await putProj(p);openProject(p.id)};
   setTimeout(()=>$('#pn')&&$('#pn').focus(),50);
