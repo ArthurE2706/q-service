@@ -21,12 +21,13 @@ body.login{background:radial-gradient(1200px 600px at 50% -10%,#1d2a10 0,#0b0b0c
 .hbtn.light{background:#fff;color:var(--ink);border-color:var(--line)}
 #nav{display:flex;gap:4px;order:3;width:100%;overflow-x:auto;scrollbar-width:none;margin:0 -4px;padding:0 4px}
 #nav::-webkit-scrollbar{display:none}
-#nav button{position:relative;flex:none;background:none;border:0;border-bottom:3px solid transparent;color:#aab3ad;padding:10px 12px 9px;font:600 14.5px Inter,system-ui,sans-serif;cursor:pointer;display:flex;gap:7px;align-items:center;white-space:nowrap}
-#nav button span{font-size:16px}
+#nav button{position:relative;flex:1 1 0;min-width:0;background:none;border:0;border-bottom:3px solid transparent;color:#aab3ad;padding:8px 2px 7px;font:600 11.5px Inter,system-ui,sans-serif;cursor:pointer;display:flex;flex-direction:column;gap:3px;align-items:center;white-space:nowrap}
+#nav button span{font-size:19px;line-height:1;filter:grayscale(.2)}
+#nav .cnt{position:absolute;top:2px;left:calc(50% + 6px)}
 #nav button:hover{color:#fff}
 #nav button.on{color:var(--or);border-bottom-color:var(--or)}
 #nav .cnt{background:var(--or);color:var(--blk);border-radius:999px;font-size:11px;padding:1px 7px;font-weight:800;font-style:normal}
-@media(min-width:760px){#nav{order:2;width:auto;margin:0}.hright{order:3}.hwrap{flex-wrap:nowrap}.brand{margin-right:12px}#nav{margin-right:auto}}
+@media(min-width:760px){#nav button{flex:none;flex-direction:row;gap:7px;font-size:14.5px;padding:10px 12px 9px}#nav button span{font-size:16px}#nav .cnt{position:static}#nav{order:2;width:auto;margin:0}.hright{order:3}.hwrap{flex-wrap:nowrap}.brand{margin-right:12px}#nav{margin-right:auto}}
 .pagehead{max-width:900px;width:100%;margin:0 auto;padding:22px 16px 0;display:flex;align-items:center;gap:12px}
 .pagehead h1{font-size:26px;font-weight:800;letter-spacing:-.02em;margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 main{padding:14px 16px 40px;max-width:900px;width:100%;margin:0 auto;flex:1}
@@ -47,7 +48,7 @@ h2{font-size:17px;font-weight:700;margin:22px 0 10px}
 .btn.wa{background:#25d366;color:#fff}
 .btn.danger{background:#fff;color:#c92a2a;border:1.5px solid #f3c6c6}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
-.chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:9px 14px;font:500 15px Inter,system-ui,sans-serif;cursor:pointer}
+.chip{color:var(--ink);border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:9px 14px;font:500 15px Inter,system-ui,sans-serif;cursor:pointer}
 .chip.on{background:var(--blk);border-color:var(--blk);color:var(--or);font-weight:700}
 input[type=text],input[type=password],textarea,select{width:100%;font:inherit;padding:12px;border:1.5px solid var(--line);border-radius:12px;background:#fff}
 input[type=text]:focus,input[type=password]:focus,textarea:focus{outline:none;border-color:var(--blk);box-shadow:0 0 0 3px #b5f03a66}
@@ -83,6 +84,7 @@ a{color:#2f6f00}
 .num.s{background:var(--or);color:var(--blk)}
 .selbar{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:6;max-width:868px;margin:0 auto}
 .bar{height:8px;background:#eceee8;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--or)}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
 .lg{text-align:center;margin:8vh 0 26px}
 .lg .sv{color:#fff;font-weight:700;letter-spacing:.42em;margin-right:-.42em;margin-top:14px;font-size:15px}
 .lg .tag{color:#9aa49d;font-size:14px;margin-top:10px}
@@ -409,7 +411,7 @@ function vProject(){
   let h=`<div class="row" style="margin-bottom:10px"><span class="mut col">${fmtD(p.datum)}${p.status==='klaar'?' · <b style="color:var(--ok)">Afgewerkt</b>':''}</span>${p.status==='klaar'?`<button class="btn sec sm" onclick="reopen('${p.id}')">Heropenen</button>`:`<button class="btn ok sm" onclick="finish('${p.id}')">✔ Project klaar</button>`}</div>`;
   if(!sig)h+=`<div class="tabs">${[['a','Boringen',p.cores.length],['b','Betonvakken',p.vakken.length]].map(([k,l,n])=>`<button class="${V.ptab===k?'on':''}" onclick="V.ptab='${k}';render()">${l} (${n})</button>`).join('')}</div>`;
   if(sig)h+=pSig(p);else if(V.ptab==='b')h+=pVakken(p);else h+=pCores(p);
-  h+=`<div style="margin-top:24px"><button class="btn danger sm" onclick="delProject('${p.id}')">Project verwijderen</button> <button class="btn wa sm" onclick="waShare('${p.id}')">WhatsApp</button> <button class="btn sec sm" onclick="reportPdf('${p.id}')">📄 Rapport (PDF)</button></div>`;
+  h+=`<div class="acts" style="margin-top:24px"><button class="btn danger sm" onclick="delProject('${p.id}')">Project verwijderen</button> <button class="btn wa sm" onclick="waShare('${p.id}')">WhatsApp</button> <button class="btn sec sm" onclick="reportPdf('${p.id}')">📄 Rapport (PDF)</button></div>`;
   return h;
 }
 const TYPES=['Greppel','Schraalbeton','Rijke beton','Zandcement','Asfalt (KWS)'];
