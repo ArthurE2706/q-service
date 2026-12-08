@@ -487,7 +487,7 @@ function vRoute(){
   // opdrachten in de buurt van de selectie
   const near=sel.length?all.filter(s=>!V.selT[s.v.id]&&sel.some(x=>hav(x,s)<=2)).slice(0,4):[];
   let h=`<div class="card"><b>Start:</b> ${esc(st.startNaam)}<div class="mut">${esc(st.startAdres||'')}${st.startGeo?'':' · coördinaten worden opgezocht…'} · aanpasbaar in ⚙︎</div>
-  <div class="row" style="margin-top:8px"><div class="col"><label style="margin-top:0">Dag</label><input type="text" id="rd" value="${V.rdate}" onchange="V.rdate=this.value" placeholder="JJJJ-MM-DD" style="width:100%"></div><div class="col"><label style="margin-top:0">Vertrek</label><input type="text" value="${esc(st.rstart||'07:30')}" onchange="S.settings.rstart=this.value;save();V.route=null" placeholder="07:30"></div><div class="col"><label style="margin-top:0">Min. per stop</label><input type="text" inputmode="numeric" value="${st.minPerStop||20}" onchange="S.settings.minPerStop=+this.value||20;save();V.route=null"></div></div></div>
+  <div class="row" style="margin-top:8px"><div class="col"><label style="margin-top:0">Dag</label><input type="text" id="rd" value="${V.rdate}" onchange="V.rdate=this.value" placeholder="JJJJ-MM-DD" style="width:100%"></div><div class="col"><label style="margin-top:0">Min. per stop</label><input type="text" inputmode="numeric" value="${st.minPerStop||20}" onchange="S.settings.minPerStop=+this.value||20;save();V.route=null"></div></div></div>
   <div class="row" style="margin-bottom:6px"><h2 class="col" style="margin:6px 0">Welke opdrachten combineren?</h2><button class="btn sec sm" onclick="selAll(${sel.length===all.length&&all.length?'false':'true'})">${sel.length===all.length&&all.length?'Niets':'Alles'}</button></div>`;
   h+=all.length?Object.values(byP).map(list=>`<div class="card"><b>${esc(list[0].p.naam)}</b>`+list.map(s=>`<label class="row" style="margin:8px 0 0;color:var(--ink);font-size:15px"><input type="checkbox" style="width:24px;height:24px" ${V.selT[s.v.id]?'checked':''} onchange="selTask('${s.v.id}',this.checked)"><img class="thumb" style="width:40px;height:40px" src="${s.v.foto}"><span class="col">${s.v.spoed?'🔥 ':''}${esc(s.v.taak)}${s.v.voeg?' · '+esc(s.v.voeg):''}${s.v.lengte?' · '+esc(s.v.lengte)+' m':''} <span class="mut">${esc(s.v.nota||'')}</span></span></label>`).join('')+`</div>`).join(''):'<div class="empty">Geen open opdrachten met locatie.</div>';
   if(near.length)h+=`<div class="card" style="background:var(--or2)"><b>💡 Ook in de buurt (binnen 2 km)</b>${near.map(s=>`<div class="row" style="margin-top:8px"><span class="col">${s.v.spoed?'🔥 ':''}${esc(s.p.naam)} <span class="mut">${esc(s.v.voeg||s.v.taak)}</span></span><button class="btn sm" onclick="selTask('${s.v.id}',true)">＋ Toevoegen</button></div>`).join('')}</div>`;
@@ -530,10 +530,10 @@ function routeHtml(r){
   const total=r.km*DETOUR;
   return `<h2>Route · ${r.ord.length} stops</h2>
   <div class="stat"><div><b>${total.toFixed(0)} km</b>geschat</div><div><b>${Math.floor(drive/60)}u${String(Math.round(drive%60)).padStart(2,'0')}</b>rijtijd</div><div><b>${hhmm(clock-(V.back?0:svc))}</b>klaar rond</div></div>
-  <div class="mut" style="margin:-4px 2px 10px">Schatting: hemelsbrede afstand +30% omweg, gemiddeld ${st.speed||50} km/u, ${svc} min werk per stop, vertrek ${esc(st.rstart||'07:30')}. Google Maps toont de echte rijtijd.</div>
+  <div class="mut" style="margin:-4px 2px 10px">Schatting: hemelsbrede afstand +30% omweg, gemiddeld ${st.speed||50} km/u, ${svc} min werk per stop. Google Maps toont de echte rijtijd.</div>
   ${links.map((l,k)=>`<a class="btn big ${k?'sec':''}" style="margin-bottom:8px" target="_blank" rel="noopener" href="${l.url}">🧭 Open in Google Maps${links.length>1?` (deel ${k+1}/${links.length})`:''}</a>`).join('')}
   <button class="btn sec big" style="margin-bottom:12px" onclick="planRoute()">📅 Plan op ${esc(V.rdate||todayISO())}</button>
-  <div class="card stop"><div class="num s">S</div><div class="col"><b>${esc(st.startNaam)}</b><div class="mut">Vertrek ${esc(st.rstart||'07:30')}</div></div></div>${rows}${back}`;
+  <div class="card stop"><div class="num s">S</div><div class="col"><b>${esc(st.startNaam)}</b><div class="mut">Startpunt</div></div></div>${rows}${back}`;
 }
 
 /* ============ Dashboard ============ */
