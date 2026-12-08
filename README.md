@@ -55,3 +55,6 @@ De regels worden afgedwongen in de database (zie `supabase/schema.sql`), niet al
 - Rijtijden zijn geschat (hemelsbreed +30%). Echte rijtijden vragen een routedienst (bv. OpenRouteService of Google Routes).
 - De kaart is schematisch (zonder straten). Een echte kaart kan met Leaflet + OpenStreetMap.
 - Meldingen (e-mail/WhatsApp bij een nieuwe aanvraag) vragen een Supabase Edge Function.
+
+## Vercel Hobby
+Op het gratis Hobby-plan worden deployments van een privé-repository enkel gebouwd als de auteur van de commit het GitHub-account is dat aan Vercel gekoppeld is. Commit dus met dat account (of maak de repository publiek).
