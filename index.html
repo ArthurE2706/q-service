@@ -115,7 +115,7 @@ a{color:#2f6f00}
 <script>
 'use strict';
 /* ============ Lokale instellingen (per toestel) ============ */
-const DEFAULT = {projects:[], settings:{startNaam:'Depot Ternat', startLat:50.8667, startLng:4.1667, wa:'', lastType:'Greppel', lastTaak:'Voegvullen', lastProj:'',lastNaam:'',lastVoeg:'Wegdek',rstart:'07:30',minPerStop:20,speed:50}};
+const DEFAULT = {projects:[], settings:{startNaam:'Meulemeester Ophasselt', startAdres:'Reukenstraat 20, 9500 Geraardsbergen', startLat:50.77, startLng:3.96, startGeo:false, wa:'', lastType:'Greppel', lastTaak:'Voegvullen', lastProj:'',lastNaam:'',lastVoeg:'Wegdek',rstart:'07:30',minPerStop:20,speed:50}};
 let S = JSON.parse(JSON.stringify(DEFAULT));
 let db0=null, saveT=null;
 function idb(){return new Promise((res)=>{try{const r=indexedDB.open('quinten',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}})}
@@ -124,7 +124,7 @@ async function load(){
   if(db0){await new Promise(res=>{try{const q=db0.transaction('kv').objectStore('kv').get('state');q.onsuccess=()=>{saved=q.result;res()};q.onerror=()=>res()}catch(e){res()}})}
   else{try{saved=JSON.parse(localStorage.getItem('quinten'))}catch(e){}}
   if(saved&&saved.settings)S.settings=Object.assign({},DEFAULT.settings,saved.settings);
-  if(S.settings.startNaam==='Meulemeester Ophasselt'){S.settings.startNaam=DEFAULT.settings.startNaam;S.settings.startLat=DEFAULT.settings.startLat;S.settings.startLng=DEFAULT.settings.startLng}
+  if(['Depot Ternat','Meulemeester Ophasselt'].includes(S.settings.startNaam)&&!S.settings.startAdres){Object.assign(S.settings,{startNaam:DEFAULT.settings.startNaam,startAdres:DEFAULT.settings.startAdres,startLat:DEFAULT.settings.startLat,startLng:DEFAULT.settings.startLng,startGeo:false})}
   S.projects=[];
 }
 function save(){clearTimeout(saveT);saveT=setTimeout(()=>{const o={settings:S.settings};try{if(db0)db0.transaction('kv','readwrite').objectStore('kv').put(o,'state');else localStorage.setItem('quinten',JSON.stringify(o))}catch(e){}},150)}
@@ -237,8 +237,12 @@ async function fwdGeo(q){
 }
 async function resolveLoc(text){const c=parseCoords(text);if(c)return c;const a=String(text||'').trim();return a.length<4?null:await fwdGeo(a)}
 async function fillAdres(v){if(!v||v.lat==null||v.adres||GEO.tried.has(v.id))return;GEO.tried.add(v.id);const a=await revGeo(v.lat,v.lng);if(a)updItem(v.id,{adres:a})}
+async function ensureStartGeo(){
+  const s=S.settings;if(!isBeheer()||s.startGeo||!s.startAdres||GEO.startTried)return;GEO.startTried=true;
+  const c=await fwdGeo(s.startAdres);if(c){s.startLat=c.lat;s.startLng=c.lng;s.startGeo=true;save();if(V.tab==='route')render()}
+}
 function fillMissingAdres(){
-  if(AUTH.state!=='ok')return;
+  if(AUTH.state!=='ok')return;ensureStartGeo();
   RAW.items.filter(i=>i.kind!=='sig'&&i.lat!=null&&!i.adres&&!GEO.tried.has(i.id)&&(isBeheer()||i.door===AUTH.id)).slice(0,25).forEach(fillAdres);
 }
 const adresHtml=v=>v.adres?`<div class="mut">📍 ${esc(v.adres)}</div>`:'';
@@ -482,7 +486,7 @@ function vRoute(){
   const byP={};all.forEach(s=>(byP[s.p.id]=byP[s.p.id]||[]).push(s));
   // opdrachten in de buurt van de selectie
   const near=sel.length?all.filter(s=>!V.selT[s.v.id]&&sel.some(x=>hav(x,s)<=2)).slice(0,4):[];
-  let h=`<div class="card"><b>Start:</b> ${esc(st.startNaam)}<div class="mut">${st.startLat.toFixed(4)}, ${st.startLng.toFixed(4)} · aanpasbaar in ⚙︎</div>
+  let h=`<div class="card"><b>Start:</b> ${esc(st.startNaam)}<div class="mut">${esc(st.startAdres||'')}${st.startGeo?'':' · coördinaten worden opgezocht…'} · aanpasbaar in ⚙︎</div>
   <div class="row" style="margin-top:8px"><div class="col"><label style="margin-top:0">Dag</label><input type="text" id="rd" value="${V.rdate}" onchange="V.rdate=this.value" placeholder="JJJJ-MM-DD" style="width:100%"></div><div class="col"><label style="margin-top:0">Vertrek</label><input type="text" value="${esc(st.rstart||'07:30')}" onchange="S.settings.rstart=this.value;save();V.route=null" placeholder="07:30"></div><div class="col"><label style="margin-top:0">Min. per stop</label><input type="text" inputmode="numeric" value="${st.minPerStop||20}" onchange="S.settings.minPerStop=+this.value||20;save();V.route=null"></div></div></div>
   <div class="row" style="margin-bottom:6px"><h2 class="col" style="margin:6px 0">Welke opdrachten combineren?</h2><button class="btn sec sm" onclick="selAll(${sel.length===all.length&&all.length?'false':'true'})">${sel.length===all.length&&all.length?'Niets':'Alles'}</button></div>`;
   h+=all.length?Object.values(byP).map(list=>`<div class="card"><b>${esc(list[0].p.naam)}</b>`+list.map(s=>`<label class="row" style="margin:8px 0 0;color:var(--ink);font-size:15px"><input type="checkbox" style="width:24px;height:24px" ${V.selT[s.v.id]?'checked':''} onchange="selTask('${s.v.id}',this.checked)"><img class="thumb" style="width:40px;height:40px" src="${s.v.foto}"><span class="col">${s.v.spoed?'🔥 ':''}${esc(s.v.taak)}${s.v.voeg?' · '+esc(s.v.voeg):''}${s.v.lengte?' · '+esc(s.v.lengte)+' m':''} <span class="mut">${esc(s.v.nota||'')}</span></span></label>`).join('')+`</div>`).join(''):'<div class="empty">Geen open opdrachten met locatie.</div>';
@@ -503,18 +507,18 @@ function orderRoute(stops,start,back,spoedFirst){
   return [...a,...opt(rest,from,back?start:null)];
 }
 function makeRoute(){
-  const start={lat:S.settings.startLat,lng:S.settings.startLng};
+  const start={lat:S.settings.startLat,lng:S.settings.startLng,adres:S.settings.startAdres};
   const stops=stopsAll().filter(s=>V.selT[s.v.id]);
   if(!stops.length){toast('Vink eerst opdrachten aan');return}
   if(V.spoedFirst===undefined)V.spoedFirst=true;
   const ord=orderRoute(stops,start,V.back,V.spoedFirst);
   V.route={ord,km:plen(ord,start,V.back?start:null)};if(V.tab==='route')render();
 }
-function dirUrl(o,d,w){const q=s=>(s.v&&s.v.adres)||`${s.lat},${s.lng}`;return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(q(o))}&destination=${encodeURIComponent(q(d))}${w.length?'&waypoints='+encodeURIComponent(w.map(q).join('|')):''}&travelmode=driving`}
+function dirUrl(o,d,w){const q=s=>s.adres||(s.v&&s.v.adres)||`${s.lat},${s.lng}`;return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(q(o))}&destination=${encodeURIComponent(q(d))}${w.length?'&waypoints='+encodeURIComponent(w.map(q).join('|')):''}&travelmode=driving`}
 const hhmm=m=>{m=Math.round(m);const h=Math.floor(m/60)%24,mi=m%60;return String(h).padStart(2,'0')+':'+String(mi).padStart(2,'0')};
 function planRoute(){if(!V.route)return;const d=V.rdate||todayISO();if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){toast('Dag moet JJJJ-MM-DD zijn');return}V.route.ord.forEach(s=>updItem(s.v.id,{gepland:d}));toast('Gepland op '+fmtDay(d))}
 function routeHtml(r){
-  const st=S.settings,start={lat:st.startLat,lng:st.startLng},svc=st.minPerStop||20;
+  const st=S.settings,start={lat:st.startLat,lng:st.startLng,adres:st.startAdres},svc=st.minPerStop||20;
   const [sh,sm]=String(st.rstart||'07:30').split(':').map(Number);let clock=(sh||7)*60+(sm||0);
   const pts=[...r.ord];if(V.back)pts.push(start);
   const links=[];let o=start,i=0;
@@ -594,16 +598,22 @@ function settings(){
   const s=S.settings,B=isBeheer();
   modal(`<h3 style="margin-top:0">Instellingen</h3><div class="card" style="background:var(--or2)">👤 <b data-uid="${AUTH.id}">…</b><div class="mut">${B?'Uitvoerder (beheerder)':'Betonploeg'}</div></div>
   ${B?`<label>Startpunt route (naam)</label><input type="text" id="sn" value="${esc(s.startNaam)}">
-  <label>Startcoördinaten</label><input type="text" id="sc" value="${s.startLat}, ${s.startLng}">
+  <label>Startadres</label><input type="text" id="sa" value="${esc(s.startAdres||'')}" placeholder="bv. Reukenstraat 20, 9500 Geraardsbergen">
+  <label>Startcoördinaten (worden uit het adres gezocht)</label><input type="text" id="sc" value="${s.startLat}, ${s.startLng}">
   <button class="btn sec sm" id="sg" style="margin-top:8px">📍 Gebruik mijn huidige locatie</button>
   <label>WhatsApp-nummer voor “project klaar” (met landcode, bv. 32470123456)</label><input type="text" id="sw" value="${esc(s.wa)}" inputmode="tel">
-  <p class="mut">Controleer de coördinaten van het depot in Ternat (Google Maps: lang drukken op de plek en coördinaten kopiëren).</p>`:''}
+  <p class="mut">Typ het adres van het startpunt. Bij opslaan zoekt de app de coördinaten erbij voor de volgorde van de route. Google Maps start op het adres.</p>`:''}
   <button class="btn sec big" style="margin-bottom:10px" onclick="signOut()">Uitloggen</button>
   <div class="row"><button class="btn sec col" onclick="closeModal()">${B?'Annuleer':'Sluiten'}</button>${B?'<button class="btn col" id="ss">Opslaan</button>':''}</div>`);
   fillNames();
   if(!B)return;
   $('#sg').onclick=async()=>{const l=await getLoc();if(l)$('#sc').value=`${l.lat}, ${l.lng}`;else toast('Geen locatie beschikbaar')};
-  $('#ss').onclick=()=>{const c=parseCoords($('#sc').value);if(!c)return toast('Ongeldige coördinaten');s.startNaam=$('#sn').value.trim()||s.startNaam;s.startLat=c.lat;s.startLng=c.lng;s.wa=$('#sw').value.trim();save();closeModal();render()};
+  $('#ss').onclick=async()=>{
+    const adr=$('#sa').value.trim(),oldC=`${s.startLat}, ${s.startLng}`,scv=$('#sc').value.trim();let c;
+    if(scv!==oldC){c=parseCoords(scv);if(!c)return toast('Ongeldige coördinaten')}
+    else if(adr&&adr!==s.startAdres){toast('Adres zoeken…');c=await fwdGeo(adr);if(!c)return toast('Adres niet gevonden. Controleer de schrijfwijze.')}
+    s.startNaam=$('#sn').value.trim()||s.startNaam;s.startAdres=adr;if(c){s.startLat=c.lat;s.startLng=c.lng}s.startGeo=s.startGeo||!!c;
+    s.wa=$('#sw').value.trim();save();V.route=null;closeModal();render()};
 }
 
 /* ============ Inloggen & toegang (Supabase) ============ */

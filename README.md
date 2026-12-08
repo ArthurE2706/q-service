@@ -1,7 +1,7 @@
 # Q Service – werfopvolging
 
 Website voor Q Service: de betonploeg vraagt een voegvulling aan met een foto (locatie automatisch), de uitvoerder
-ziet de opdrachten met Google Maps-link, combineert ze tot een route vanuit het depot in Ternat en maakt rapporten.
+ziet de opdrachten met Google Maps-link, combineert ze tot een route vanuit Meulemeester in Ophasselt en maakt rapporten.
 
 - **Website:** één statische pagina (`index.html`), gehost op Vercel.
 - **Database, inloggen en live updates:** Supabase (inloggen met toegangscode, beveiliging via Row Level Security).
