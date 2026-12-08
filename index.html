@@ -135,7 +135,9 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const fmt=t=>new Date(t).toLocaleString('nl-BE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 const fmtD=t=>new Date(t).toLocaleDateString('nl-BE',{day:'2-digit',month:'short',year:'numeric'});
-const mapsPin=p=>p.lat!=null?`https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`:null;
+/* Google Maps opent op adres als dat bekend is, anders op coördinaten */
+const mapsQ=p=>p.adres?encodeURIComponent(p.adres):`${p.lat},${p.lng}`;
+const mapsPin=p=>(p.adres||p.lat!=null)?`https://www.google.com/maps/search/?api=1&query=${mapsQ(p)}`:null;
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2600)}
 function resize(file,max=900,q=.62){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',q))};im.onerror=rej;im.src=fr.result};fr.onerror=rej;fr.readAsDataURL(file)})}
 async function exifGps(file){try{const v=new DataView(await file.slice(0,262144).arrayBuffer());if(v.getUint16(0)!==0xFFD8)return null;let o=2;while(o<v.byteLength-4){const m=v.getUint16(o),len=v.getUint16(o+2);if(m===0xFFE1){if(v.getUint32(o+4)!==0x45786966)return null;const t=o+10,le=v.getUint16(t)===0x4949,g16=x=>v.getUint16(x,le),g32=x=>v.getUint32(x,le);const ifd=t+g32(t+4),n=g16(ifd);let gps=0;for(let i=0;i<n;i++){const e=ifd+2+i*12;if(g16(e)===0x8825)gps=t+g32(e+8)}if(!gps)return null;const rat=x=>g32(x)/g32(x+4),dms=x=>{const a=t+g32(x+8);return rat(a)+rat(a+8)/60+rat(a+16)/3600};let la,ln,lr,lo;const k=g16(gps);for(let i=0;i<k;i++){const e=gps+2+i*12,tag=g16(e);if(tag===1)lr=String.fromCharCode(v.getUint8(e+8));else if(tag===2)la=dms(e);else if(tag===3)lo=String.fromCharCode(v.getUint8(e+8));else if(tag===4)ln=dms(e)}if(la==null||ln==null||isNaN(la+ln))return null;return{lat:+(lr==='S'?-la:la).toFixed(6),lng:+(lo==='W'?-ln:ln).toFixed(6)}}if(m<0xFF00)break;o+=2+len}}catch(e){}return null}
@@ -258,7 +260,7 @@ function vAanvraag(){
   }else{
     const g=DRAFT.gps,ok=!!g;
     h=`<div class="card"><img src="${DRAFT.foto}" data-lb style="width:100%;max-height:240px;object-fit:cover;border-radius:14px">
-    <div class="row" style="margin-top:10px"><div class="col">${g?`✅ <b>Foto en locatie klaar</b><div class="mut">📍 ${esc(DRAFT.adres||g.lat.toFixed(5)+', '+g.lng.toFixed(5))} · <a target="_blank" rel="noopener" href="${mapsPin(g)}">Maps</a></div>`:`⚠️ <b>Nog geen locatie</b><div class="mut">Zonder locatie vindt Quinten het betonvak niet.</div>`}</div><button class="btn sec sm" onclick="startRequest()">Opnieuw</button></div>
+    <div class="row" style="margin-top:10px"><div class="col">${g?`✅ <b>Foto en locatie klaar</b><div class="mut">📍 ${esc(DRAFT.adres||g.lat.toFixed(5)+', '+g.lng.toFixed(5))} · <a target="_blank" rel="noopener" href="${mapsPin({lat:g.lat,lng:g.lng,adres:DRAFT.adres})}">Maps</a></div>`:`⚠️ <b>Nog geen locatie</b><div class="mut">Zonder locatie vindt Quinten het betonvak niet.</div>`}</div><button class="btn sec sm" onclick="startRequest()">Opnieuw</button></div>
     ${g?'':`<button class="btn big" style="margin-top:10px" onclick="draftLoc()">📍 Locatie invullen</button>`}</div>
     <div class="card" style="${ok?'':'opacity:.5;pointer-events:none'}"><b>Stap 2 · Aanvraag</b>
     <label>Project of straat</label><input type="text" id="aproj" list="pnames" placeholder="bv. Dorpsstraat Ternat" value="${esc(S.settings.lastProj)}" oninput="S.settings.lastProj=this.value;save()"><datalist id="pnames">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
@@ -508,7 +510,7 @@ function makeRoute(){
   const ord=orderRoute(stops,start,V.back,V.spoedFirst);
   V.route={ord,km:plen(ord,start,V.back?start:null)};if(V.tab==='route')render();
 }
-function dirUrl(o,d,w){const q=s=>`${s.lat},${s.lng}`;return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(q(o))}&destination=${encodeURIComponent(q(d))}${w.length?'&waypoints='+encodeURIComponent(w.map(q).join('|')):''}&travelmode=driving`}
+function dirUrl(o,d,w){const q=s=>(s.v&&s.v.adres)||`${s.lat},${s.lng}`;return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(q(o))}&destination=${encodeURIComponent(q(d))}${w.length?'&waypoints='+encodeURIComponent(w.map(q).join('|')):''}&travelmode=driving`}
 const hhmm=m=>{m=Math.round(m);const h=Math.floor(m/60)%24,mi=m%60;return String(h).padStart(2,'0')+':'+String(mi).padStart(2,'0')};
 function planRoute(){if(!V.route)return;const d=V.rdate||todayISO();if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){toast('Dag moet JJJJ-MM-DD zijn');return}V.route.ord.forEach(s=>updItem(s.v.id,{gepland:d}));toast('Gepland op '+fmtDay(d))}
 function routeHtml(r){
