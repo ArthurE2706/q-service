@@ -33,20 +33,13 @@ begin
   return n;
 end $$;
 
--- LEDEN: iedereen ziet enkel zichzelf, uitvoerders zien alles
+-- LEDEN: iedereen ziet enkel zichzelf, uitvoerders zien alles (leden ontstaan enkel via redeem_code, zie codes.sql)
 drop policy if exists members_select on public.members;
 create policy members_select on public.members for select to authenticated
   using (id = auth.uid()::text or public.is_beheer());
-drop policy if exists members_insert on public.members;
-create policy members_insert on public.members for insert to authenticated
-  with check (id = auth.uid()::text and data->>'status' = 'pending' and data->>'role' = 'medewerker');
 drop policy if exists members_update_admin on public.members;
 create policy members_update_admin on public.members for update to authenticated
   using (public.is_beheer()) with check (public.is_beheer());
-drop policy if exists members_update_self on public.members;
-create policy members_update_self on public.members for update to authenticated
-  using (id = auth.uid()::text and data->>'status' = 'rejected')
-  with check (id = auth.uid()::text and data->>'status' = 'pending' and data->>'role' = 'medewerker');
 drop policy if exists members_delete on public.members;
 create policy members_delete on public.members for delete to authenticated
   using (public.is_beheer());
@@ -89,7 +82,4 @@ do $$ begin
   begin alter publication supabase_realtime add table public.items;    exception when others then null; end;
 end $$;
 
--- EERSTE UITVOERDER (eenmalig, nadat die zich in de app heeft geregistreerd en een keer ingelogd is):
---   update public.members
---      set data = data || '{"status":"approved","role":"beheerder"}'
---    where id = (select id::text from auth.users where email = 'quinten@jouwdomein.be');
+-- Daarna: voer supabase/codes.sql uit (inloggen met toegangscode).

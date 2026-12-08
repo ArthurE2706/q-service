@@ -113,7 +113,7 @@ a{color:#2f6f00}
 <script>
 'use strict';
 /* ============ Lokale instellingen (per toestel) ============ */
-const DEFAULT = {projects:[], settings:{startNaam:'Depot Ternat', startLat:50.8667, startLng:4.1667, wa:'', lastType:'Greppel – schraalbeton', lastTaak:'Voegvullen', lastProj:'',lastVoeg:'Wegdek',rstart:'07:30',minPerStop:20,speed:50}};
+const DEFAULT = {projects:[], settings:{startNaam:'Depot Ternat', startLat:50.8667, startLng:4.1667, wa:'', lastType:'Greppel – schraalbeton', lastTaak:'Voegvullen', lastProj:'',lastNaam:'',lastVoeg:'Wegdek',rstart:'07:30',minPerStop:20,speed:50}};
 let S = JSON.parse(JSON.stringify(DEFAULT));
 let db0=null, saveT=null;
 function idb(){return new Promise((res)=>{try{const r=indexedDB.open('quinten',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}})}
@@ -583,7 +583,7 @@ const roleName=r=>r==='beheerder'?'Uitvoerder':'Betonploeg';
 function computeAuth(){
   const me=AUTH.members.find(m=>m.id===AUTH.id);
   if(me&&me.status==='approved'){AUTH.state='ok';AUTH.role=me.role||'medewerker'}
-  else{AUTH.state=me?(me.status==='rejected'?'rejected':'pending'):'none';AUTH.role=null}
+  else{AUTH.state='none';AUTH.role=null}
   if(AUTH.state==='ok'){
     if(!routed){routed=true;V.tab=isBeheer()?'todo':'aanvraag';const h=location.hash.match(/^#project-(.+)$/);if(isBeheer()&&h){V.tab='project';V.pid=h[1];V.ptab='a'}}
     subscribeData();
@@ -600,81 +600,64 @@ function watchMembers(){
 }
 async function startSession(sess){
   const uid=sess.user.id;if(sessionUid===uid)return;sessionUid=uid;
+  if(AUTH.close){try{AUTH.close()}catch(e){}}
   const api=QSDB.make(SB,uid);
-  Object.assign(AUTH,{db:api.db,user:api.user,id:uid,owner:false,meta:sess.user.user_metadata||{},email:sess.user.email||'',state:'loading',members:[]});
+  Object.assign(AUTH,{db:api.db,user:api.user,close:api.close,id:uid,owner:false,state:'loading',members:[]});
   render();
-  try{
-    const {data}=await SB.from('members').select('id').eq('id',uid).maybeSingle();
-    if(!data){const {error}=await SB.from('members').insert({id:uid,data:{status:'pending',role:'medewerker',aangevraagd:Date.now(),naam:AUTH.meta.naam||AUTH.email,email:AUTH.email}});if(error)throw error}
-  }catch(e){AUTH.state='offline';AUTH.msg='Account aanmaken mislukt: '+((e&&e.message)||'');return render()}
   watchMembers();
 }
 function resetSession(){
   sessionUid=null;routed=false;lastMembers='';subKey=null;
   [...unsubs,unMembers].forEach(u=>{try{u&&u()}catch(e){}});unsubs=[];unMembers=null;
+  if(AUTH.close){try{AUTH.close()}catch(e){}}
   RAW.projects=[];RAW.items=[];rebuild();
-  Object.assign(AUTH,{state:'anon',db:null,user:null,id:null,role:null,members:[],msg:''});render();
+  Object.assign(AUTH,{state:'anon',db:null,user:null,close:null,id:null,role:null,members:[],msg:''});render();
 }
 async function initAuth(){
   const C=window.QS_CONFIG||{};
   if(!window.supabase||!C.url||!C.anon){AUTH.state='offline';AUTH.msg='De koppeling met Supabase is nog niet ingesteld (js/config.js).';return render()}
-  SB=supabase.createClient(C.url,C.anon,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-  SB.auth.onAuthStateChange((ev,sess)=>{
-    if(ev==='PASSWORD_RECOVERY'){setTimeout(newPassword,50);return}
-    if(sess&&sess.user)startSession(sess);else if(ev==='SIGNED_OUT')resetSession()});
+  SB=supabase.createClient(C.url,C.anon,{auth:{persistSession:true,autoRefreshToken:true}});
+  SB.auth.onAuthStateChange((ev,sess)=>{if(sess&&sess.user)startSession(sess);else if(ev==='SIGNED_OUT')resetSession()});
   const {data:{session}}=await SB.auth.getSession();
   if(session)startSession(session);else{AUTH.state='anon';render()}
 }
 const signOut=()=>{closeModal();SB&&SB.auth.signOut()};
-function loginForm(){
-  const m=LM,tabs=m==='reset'?'':`<div class="tabs"><button class="${m==='in'?'on':''}" onclick="LM='in';render()">Inloggen</button><button class="${m==='up'?'on':''}" onclick="LM='up';render()">Account aanvragen</button></div>`;
-  return `<div class="card">${m==='reset'?'<h2 style="margin:0 0 6px">Wachtwoord herstellen</h2><p class="mut">Vul je e-mail in. Je krijgt een link om een nieuw wachtwoord te kiezen.</p>':tabs}
-  ${m==='up'?'<label>Naam</label><input type="text" id="ln" autocomplete="name">':''}
-  <label>E-mail</label><input type="text" id="le" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off">
-  ${m==='reset'?'':`<label>Wachtwoord${m==='up'?' (minstens 8 tekens)':''}</label><input type="password" id="lp" autocomplete="${m==='up'?'new-password':'current-password'}">`}
-  <button class="btn big" style="margin-top:14px" onclick="authGo()">${m==='in'?'Inloggen':m==='up'?'Account aanvragen':'Stuur herstelmail'}</button>
-  <p style="text-align:center;margin:12px 0 0">${m==='in'?'<a href="#" onclick="event.preventDefault();LM=\'reset\';render()">Wachtwoord vergeten?</a>':m==='reset'?'<a href="#" onclick="event.preventDefault();LM=\'in\';render()">‹ Terug naar inloggen</a>':''}</p></div>`;
+function codeForm(){
+  return `<div class="card"><h2 style="margin:0 0 4px">Inloggen</h2><p class="mut" style="margin:0 0 6px">Vul je naam en de toegangscode in.</p>
+  <label>Naam</label><input type="text" id="cn" autocomplete="name" value="${esc(S.settings.lastNaam||'')}" placeholder="bv. Jan Peeters">
+  <label>Toegangscode</label><input type="password" id="cc" inputmode="numeric" autocomplete="off" placeholder="••••" style="letter-spacing:.3em;font-size:20px" onkeydown="if(event.key==='Enter')codeGo()">
+  <button class="btn big" style="margin-top:14px" id="cb" onclick="codeGo()">Inloggen</button></div>`;
 }
-async function authGo(){
-  const email=($('#le').value||'').trim(),pw=$('#lp')?$('#lp').value:'',naam=$('#ln')?$('#ln').value.trim():'';
-  if(!/^\S+@\S+\.\S+$/.test(email))return toast('Vul een geldig e-mailadres in');
+async function codeGo(){
+  const naam=($('#cn').value||'').trim(),code=($('#cc').value||'').trim();
+  if(!naam)return toast('Vul je naam in');if(!code)return toast('Vul de toegangscode in');
+  const btn=$('#cb');btn.disabled=true;
   try{
-    if(LM==='in'){if(!pw)return toast('Vul je wachtwoord in');const {error}=await SB.auth.signInWithPassword({email,password:pw});if(error)throw error}
-    else if(LM==='up'){if(!naam)return toast('Vul je naam in');if(pw.length<8)return toast('Wachtwoord: minstens 8 tekens');
-      const {data,error}=await SB.auth.signUp({email,password:pw,options:{data:{naam},emailRedirectTo:location.origin}});if(error)throw error;
-      if(!data.session){modal('<h3 style="margin-top:0">📧 Bevestig je e-mail</h3><p>We stuurden een link naar <b>'+esc(email)+'</b>. Open die link, log daarna in en wacht op goedkeuring van Quinten.</p><button class="btn big" onclick="closeModal();LM=\'in\';render()">OK</button>')}}
-    else{const {error}=await SB.auth.resetPasswordForEmail(email,{redirectTo:location.origin});if(error)throw error;modal('<h3 style="margin-top:0">📧 Mail verstuurd</h3><p>Als dit e-mailadres bekend is, krijg je zo een link om je wachtwoord te herstellen.</p><button class="btn big" onclick="closeModal();LM=\'in\';render()">OK</button>')}
-  }catch(e){toast(LM==='in'?'Inloggen mislukt. Controleer je e-mail en wachtwoord.':(e&&e.message)||'Er ging iets mis')}
-}
-function newPassword(){
-  modal(`<h3 style="margin-top:0">Nieuw wachtwoord</h3><label>Kies een nieuw wachtwoord (minstens 8 tekens)</label><input type="password" id="np" autocomplete="new-password"><button class="btn big" style="margin-top:12px" id="npb">Opslaan</button>`);
-  $('#npb').onclick=async()=>{const p=$('#np').value;if(p.length<8)return toast('Minstens 8 tekens');const {error}=await SB.auth.updateUser({password:p});if(error)return toast(error.message);closeModal();toast('Wachtwoord gewijzigd')};
+    let {data:{session}}=await SB.auth.getSession();
+    if(!session){const {data,error}=await SB.auth.signInAnonymously();if(error)throw new Error('anon');session=data.session}
+    const {data:res,error}=await SB.rpc('redeem_code',{c:code,n:naam});
+    if(error)throw error;
+    if(res==='geblokkeerd'){toast('Te veel foute pogingen. Probeer over 10 minuten opnieuw.');btn.disabled=false;return}
+    if(res!=='beheerder'&&res!=='medewerker'){toast('Onjuiste code');btn.disabled=false;$('#cc').value='';$('#cc').focus();return}
+    S.settings.lastNaam=naam;save();
+    sessionUid=null;await startSession(session);
+  }catch(e){toast(e&&e.message==='anon'?'Inloggen is nog niet ingeschakeld (Supabase: anonymous sign-ins).':'Inloggen mislukt. Controleer je verbinding.');const b=$('#cb');if(b)b.disabled=false}
 }
 function vLogin(){
   const logo=`<div class="lg"><div>${LOGO(120)}</div><div class="sv">SERVICE</div><div class="tag">Werfopvolging voor boren, voegwerk en signalisatie</div></div>`;
-  const st=AUTH.state,out=`<p style="text-align:center;margin:12px 0 0"><a href="#" onclick="event.preventDefault();signOut()">Uitloggen</a></p>`;let b;
+  const st=AUTH.state;let b;
   if(st==='loading')b='<div class="card" style="text-align:center"><span class="mut">Aanmelden…</span></div>';
   else if(st==='offline')b=`<div class="card"><b>Verbinden mislukt</b><p class="mut">${AUTH.msg?esc(AUTH.msg):'Controleer je internetverbinding en probeer opnieuw.'}</p><button class="btn big" onclick="location.reload()">Opnieuw proberen</button></div>`;
-  else if(st==='anon')b=loginForm();
-  else if(st==='pending'||st==='none')b=`<div class="card"><h2 style="margin:0 0 6px">⏳ Aanvraag verstuurd</h2><p class="mut">Hallo <b>${esc(AUTH.meta.naam||AUTH.email)}</b>. Wacht tot Quinten je account goedkeurt. Dit scherm opent vanzelf de app zodra het zover is.</p>${out}</div>`;
-  else b=`<div class="card"><h2 style="margin:0 0 6px">Aanvraag geweigerd</h2><p class="mut">Quinten heeft je aanvraag niet goedgekeurd. Je kan ze opnieuw indienen.</p><button class="btn big" onclick="requestAccess()">Opnieuw aanvragen</button>${out}</div>`;
+  else b=codeForm();
   return `<div style="max-width:440px;margin:0 auto">${logo}${b}</div>`;
 }
-function requestAccess(){AUTH.db.doc('members/'+AUTH.id).set({status:'pending',role:'medewerker',aangevraagd:Date.now(),naam:AUTH.meta.naam||AUTH.email,email:AUTH.email}).catch(()=>toast('Aanvragen mislukt. Heb je bewerkrechten op de link?'))}
 function memberSet(id,patch){const m=AUTH.members.find(x=>x.id===id);if(!m)return;const {id:_,...rest}=m;return AUTH.db.doc('members/'+id).set({...rest,...patch,beslist:Date.now(),door:AUTH.id}).catch(()=>toast('Opslaan mislukt'))}
-const approve=(id,role)=>memberSet(id,{status:'approved',role});
-const reject=id=>memberSet(id,{status:'rejected'});
 const setRole=(id,role)=>memberSet(id,{role});
 async function removeMember(id){if(await ask('Toegang van deze gebruiker intrekken?','Intrekken'))AUTH.db.doc('members/'+id).delete().catch(()=>toast('Verwijderen mislukt'))}
 function vBeheer(){
-  const by=st=>AUTH.members.filter(m=>m.status===st).sort((a,b)=>(b.aangevraagd||0)-(a.aangevraagd||0));
-  const pend=by('pending'),act=by('approved'),rej=by('rejected');
-  const nm=m=>`<b data-uid="${esc(m.id)}">…</b>`;
-  return `<h2 style="margin-top:0">Toegangsaanvragen${pend.length?` (${pend.length})`:''}</h2>`+
-  (pend.length?pend.map(m=>`<div class="card"><div>${nm(m)}</div><div class="mut">Aangevraagd ${fmt(m.aangevraagd||Date.now())}</div><div class="row" style="margin-top:10px"><button class="btn ok sm col" onclick="approve('${m.id}','medewerker')">✔ Betonploeg</button><button class="btn sec sm col" onclick="approve('${m.id}','beheerder')">Uitvoerder</button><button class="btn danger sm" onclick="reject('${m.id}')">✕</button></div></div>`).join(''):'<div class="empty">Geen openstaande aanvragen.</div>')+
-  `<h2>Gebruikers met toegang</h2>`+
-  act.map(m=>`<div class="card"><div class="row"><div class="col">${nm(m)} <span class="badge ${m.role==='beheerder'?'':'b'}">${roleName(m.role)}</span></div></div><div class="row" style="margin-top:8px"><button class="btn sec sm col" onclick="setRole('${m.id}','${m.role==='beheerder'?'medewerker':'beheerder'}')">Maak ${roleName(m.role==='beheerder'?'medewerker':'beheerder').toLowerCase()}</button><button class="btn danger sm" onclick="removeMember('${m.id}')">Intrekken</button></div></div>`).join('')+
-  (rej.length?`<h2>Geweigerd</h2>`+rej.map(m=>`<div class="card row"><div class="col">${nm(m)}</div><button class="btn sec sm" onclick="approve('${m.id}','medewerker')">Alsnog goedkeuren</button><button class="btn danger sm" onclick="removeMember('${m.id}')">🗑</button></div>`).join(''):'');
+  const act=AUTH.members.filter(m=>m.status==='approved').sort((a,b)=>(b.aangevraagd||0)-(a.aangevraagd||0));
+  return `<div class="mut" style="margin:0 2px 10px">Iedereen die met een toegangscode inlogt, verschijnt hier. Je kan hun rol wijzigen of de toegang intrekken (ze moeten dan opnieuw de code invullen).</div>`+
+  (act.length?act.map(m=>`<div class="card"><div class="row"><div class="col"><b data-uid="${esc(m.id)}">…</b> <span class="badge ${m.role==='beheerder'?'':'b'}">${roleName(m.role)}</span><div class="mut">Sinds ${fmt(m.aangevraagd||Date.now())}${m.id===AUTH.id?' · jij':''}</div></div></div>${m.id===AUTH.id?'':`<div class="row" style="margin-top:8px"><button class="btn sec sm col" onclick="setRole('${m.id}','${m.role==='beheerder'?'medewerker':'beheerder'}')">Maak ${roleName(m.role==='beheerder'?'medewerker':'beheerder').toLowerCase()}</button><button class="btn danger sm" onclick="removeMember('${m.id}')">Intrekken</button></div>`}</div>`).join(''):'<div class="empty">Nog niemand.</div>');
 }
 async function fillNames(){
   const els=[...document.querySelectorAll('[data-uid]')];if(!els.length||!AUTH.user||!AUTH.user.profiles)return;

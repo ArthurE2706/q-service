@@ -2,17 +2,18 @@
    Biedt dezelfde simpele interface (collection/doc/onSnapshot/set/update/delete) als de app verwacht. */
 window.QSDB = {
   make(SB, uid) {
-    const T = ['members', 'projects', 'items'], cache = {}, loadP = {}, L = {};
+    const T = ['members', 'projects', 'items'], cache = {}, loadP = {}, L = {}, chans = [];
     T.forEach(t => { cache[t] = new Map(); L[t] = new Set(); });
     const snap = (t, f) => ({ docs: [...cache[t]].filter(([id, d]) => !f || d[f[0]] === f[1]).map(([id, d]) => ({ id, data: () => d })) });
     const emit = t => L[t].forEach(l => { try { l.cb(snap(t, l.f)); } catch (e) { console.error(e); } });
     const fail = (t, e) => L[t].forEach(l => l.err && l.err(e));
     const load = t => loadP[t] || (loadP[t] = (async () => {
       try {
-        SB.channel('rt-' + t + '-' + uid).on('postgres_changes', { event: '*', schema: 'public', table: t }, p => {
+        const ch = SB.channel('rt-' + t + '-' + uid + '-' + Date.now()).on('postgres_changes', { event: '*', schema: 'public', table: t }, p => {
           if (p.eventType === 'DELETE') cache[t].delete(p.old.id); else cache[t].set(p.new.id, p.new.data);
           emit(t);
         }).subscribe();
+        chans.push(ch);
         const { data, error } = await SB.from(t).select('id,data');
         if (error) throw error;
         cache[t] = new Map(data.map(r => [r.id, r.data]));
@@ -56,6 +57,6 @@ window.QSDB = {
         return Object.fromEntries(ids.map(i => [i, { name: (cache.members.get(i) || {}).naam || '' }]));
       }
     };
-    return { db: { collection: t => col(t), doc }, user };
+    return { db: { collection: t => col(t), doc }, user, close() { chans.forEach(c => { try { SB.removeChannel(c); } catch (e) {} }); } };
   }
 };

@@ -4,29 +4,29 @@ Website voor Q Service: de betonploeg vraagt een voegvulling aan met een foto (l
 ziet de opdrachten met Google Maps-link, combineert ze tot een route vanuit het depot in Ternat en maakt rapporten.
 
 - **Website:** één statische pagina (`index.html`), gehost op Vercel.
-- **Database, inloggen en live updates:** Supabase (e-mail + wachtwoord, beveiliging via Row Level Security).
+- **Database, inloggen en live updates:** Supabase (inloggen met toegangscode, beveiliging via Row Level Security).
 - Geen build-stap nodig.
 
 ## Opzetten (±20 minuten)
 
 ### 1. Supabase
-1. Maak een project op supabase.com (kies een Europese regio, bv. Frankfurt).
-2. Ga naar **SQL Editor > New query**, plak de inhoud van `supabase/schema.sql` en klik **Run**.
-3. Ga naar **Authentication > URL Configuration**: zet *Site URL* op je domein (`https://qservice.arthureveraert.com`) en voeg die ook toe bij *Redirect URLs*.
-4. Ga naar **Project Settings > API** en kopieer de *Project URL* en de *anon public* sleutel.
-   Zet ze in `js/config.js`. Gebruik **nooit** de `service_role` sleutel in de website.
-5. Optioneel: zet bij **Authentication > Providers > Email** "Confirm email" aan (aanbevolen) en stel bij **Authentication > Emails** een eigen afzender in.
+1. Maak een project op supabase.com (Europese regio, bv. Frankfurt).
+2. **SQL Editor > New query**: plak `supabase/schema.sql` en klik **Run**.
+3. **SQL Editor > New query**: plak `supabase/codes.sql` en klik **Run** (inloggen met toegangscode).
+4. **Authentication > Sign In / Providers**: zet **Allow anonymous sign-ins** AAN. (Iedereen krijgt zo een anoniem account; de code bepaalt of ze binnen mogen en met welke rol.)
+5. **Authentication > URL Configuration**: *Site URL* = `https://qservice.arthureveraert.com`, en voeg die toe bij *Redirect URLs*.
+6. **Project Settings > API**: kopieer de *Project URL* en de *publishable* (anon) sleutel naar `js/config.js`. Gebruik **nooit** de `secret`/`service_role` sleutel in de website.
 
-### 2. Eerste uitvoerder (Quinten)
-1. Open de website en kies **Account aanvragen**. Registreer met Quintens e-mailadres en bevestig de e-mail.
-2. Log één keer in (hij ziet "Aanvraag verstuurd").
-3. Voer in Supabase **SQL Editor** uit (vervang het e-mailadres):
-   ```sql
-   update public.members
-      set data = data || '{"status":"approved","role":"beheerder"}'
-    where id = (select id::text from auth.users where email = 'quinten@jouwdomein.be');
-   ```
-4. Vanaf nu keurt Quinten alle nieuwe aanvragen goed in het tabblad **Beheer** (als *Betonploeg* of *Uitvoerder*).
+### 2. Toegangscodes instellen
+Codes staan in de database, niet in de website of in GitHub. Zet ze in Supabase (SQL Editor) met:
+```sql
+insert into public.access_codes (code, role, label) values
+  ('KIES-EEN-CODE-VOOR-DE-UITVOERDER', 'beheerder',  'uitvoerder'),
+  ('KIES-EEN-CODE-VOOR-DE-BETONPLOEG', 'medewerker', 'betonploeg')
+on conflict (code) do update set role = excluded.role;
+```
+Een code wijzigen of intrekken: `delete from public.access_codes where code = '...';` (mensen die al binnen zijn, blijven binnen tot je hun toegang intrekt in het tabblad **Beheer**).
+Kies liefst codes van minstens 6 tekens. Na 10 foute pogingen in 10 minuten is inloggen 10 minuten geblokkeerd (voor iedereen).
 
 ### 3. GitHub en Vercel
 1. Zet deze map in een GitHub-repository (bv. `q-service`).
@@ -37,8 +37,8 @@ ziet de opdrachten met Google Maps-link, combineert ze tot een route vanuit het 
 ## Rollen
 | Rol | Ziet | Kan |
 |---|---|---|
-| Betonploeg (`medewerker`) | alleen eigen aanvragen | foto + locatie nemen, voegvulling aanvragen |
-| Uitvoerder (`beheerder`) | alles | opdrachten, routes, projecten, dashboard, rapporten, gebruikers beheren |
+| Betonploeg (`medewerker`, via de betonploegcode) | alleen eigen aanvragen | foto + locatie nemen, voegvulling aanvragen |
+| Uitvoerder (`beheerder`, via de uitvoerderscode) | alles | opdrachten, routes, projecten, dashboard, rapporten, gebruikers beheren |
 
 De regels worden afgedwongen in de database (zie `supabase/schema.sql`), niet alleen in de app.
 
@@ -47,6 +47,7 @@ De regels worden afgedwongen in de database (zie `supabase/schema.sql`), niet al
 - `js/qsdb.js`: koppeling met Supabase-tabellen en live updates
 - `js/config.js`: URL en publieke sleutel van je Supabase-project
 - `supabase/schema.sql`: tabellen, beveiligingsregels en live updates
+- `supabase/codes.sql`: inloggen met toegangscode
 - `vercel.json`, `manifest.webmanifest`, `icon.svg`: hosting en installeerbaar op het startscherm
 
 ## Bekende beperkingen / volgende stappen
