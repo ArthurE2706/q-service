@@ -594,9 +594,16 @@ function waShare(id,afterFinish){
 }
 
 /* ============ Instellingen ============ */
+async function checkConn(){
+  const el=$('#conn');if(!el)return;const t0=Date.now();
+  try{const {error,count}=await SB.from('items').select('id',{count:'exact',head:true});if(error)throw error;
+    const host=((window.QS_CONFIG||{}).url||'').replace('https://','').split('.')[0];
+    if($('#conn'))$('#conn').innerHTML=`✅ Verbonden met Supabase (${esc(host)}) · ${Date.now()-t0} ms · ${count??0} opdracht${count===1?'':'en'} zichtbaar`}
+  catch(e){if($('#conn'))$('#conn').innerHTML='❌ Geen verbinding met Supabase: '+esc((e&&e.message)||'onbekende fout')}
+}
 function settings(){
   const s=S.settings,B=isBeheer();
-  modal(`<h3 style="margin-top:0">Instellingen</h3><div class="card" style="background:var(--or2)">👤 <b data-uid="${AUTH.id}">…</b><div class="mut">${B?'Uitvoerder (beheerder)':'Betonploeg'}</div></div>
+  modal(`<h3 style="margin-top:0">Instellingen</h3><div class="card" style="background:var(--or2)">👤 <b data-uid="${AUTH.id}">…</b><div class="mut">${B?'Uitvoerder (beheerder)':'Betonploeg'}</div><div class="mut" id="conn" style="margin-top:6px">Verbinding testen…</div></div>
   ${B?`<label>Startpunt route (naam)</label><input type="text" id="sn" value="${esc(s.startNaam)}">
   <label>Startadres</label><input type="text" id="sa" value="${esc(s.startAdres||'')}" placeholder="bv. Reukenstraat 20, 9500 Geraardsbergen">
   <label>Startcoördinaten (worden uit het adres gezocht)</label><input type="text" id="sc" value="${s.startLat}, ${s.startLng}">
@@ -605,7 +612,7 @@ function settings(){
   <p class="mut">Typ het adres van het startpunt. Bij opslaan zoekt de app de coördinaten erbij voor de volgorde van de route. Google Maps start op het adres.</p>`:''}
   <button class="btn sec big" style="margin-bottom:10px" onclick="signOut()">Uitloggen</button>
   <div class="row"><button class="btn sec col" onclick="closeModal()">${B?'Annuleer':'Sluiten'}</button>${B?'<button class="btn col" id="ss">Opslaan</button>':''}</div>`);
-  fillNames();
+  fillNames();checkConn();
   if(!B)return;
   $('#sg').onclick=async()=>{const l=await getLoc();if(l)$('#sc').value=`${l.lat}, ${l.lng}`;else toast('Geen locatie beschikbaar')};
   $('#ss').onclick=async()=>{
