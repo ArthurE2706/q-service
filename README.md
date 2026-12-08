@@ -12,7 +12,7 @@ ziet de opdrachten met Google Maps-link, combineert ze tot een route vanuit het 
 ### 1. Supabase
 1. Maak een project op supabase.com (kies een Europese regio, bv. Frankfurt).
 2. Ga naar **SQL Editor > New query**, plak de inhoud van `supabase/schema.sql` en klik **Run**.
-3. Ga naar **Authentication > URL Configuration**: zet *Site URL* op je domein (bv. `https://app.jouwdomein.be`) en voeg die ook toe bij *Redirect URLs*.
+3. Ga naar **Authentication > URL Configuration**: zet *Site URL* op je domein (`https://qservice.arthureveraert.com`) en voeg die ook toe bij *Redirect URLs*.
 4. Ga naar **Project Settings > API** en kopieer de *Project URL* en de *anon public* sleutel.
    Zet ze in `js/config.js`. Gebruik **nooit** de `service_role` sleutel in de website.
 5. Optioneel: zet bij **Authentication > Providers > Email** "Confirm email" aan (aanbevolen) en stel bij **Authentication > Emails** een eigen afzender in.
@@ -31,7 +31,7 @@ ziet de opdrachten met Google Maps-link, combineert ze tot een route vanuit het 
 ### 3. GitHub en Vercel
 1. Zet deze map in een GitHub-repository (bv. `q-service`).
 2. Op vercel.com: **Add New > Project**, kies de repository. *Framework Preset*: **Other**; laat build command en output directory leeg. **Deploy**.
-3. **Settings > Domains**: voeg je domein toe en zet de DNS-records die Vercel toont bij je domeinregistrar.
+3. **Settings > Domains**: voeg `qservice.arthureveraert.com` toe. Vercel toont dan een DNS-record (meestal een `CNAME` met naam `qservice`). Zet dat bij de plek waar `arthureveraert.com` beheerd wordt. De exacte waarde staat in Vercel.
 4. Elke wijziging die je naar `main` pusht, komt automatisch online.
 
 ## Rollen
