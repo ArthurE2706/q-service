@@ -285,7 +285,6 @@ function vAanvraag(){
     ${g?'':`<button class="btn big" style="margin-top:10px" onclick="draftLoc()">📍 Locatie invullen</button>`}</div>
     <div class="card" style="${ok?'':'opacity:.5;pointer-events:none'}"><b>Stap 2 · Aanvraag</b>
     <label>Project of straat</label><input type="text" id="aproj" list="pnames" placeholder="bv. Dorpsstraat Ternat" value="${esc(S.settings.lastProj)}" oninput="S.settings.lastProj=this.value;save()"><datalist id="pnames">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
-    <label>Type voeg</label><select onchange="DRAFT.voeg=this.value">${VOEG.map(t=>`<option ${DRAFT.voeg===t?'selected':''}>${t}</option>`).join('')}</select>
     <label>Geschatte lengte (meter, optioneel)</label><input type="text" inputmode="decimal" placeholder="bv. 2,5" value="${esc(DRAFT.lengte||'')}" oninput="DRAFT.lengte=this.value">
     <label>Opmerking voor Quinten (optioneel)</label><input type="text" id="anota" placeholder="bv. hoek van de straat" value="${esc(DRAFT.nota||'')}" oninput="DRAFT.nota=this.value">
     <div class="chips" style="margin-top:12px"><button class="chip ${DRAFT.spoed?'':'on'}" onclick="DRAFT.spoed=false;render()">Normaal</button><button class="chip ${DRAFT.spoed?'on':''}" onclick="DRAFT.spoed=true;render()">🔥 Spoed</button></div>
@@ -295,7 +294,7 @@ function vAanvraag(){
 }
 async function startRequest(){
   const f=await takePhoto();if(!f)return;
-  DRAFT={foto:f[0].d,gps:f[0].gps,adres:null,nota:'',voeg:S.settings.lastVoeg||VOEG[0],lengte:'',spoed:false};render();
+  DRAFT={foto:f[0].d,gps:f[0].gps,adres:null,nota:'',lengte:'',spoed:false};render();
   if(f[0].gps){const d=DRAFT;revGeo(f[0].gps.lat,f[0].gps.lng).then(a=>{if(DRAFT===d&&a){d.adres=a;softRender()}})}
   toast(DRAFT.gps?'Foto en locatie klaar':'Geen locatie gevonden. Vul ze in.');
 }
@@ -313,8 +312,8 @@ async function sendRequest(){
   if(len&&isNaN(+len)){toast('Lengte moet een getal zijn');return}
   let p=RAW.projects.find(x=>x.naam.toLowerCase()===naam.toLowerCase()&&x.status!=='klaar');
   if(!p){p={id:uid(),naam,soort:'voegvullen',datum:Date.now(),status:'open',door:AUTH.id};await putProj(p)}
-  const g=DRAFT.gps;S.settings.lastVoeg=DRAFT.voeg;save();
-  const v={id:uid(),pid:p.id,kind:'vak',foto:DRAFT.foto,taak:'Voegvullen',voeg:DRAFT.voeg,lengte:len||null,spoed:!!DRAFT.spoed,nota,lat:g.lat,lng:g.lng,adres:DRAFT.adres||null,gedaan:false,tijd:Date.now(),aangevraagd:Date.now(),door:AUTH.id};
+  const g=DRAFT.gps;
+  const v={id:uid(),pid:p.id,kind:'vak',foto:DRAFT.foto,taak:'Voegvullen',lengte:len||null,spoed:!!DRAFT.spoed,nota,lat:g.lat,lng:g.lng,adres:DRAFT.adres||null,gedaan:false,tijd:Date.now(),aangevraagd:Date.now(),door:AUTH.id};
   await putItem(v);DRAFT=null;render();fillAdres(v);
   modal(`<h3 style="margin-top:0">✅ Aanvraag verstuurd</h3><p>Quinten ziet de voegvulling voor <b>${esc(naam)}</b> nu in zijn opdrachten${v.spoed?' (als spoed)':''}, met de locatie.</p><a class="btn sec big" target="_blank" rel="noopener" href="${mapsPin(v)}">📍 Bekijk in Google Maps</a><button class="btn big" style="margin-top:10px" onclick="closeModal()">Klaar</button>`);
 }
