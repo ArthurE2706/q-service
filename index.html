@@ -118,7 +118,7 @@ a{color:#2f6f00}
 <script>
 'use strict';
 /* ============ Lokale instellingen (per toestel) ============ */
-const DEFAULT = {projects:[], settings:{startNaam:'Meulemeester Ophasselt', startAdres:'Reukenstraat 20, 9500 Geraardsbergen', startLat:50.77, startLng:3.96, startGeo:false, wa:'', lastType:'Greppel', lastTaak:'Voegvullen', lastProj:'',lastNaam:'',lastVoeg:'Wegdek',rstart:'07:30',minPerStop:20,speed:50}};
+const DEFAULT = {projects:[], trash:[], settings:{startNaam:'Meulemeester Ophasselt', startAdres:'Reukenstraat 20, 9500 Geraardsbergen', startLat:50.77, startLng:3.96, startGeo:false, wa:'', lastType:'Greppel', lastTaak:'Voegvullen', lastProj:'',lastNaam:'',lastVoeg:'Wegdek',rstart:'07:30',minPerStop:20,speed:50}};
 let S = JSON.parse(JSON.stringify(DEFAULT));
 let db0=null, saveT=null;
 function idb(){return new Promise((res)=>{try{const r=indexedDB.open('quinten',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}})}
@@ -161,7 +161,8 @@ document.addEventListener('click',e=>{const i=e.target.closest('[data-lb]');if(i
 /* ============ Gedeelde data (database) ============ */
 const RAW={projects:[],items:[]};
 function rebuild(){
-  const ps=RAW.projects.map(p=>({...p,cores:[],vakken:[],fotos:[]}));
+  S.trash=RAW.projects.filter(p=>p.verwijderd).map(p=>({...p,n:RAW.items.filter(i=>i.pid===p.id).length})).sort((a,b)=>(b.verwijderdOp||0)-(a.verwijderdOp||0));
+  const ps=RAW.projects.filter(p=>!p.verwijderd).map(p=>({...p,cores:[],vakken:[],fotos:[]}));
   const m=Object.fromEntries(ps.map(p=>[p.id,p]));
   [...RAW.items].sort((a,b)=>(a.tijd||0)-(b.tijd||0)).forEach(i=>{const p=m[i.pid];if(!p)return;(i.kind==='core'?p.cores:i.kind==='vak'?p.vakken:p.fotos).push(i)});
   ps.forEach(p=>p.cores.forEach((c,i)=>c.nr=i+1));
@@ -171,15 +172,27 @@ function rebuild(){
 const clean=o=>JSON.parse(JSON.stringify(o));
 const fail=()=>toast('Opslaan mislukt. Heb je bewerkrechten en verbinding?');
 function putProj(p){const {id,cores,vakken,fotos,...r}=p;return AUTH.db.doc('projects/'+id).set(clean(r)).catch(fail)}
-function putItem(it){const {id,nr,...r}=it;return AUTH.db.doc('items/'+id).set(clean(r)).catch(fail)}
+/* Foto's staan in Supabase Storage (bucket 'fotos'); lukt uploaden niet, dan blijft de foto in de database staan. */
+const FOTO_BASE=()=>((window.QS_CONFIG||{}).url||'')+'/storage/v1/object/public/fotos/';
+async function uploadFoto(d){
+  const blob=await (await fetch(d)).blob();
+  const path=(crypto.randomUUID?crypto.randomUUID():uid()+uid()+uid())+'.jpg';
+  const {error}=await SB.storage.from('fotos').upload(path,blob,{contentType:'image/jpeg',cacheControl:'31536000'});
+  if(error)throw error;return FOTO_BASE()+path;
+}
+async function storeFoto(d){if(!d||!String(d).startsWith('data:')||!SB||!SB.storage)return d;try{return await uploadFoto(d)}catch(e){return d}}
+async function delFotoFiles(urls){const base=FOTO_BASE(),ps=urls.filter(u=>u&&String(u).startsWith(base)).map(u=>u.slice(base.length));if(ps.length&&SB&&SB.storage){try{await SB.storage.from('fotos').remove(ps)}catch(e){}}}
+const FD={};
+async function fotoData(u){if(!u||String(u).startsWith('data:'))return u;if(FD[u])return FD[u];try{const b=await (await fetch(u)).blob();return FD[u]=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)})}catch(e){return u}}
+async function putItem(it){const {id,nr,...r}=it;if(r.foto)r.foto=await storeFoto(r.foto);return AUTH.db.doc('items/'+id).set(clean(r)).catch(fail)}
 function updItem(id,patch){return AUTH.db.doc('items/'+id).update(clean(patch)).catch(fail)}
 function updProj(id,patch){return AUTH.db.doc('projects/'+id).update(clean(patch)).catch(fail)}
 function delDoc(path){return AUTH.db.doc(path).delete().catch(fail)}
-let unsubs=[],subKey=null;
+let unsubs=[],subKey=null,purgedOld=false;
 function softRender(){const a=document.activeElement;if(a&&/INPUT|TEXTAREA/.test(a.tagName)&&a.type!=='checkbox'&&$('#main').contains(a)){a.addEventListener('blur',()=>setTimeout(render,60),{once:true});return}render()}
 function subscribeData(){
   if(subKey===AUTH.role)return;subKey=AUTH.role;unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];
-  const upd=k=>snap=>{RAW[k]=snap.docs.map(d=>({...d.data(),id:d.id}));rebuild();softRender()};
+  const upd=k=>snap=>{RAW[k]=snap.docs.map(d=>({...d.data(),id:d.id}));rebuild();softRender();if(k==='projects'&&isBeheer()&&!purgedOld){purgedOld=true;setTimeout(()=>S.trash.filter(p=>Date.now()-(p.verwijderdOp||0)>30*864e5).forEach(p=>purgeProject(p.id)),8000)}};
   const d=AUTH.db;
   unsubs.push(d.collection('projects').onSnapshot(upd('projects'),()=>{}));
   const iq=isLid()?d.collection('items'):d.collection('items').where('door','==',AUTH.id);
@@ -324,7 +337,7 @@ async function sendRequest(){
   if(!naam){toast('Vul het project of de straat in');$('#aproj').focus();return}
   const len=String(DRAFT.lengte||'').replace(',','.').trim();
   if(len&&isNaN(+len)){toast('Lengte moet een getal zijn');return}
-  let p=RAW.projects.find(x=>x.naam.toLowerCase()===naam.toLowerCase()&&x.status!=='klaar');
+  let p=RAW.projects.find(x=>x.naam.toLowerCase()===naam.toLowerCase()&&x.status!=='klaar'&&!x.verwijderd);
   if(!p){p={id:uid(),naam,soort:'voegvullen',datum:Date.now(),status:'open',door:AUTH.id};await putProj(p)}
   const g=DRAFT.gps;
   const v={id:uid(),pid:p.id,kind:'vak',foto:DRAFT.foto,taak:DRAFT.taak||'Voegvullen',lengte:DRAFT.taak==='Signalisatie'?null:(len||null),spoed:!!DRAFT.spoed,zagen:DRAFT.taak==='Signalisatie'?false:!!DRAFT.zagen,nota,lat:g.lat,lng:g.lng,adres:DRAFT.adres||null,gedaan:false,tijd:Date.now(),aangevraagd:Date.now(),door:AUTH.id};
@@ -415,7 +428,11 @@ function doneVak(pid,vid){const p=proj(pid);updItem(vid,{gedaan:true,klaarOp:Dat
   if(p&&p.status!=='klaar'&&!p.vakken.some(x=>x.id!==vid&&!x.gedaan&&x.taak)){modal(`<h3 style="margin-top:0">Alle taken van “${esc(p.naam)}” zijn gedaan</h3><p>Project afwerken en naar het dashboard verplaatsen?</p><div class="row"><button class="btn sec col" onclick="closeModal()">Later</button><button class="btn ok col" onclick="finish('${p.id}')">Afwerken</button></div>`)}}
 
 /* ============ Projecten ============ */
+function trashList(){
+  return S.trash.length?S.trash.map(p=>{const dagen=Math.max(0,30-Math.floor((Date.now()-(p.verwijderdOp||0))/864e5));return `<div class="card"><div class="row"><div class="col"><b>${esc(p.naam)}</b> <span class="badge n">${esc(soortLbl(p))}</span><div class="mut">Verwijderd ${fmt(p.verwijderdOp||Date.now())}${p.verwijderdDoor?` door <span data-uid="${esc(p.verwijderdDoor)}">…</span>`:''} · ${p.n} foto’s/items · nog ${dagen} dagen</div></div></div><div class="row" style="margin-top:8px"><button class="btn ok sm col" onclick="restoreProject('${p.id}')">↩ Herstellen</button><button class="btn danger sm col" onclick="purgeAsk('${p.id}')">Definitief verwijderen</button></div></div>`}).join(''):'<div class="empty">De prullenbak is leeg.</div>';
+}
 function projList(){
+  if((V.pf||'open')==='prullenbak')return trashList();
   const q=(V.pq||'').toLowerCase().trim(),f=V.pf||'open';
   const l=[...S.projects].filter(p=>f==='alle'||(f==='klaar')===(p.status==='klaar')).filter(p=>!q||(p.naam+' '+soortLbl(p)).toLowerCase().includes(q)).sort((a,b)=>(b.datum||0)-(a.datum||0));
   return l.length?l.map(pcard).join(''):`<div class="empty">${q?'Geen projecten gevonden voor “'+esc(V.pq)+'”.':f==='klaar'?'Nog geen afgewerkte projecten.':'Nog geen projecten.<br>Tik hierboven op “Nieuw project” om te starten.'}</div>`;
@@ -425,7 +442,7 @@ function vProjects(){
   const n=S.projects.length,nk=S.projects.filter(p=>p.status==='klaar').length,f=V.pf||'open';
   return `<button class="btn big" onclick="newProject()">＋ Nieuw project</button>
   ${n>4?`<input type="text" id="pq" placeholder="🔍 Zoek een project…" value="${esc(V.pq||'')}" style="margin-top:12px" oninput="V.pq=this.value;$('#plist').innerHTML=projList()">`:''}
-  <div class="chips" style="margin-top:12px">${[['open','Lopend',n-nk],['klaar','Afgewerkt',nk],['alle','Alle',n]].map(([k,l,c])=>`<button class="chip ${f===k?'on':''}" onclick="setPF('${k}')">${l} (${c})</button>`).join('')}</div>
+  <div class="chips" style="margin-top:12px">${[['open','Lopend',n-nk],['klaar','Afgewerkt',nk],['alle','Alle',n],...(isStaff()?[['prullenbak','Prullenbak',S.trash.length]]:[])].map(([k,l,c])=>`<button class="chip ${f===k?'on':''}" onclick="setPF('${k}')">${l} (${c})</button>`).join('')}</div>
   <div id="plist" style="margin-top:6px">${projList()}</div>`;
 }
 const SOORTEN=[['boring','Boorsessie'],['voegvullen','Voegvullen & zagen'],['signalisatie','Signalisatie'],['overig','Andere']];
@@ -464,12 +481,16 @@ function editProject(id){
     const dt=new Date($('#ed').value+'T12:00');if(!isNaN(dt)){if(p.status==='klaar')patch.klaarOp=+dt;else patch.datum=+dt}
     closeModal();await updProj(id,patch);toast('Opgeslagen')};
   $('#ere').onclick=()=>{closeModal();if(p.status==='klaar')reopen(id);else updProj(id,{status:'klaar',klaarOp:Date.now()})};
-  $('#edl').onclick=async()=>{closeModal();if(await ask('Project en alle foto’s definitief verwijderen?')){const its=RAW.items.filter(i=>i.pid===id);await Promise.all(its.map(i=>delDoc('items/'+i.id)));await delDoc('projects/'+id);toast('Verwijderd')}};
+  $('#edl').onclick=async()=>{closeModal();if(await ask('Project naar de prullenbak? Je kan het 30 dagen terugzetten.','Naar prullenbak')){await trashProject(id);toast('In de prullenbak')}};
 }
 async function confirmFinish(id){if(await ask('Project als klaar markeren? Je kan het later heropenen.','Ja, klaar'))finish(id)}
 function finish(id){updProj(id,{status:'klaar',klaarOp:Date.now()});closeModal();waShare(id,true);go('dash')}
 function reopen(id){updProj(id,{status:'open'})}
-async function delProject(id){if(await ask('Project en alle foto’s definitief verwijderen?')){const its=RAW.items.filter(i=>i.pid===id);await Promise.all(its.map(i=>delDoc('items/'+i.id)));await delDoc('projects/'+id);go('projects')}}
+const trashProject=id=>updProj(id,{verwijderd:true,verwijderdOp:Date.now(),verwijderdDoor:AUTH.id});
+const restoreProject=id=>{updProj(id,{verwijderd:false});toast('Project hersteld')};
+async function purgeProject(id){const its=RAW.items.filter(i=>i.pid===id);await delFotoFiles(its.map(i=>i.foto));await Promise.all(its.map(i=>delDoc('items/'+i.id)));await delDoc('projects/'+id)}
+async function purgeAsk(id){if(await ask('Dit project en alle foto’s definitief verwijderen? Dit kan niet ongedaan gemaakt worden.','Definitief verwijderen'))await purgeProject(id)}
+async function delProject(id){if(await ask('Project naar de prullenbak? Je kan het 30 dagen terugzetten.','Naar prullenbak')){await trashProject(id);toast('In de prullenbak');go('projects')}}
 
 /* ============ Project detail ============ */
 function vProject(){
@@ -534,7 +555,7 @@ function setLoc(id){
   $('#gps').onclick=async()=>{toast('Locatie ophalen…');const l=await getLoc();l?apply(l):toast('Geen locatie beschikbaar')};
   $('#ok').onclick=async()=>{toast('Zoeken…');const c=await resolveLoc($('#co').value);c?apply(c):toast('Adres of coördinaten niet gevonden')};
 }
-async function delItem(id){if(await ask('Dit item verwijderen?'))delDoc('items/'+id)}
+async function delItem(id){if(await ask('Dit item verwijderen?')){const it=RAW.items.find(i=>i.id===id);if(it)await delFotoFiles([it.foto]);delDoc('items/'+id)}}
 
 /* Signalisatie-project */
 function pSig(p){
@@ -613,7 +634,7 @@ async function loadLog(){
   const box=$('#plog');if(!box)return;
   try{const {data,error}=await SB.from('project_log').select('*').order('at',{ascending:false}).limit(200);if(error)throw error;
     if(!$('#plog'))return;
-    $('#plog').innerHTML=(data||[]).length?data.map(x=>{const del=x.actie==='verwijderd';return `<div class="card" style="padding:10px 14px"><div class="row"><span style="font-size:20px">${del?'🗑':'➕'}</span><div class="col"><b>${esc(x.naam||'(zonder naam)')}</b> <span class="badge ${del?'r':'g'}">${del?'Verwijderd':'Aangemaakt'}</span>${x.soort?` <span class="badge b">${esc(({boring:'Boorsessie',voegvullen:'Voegvullen & zagen',signalisatie:'Signalisatie',overig:'Andere'})[x.soort]||x.soort)}</span>`:''}<div class="mut">${fmt(Date.parse(x.at))} · ${esc(x.door_naam||'onbekend')}</div></div></div></div>`}).join(''):'<div class="empty">Nog niets in het logboek.</div>'}
+    $('#plog').innerHTML=(data||[]).length?data.map(x=>{const del=x.actie==='verwijderd'||x.actie==='definitief verwijderd';return `<div class="card" style="padding:10px 14px"><div class="row"><span style="font-size:20px">${x.actie==='hersteld'?'↩':del?'🗑':'➕'}</span><div class="col"><b>${esc(x.naam||'(zonder naam)')}</b> <span class="badge ${del?'r':'g'}">${x.actie==='definitief verwijderd'?'Definitief verwijderd':x.actie==='hersteld'?'Hersteld':del?'Verwijderd':'Aangemaakt'}</span>${x.soort?` <span class="badge b">${esc(({boring:'Boorsessie',voegvullen:'Voegvullen & zagen',signalisatie:'Signalisatie',overig:'Andere'})[x.soort]||x.soort)}</span>`:''}<div class="mut">${fmt(Date.parse(x.at))} · ${esc(x.door_naam||'onbekend')}</div></div></div></div>`}).join(''):'<div class="empty">Nog niets in het logboek.</div>'}
   catch(e){box.innerHTML='<span class="mut">Logboek laden mislukt. Heb je <code>supabase/logboek.sql</code> uitgevoerd? ('+esc((e&&e.message)||'fout')+')</span>'}
 }
 function vDash0(){
@@ -639,14 +660,15 @@ async function reportPdf(pid){
   const head=()=>{doc.setFillColor(11,11,12);doc.rect(0,0,W,16,'F');doc.setTextColor(181,240,58);doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('Q SERVICE',M,10.5);doc.setTextColor(255,255,255);doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text('Projectrapport',W-M,10.5,{align:'right'});doc.setTextColor(15,20,18);y=26};
   const need=h=>{if(y+h>BOT){doc.addPage();head()}};
   const line=(txt,size=10,bold=false,gap=5)=>{doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);const ls=doc.splitTextToSize(t(txt),W-2*M);need(ls.length*gap);doc.text(ls,M,y);y+=ls.length*gap};
+  await Promise.all([...(p.cores||[]),...(p.vakken||[]),...(p.fotos||[])].map(i=>fotoData(i.foto)));
   head();
   line(p.naam,20,true,9);y+=1;
   line(`${soortLbl(p)} | ${fmtD(p.datum)} | ${p.status==='klaar'?'Afgewerkt '+fmtD(p.klaarOp||p.datum):'Lopend'}`,10,false,5);
   line(`${(p.cores||[]).length} boorkernen | ${(p.vakken||[]).length} betonvakken | ${(p.fotos||[]).length} foto's`,10,false,5);y+=4;
   const item=(it,title,rows)=>{
-    let ph=0,pw=62;try{const pr=doc.getImageProperties(it.foto);ph=pw*pr.height/pr.width}catch(e){}
+    const src=FD[it.foto]||it.foto;let ph=0,pw=62;try{const pr=doc.getImageProperties(src);ph=pw*pr.height/pr.width}catch(e){}
     const textH=rows.length*5+8;need(Math.max(ph,textH)+6);
-    try{doc.addImage(it.foto,'JPEG',M,y,pw,ph)}catch(e){}
+    try{doc.addImage(src,'JPEG',M,y,pw,ph)}catch(e){}
     let ty=y+4;doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text(t(title),M+pw+6,ty);ty+=6;
     doc.setFont('helvetica','normal');doc.setFontSize(9.5);
     rows.forEach(r=>{const ls=doc.splitTextToSize(t(r),W-M-(M+pw+6));doc.text(ls,M+pw+6,ty);ty+=ls.length*4.6});
@@ -788,9 +810,32 @@ async function removeMember(id){if(await ask('Toegang van deze gebruiker intrekk
 function vBeheer(){
   const act=AUTH.members.filter(m=>m.status==='approved').sort((a,b)=>(b.aangevraagd||0)-(a.aangevraagd||0));
   setTimeout(loadCodes,0);
-  return `<div class="card"><b>🔑 Toegangscodes</b><div class="mut" style="margin:2px 0 8px">Wijzig hier de codes waarmee mensen inloggen. Wie al ingelogd is blijft binnen; de nieuwe code geldt voor de volgende keer.</div><div id="codes"><span class="mut">Laden…</span></div></div>
+  const nData=RAW.items.filter(i=>String(i.foto||'').startsWith('data:')).length;
+  return `<div class="card"><b>Gegevens</b><div class="mut" style="margin:2px 0 8px">Download regelmatig een back-up (alle projecten met foto’s). Verwijderde projecten staan 30 dagen in de prullenbak (Projecten, Prullenbak).</div><button class="btn sec big" id="bkb" onclick="backup()">Back-up downloaden</button><div class="mut" id="bks" style="margin-top:6px"></div>${nData?`<button class="btn sec big" style="margin-top:10px" id="mgb" onclick="migrateFotos()">Foto’s naar opslag verplaatsen (${nData})</button><div class="mut" id="mgs" style="margin-top:6px">Maakt de app sneller en spaart databaseruimte.</div>`:''}</div>
+  `+`<div class="card"><b>🔑 Toegangscodes</b><div class="mut" style="margin:2px 0 8px">Wijzig hier de codes waarmee mensen inloggen. Wie al ingelogd is blijft binnen; de nieuwe code geldt voor de volgende keer.</div><div id="codes"><span class="mut">Laden…</span></div></div>
   <div class="mut" style="margin:0 2px 10px">Iedereen die met een toegangscode inlogt, verschijnt hier. Je kan hun rol wijzigen of de toegang intrekken (ze moeten dan opnieuw de code invullen).</div>`+
   (act.length?act.map(m=>`<div class="card"><div class="row"><div class="col"><b data-uid="${esc(m.id)}">…</b> <span class="badge ${m.role==='beheerder'?'':'b'}">${roleName(m.role)}</span><div class="mut">Sinds ${fmt(m.aangevraagd||Date.now())}${m.id===AUTH.id?' · jij':''}</div></div></div>${m.id===AUTH.id?'':`<div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px">${['beheerder','werfleider','medewerker'].filter(x=>x!==m.role).map(x=>`<button class="btn sec sm col" onclick="setRole('${m.id}','${x}')">Maak ${roleName(x).toLowerCase()}</button>`).join('')}<button class="btn danger sm" onclick="removeMember('${m.id}')">Intrekken</button></div>`}</div>`).join(''):'<div class="empty">Nog niemand.</div>');
+}
+async function loadJSZip(){if(window.JSZip)return;await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';s.onload=ok;s.onerror=()=>no(new Error('JSZip laden mislukt'));document.head.appendChild(s)})}
+async function backup(){
+  const st=$('#bks'),btn=$('#bkb');if(btn)btn.disabled=true;const say=t=>{const e=$('#bks');if(e)e.textContent=t};
+  try{say('Voorbereiden…');await loadJSZip();const z=new JSZip(),dir=z.folder('fotos');
+    const items=RAW.items.map(i=>({...i}));let n=0,fail=0;
+    for(const i of items){if(!i.foto)continue;n++;say(`Foto’s ophalen ${n}/${items.filter(x=>x.foto).length}…`);
+      try{const blob=await (await fetch(i.foto)).blob();const name=i.id+'.jpg';dir.file(name,blob);i.foto='fotos/'+name}catch(e){fail++}}
+    z.file('gegevens.json',JSON.stringify({gemaakt:new Date().toISOString(),projecten:RAW.projects,items},null,1));
+    say('Bestand maken…');const blob=await z.generateAsync({type:'blob'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='qservice-backup-'+todayISO()+'.zip';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),8000);
+    say(`✅ Back-up gedownload (${RAW.projects.length} projecten, ${n-fail} foto’s${fail?`, ${fail} foto’s niet opgehaald`:''}).`)}
+  catch(e){say('❌ Back-up mislukt: '+((e&&e.message)||'fout'))}
+  if($('#bkb'))$('#bkb').disabled=false;
+}
+async function migrateFotos(){
+  const list=RAW.items.filter(i=>String(i.foto||'').startsWith('data:')),say=t=>{const e=$('#mgs');if(e)e.textContent=t};
+  if($('#mgb'))$('#mgb').disabled=true;let ok=0;
+  for(const i of list){try{const url=await uploadFoto(i.foto);await updItem(i.id,{foto:url});ok++;say(`Verplaatst ${ok}/${list.length}…`)}
+    catch(e){say('❌ Gestopt na '+ok+': '+((e&&e.message)||'fout')+'. Heb je supabase/opslag.sql uitgevoerd?');if($('#mgb'))$('#mgb').disabled=false;return}}
+  say(`✅ ${ok} foto’s verplaatst.`);
 }
 async function loadCodes(){
   const box=$('#codes');if(!box)return;

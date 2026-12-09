@@ -67,3 +67,9 @@ Voer `supabase/werfleider.sql` uit in de SQL Editor. De werfleider ziet en bewer
 
 ## Logboek
 Voer `supabase/logboek.sql` uit. De database houdt zelf bij wie wanneer een project aanmaakt of verwijdert (niet aan te passen vanuit de app). Zichtbaar onderaan het Dashboard voor uitvoerder en werfleider.
+
+## Foto's in opslag, back-up en prullenbak
+- Voer `supabase/opslag.sql` uit (maakt de bucket `fotos` met rechten) en daarna opnieuw `supabase/logboek.sql` (logt ook herstellen en definitief verwijderen).
+- Nieuwe foto's gaan automatisch naar Supabase Storage. Bestaande foto's verplaats je met één knop onder Beheer, Gegevens.
+- Beheer, Gegevens, "Back-up downloaden" geeft een zip met alle gegevens (`gegevens.json`) en de foto's.
+- Verwijderde projecten gaan 30 dagen naar de prullenbak (Projecten, Prullenbak). Daarna worden ze automatisch gewist wanneer een uitvoerder de app opent.
