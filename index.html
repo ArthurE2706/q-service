@@ -77,6 +77,7 @@ select{width:100%;font:inherit;padding:12px;border:1.5px solid var(--line);borde
 .modal.lb{align-items:center;background:#000e}
 .modal.lb img{max-width:96vw;max-height:80vh;border-radius:8px}
 .lbwrap{text-align:center;color:#fff;padding:10px}
+.offl #main::before{content:'⚠️ Geen internet. Wijzigingen worden pas verstuurd als je weer verbinding hebt.';display:block;background:#fde8e8;color:#8a1c1c;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:14px;font-weight:600}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom));background:var(--blk);color:var(--or);padding:11px 18px;border-radius:999px;z-index:30;font-size:14px;font-weight:600}
 a{color:#2f6f00}
 .stop{display:flex;gap:10px;align-items:flex-start}
@@ -194,6 +195,9 @@ const doneP=()=>S.projects.filter(p=>p.status==='klaar');
 
 const LOGO=w=>`<svg width="${w}" height="${w}" viewBox="0 0 100 100" fill="none" stroke="#b5f03a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M93 70V30Q93 8 70 8H30Q8 8 8 30V70Q8 92 30 92H72Q88 92 80 80L50 48"/></svg>`;
 const TITLES={todo:'Opdrachten',projects:'Projecten',route:'Routeplanner',dash:'Dashboard',beheer:'Beheer',aanvraag:'Voegvulling aanvragen'};
+const TIPS={beheerder:'Opdrachten = aanvragen van de betonploeg. Plan ze in onder Route. Projecten en foto’s vind je onder Projecten en Dashboard. Codes wijzig je onder Beheer.',werfleider:'Onder Projecten zie en bewerk je alle projecten. Foto’s kan je nemen of achteraf uit je galerij toevoegen.',medewerker:'1. Neem een foto van het betonvak. 2. Vul de straat in. 3. Druk op Aanvragen. De locatie wordt automatisch toegevoegd.'};
+function tipCard(){const d=S.settings.tipsDone||{};if(!AUTH.role||d[AUTH.role]||V.tab==='project')return '';return `<div class="card" style="background:var(--or2)"><div class="row"><div class="col"><b>👋 Even uitleg</b><div class="mut" style="color:var(--ink)">${TIPS[AUTH.role]||''}</div></div><button class="btn sec sm" onclick="S.settings.tipsDone={...(S.settings.tipsDone||{}),['${AUTH.role}']:1};save();render()">Begrepen</button></div></div>`}
+addEventListener('online',()=>render());addEventListener('offline',()=>render());
 function goHome(){if(AUTH.state==='ok')go(isBeheer()?'todo':isWerf()?'projects':'aanvraag')}
 $('#brand').innerHTML=LOGO(34)+'<span>SERVICE</span>';
 function render(){
@@ -209,7 +213,8 @@ function render(){
   $('#back').style.display=V.tab==='project'?'':'none';
   const p=V.tab==='project'?proj(V.pid):null;
   $('#title').textContent=p?p.naam:(TITLES[V.tab]||'');
-  $('#main').innerHTML=({todo:vTodo,projects:vProjects,project:vProject,route:vRoute,dash:vDash,beheer:vBeheer,aanvraag:vAanvraag})[V.tab]();
+  document.body.classList.toggle('offl',!navigator.onLine);
+  $('#main').innerHTML=tipCard()+({todo:vTodo,projects:vProjects,project:vProject,route:vRoute,dash:vDash,beheer:vBeheer,aanvraag:vAanvraag})[V.tab]();
   fillNames();fillMissingAdres();
 }
 
@@ -306,7 +311,9 @@ function draftLoc(){
   $('#gps').onclick=async()=>{toast('Locatie ophalen…');const l=await getLoc();l?apply(l):toast('Geen locatie beschikbaar')};
   $('#ok').onclick=async()=>{toast('Zoeken…');const c=await resolveLoc($('#co').value);c?apply(c):toast('Adres of coördinaten niet gevonden')};
 }
+let sending=false;
 async function sendRequest(){
+  if(sending)return;
   if(!DRAFT||!DRAFT.gps){toast('Eerst foto en locatie');return}
   const naam=($('#aproj').value||'').trim(),nota=(DRAFT.nota||'').trim();
   if(!naam){toast('Vul het project of de straat in');$('#aproj').focus();return}
@@ -316,7 +323,7 @@ async function sendRequest(){
   if(!p){p={id:uid(),naam,soort:'voegvullen',datum:Date.now(),status:'open',door:AUTH.id};await putProj(p)}
   const g=DRAFT.gps;
   const v={id:uid(),pid:p.id,kind:'vak',foto:DRAFT.foto,taak:'Voegvullen',lengte:len||null,spoed:!!DRAFT.spoed,nota,lat:g.lat,lng:g.lng,adres:DRAFT.adres||null,gedaan:false,tijd:Date.now(),aangevraagd:Date.now(),door:AUTH.id};
-  await putItem(v);DRAFT=null;render();fillAdres(v);
+  sending=true;try{await putItem(v)}finally{sending=false}DRAFT=null;render();fillAdres(v);
   modal(`<h3 style="margin-top:0">✅ Aanvraag verstuurd</h3><p>Quinten ziet de voegvulling voor <b>${esc(naam)}</b> nu in zijn opdrachten${v.spoed?' (als spoed)':''}, met de locatie.</p><a class="btn sec big" target="_blank" rel="noopener" href="${mapsPin(v)}">📍 Bekijk in Google Maps</a><button class="btn big" style="margin-top:10px" onclick="closeModal()">Klaar</button>`);
 }
 
@@ -403,10 +410,18 @@ function doneVak(pid,vid){const p=proj(pid);updItem(vid,{gedaan:true,klaarOp:Dat
   if(p&&p.status!=='klaar'&&!p.vakken.some(x=>x.id!==vid&&!x.gedaan&&x.taak)){modal(`<h3 style="margin-top:0">Alle taken van “${esc(p.naam)}” zijn gedaan</h3><p>Project afwerken en naar het dashboard verplaatsen?</p><div class="row"><button class="btn sec col" onclick="closeModal()">Later</button><button class="btn ok col" onclick="finish('${p.id}')">Afwerken</button></div>`)}}
 
 /* ============ Projecten ============ */
+function projList(){
+  const q=(V.pq||'').toLowerCase().trim(),f=V.pf||'open';
+  const l=[...S.projects].filter(p=>f==='alle'||(f==='klaar')===(p.status==='klaar')).filter(p=>!q||(p.naam+' '+soortLbl(p)).toLowerCase().includes(q)).sort((a,b)=>(b.datum||0)-(a.datum||0));
+  return l.length?l.map(pcard).join(''):`<div class="empty">${q?'Geen projecten gevonden voor “'+esc(V.pq)+'”.':f==='klaar'?'Nog geen afgewerkte projecten.':'Nog geen projecten.<br>Tik hierboven op “Nieuw project” om te starten.'}</div>`;
+}
+function setPF(f){V.pf=f;render()}
 function vProjects(){
-  const open=S.projects.filter(p=>p.status!=='klaar');
+  const n=S.projects.length,nk=S.projects.filter(p=>p.status==='klaar').length,f=V.pf||'open';
   return `<button class="btn big" onclick="newProject()">＋ Nieuw project</button>
-  <h2>Lopende projecten</h2>`+(open.length?open.map(pcard).join(''):'<div class="empty">Nog geen projecten. Maak er één per boorsessie of signalisatie.</div>');
+  ${n>4?`<input type="text" id="pq" placeholder="🔍 Zoek een project…" value="${esc(V.pq||'')}" style="margin-top:12px" oninput="V.pq=this.value;$('#plist').innerHTML=projList()">`:''}
+  <div class="chips" style="margin-top:12px">${[['open','Lopend',n-nk],['klaar','Afgewerkt',nk],['alle','Alle',n]].map(([k,l,c])=>`<button class="chip ${f===k?'on':''}" onclick="setPF('${k}')">${l} (${c})</button>`).join('')}</div>
+  <div id="plist" style="margin-top:6px">${projList()}</div>`;
 }
 const SOORTEN=[['boring','Boorsessie'],['voegvullen','Voegvullen'],['signalisatie','Signalisatie'],['overig','Andere']];
 const soortLbl=p=>p.soort==='overig'&&p.label?p.label:(SOORTEN.find(x=>x[0]===p.soort)||['','Project'])[1];
@@ -441,6 +456,7 @@ function editProject(id){
   $('#ere').onclick=()=>{closeModal();if(p.status==='klaar')reopen(id);else updProj(id,{status:'klaar',klaarOp:Date.now()})};
   $('#edl').onclick=async()=>{closeModal();if(await ask('Project en alle foto’s definitief verwijderen?')){const its=RAW.items.filter(i=>i.pid===id);await Promise.all(its.map(i=>delDoc('items/'+i.id)));await delDoc('projects/'+id);toast('Verwijderd')}};
 }
+async function confirmFinish(id){if(await ask('Project als klaar markeren? Je kan het later heropenen.','Ja, klaar'))finish(id)}
 function finish(id){updProj(id,{status:'klaar',klaarOp:Date.now()});closeModal();waShare(id,true);go('dash')}
 function reopen(id){updProj(id,{status:'open'})}
 async function delProject(id){if(await ask('Project en alle foto’s definitief verwijderen?')){const its=RAW.items.filter(i=>i.pid===id);await Promise.all(its.map(i=>delDoc('items/'+i.id)));await delDoc('projects/'+id);go('projects')}}
@@ -449,7 +465,7 @@ async function delProject(id){if(await ask('Project en alle foto’s definitief 
 function vProject(){
   const p=proj(V.pid);if(!p)return '<div class="empty">Project niet gevonden</div>';
   const sig=isFoto(p);
-  let h=`<div class="row" style="margin-bottom:10px"><span class="mut col">${fmtD(p.datum)}${p.status==='klaar'?' · <b style="color:var(--ok)">Afgewerkt</b>':''}</span>${p.status==='klaar'?`<button class="btn sec sm" onclick="reopen('${p.id}')">Heropenen</button>`:`<button class="btn ok sm" onclick="finish('${p.id}')">✔ Project klaar</button>`}</div>`;
+  let h=`<div class="row" style="margin-bottom:10px"><span class="mut col">${fmtD(p.datum)}${p.status==='klaar'?' · <b style="color:var(--ok)">Afgewerkt</b>':''}</span>${p.status==='klaar'?`<button class="btn sec sm" onclick="reopen('${p.id}')">Heropenen</button>`:`<button class="btn ok sm" onclick="confirmFinish('${p.id}')">✔ Project klaar</button>`}</div>`;
   if(!sig)h+=`<div class="tabs">${[['a','Boringen',p.cores.length],['b','Betonvakken',p.vakken.length]].map(([k,l,n])=>`<button class="${V.ptab===k?'on':''}" onclick="V.ptab='${k}';render()">${l} (${n})</button>`).join('')}</div>`;
   if(sig)h+=pSig(p);else if(V.ptab==='b')h+=pVakken(p);else h+=pCores(p);
   h+=`<div class="acts" style="margin-top:24px"><button class="btn danger sm" onclick="delProject('${p.id}')">Project verwijderen</button> <button class="btn wa sm" onclick="waShare('${p.id}')">WhatsApp</button> <button class="btn sec sm" onclick="reportPdf('${p.id}')">📄 Rapport (PDF)</button></div>`;
@@ -717,7 +733,7 @@ const signOut=()=>{closeModal();SB&&SB.auth.signOut()};
 function codeForm(){
   return `<div class="card"><h2 style="margin:0 0 4px">Inloggen</h2><p class="mut" style="margin:0 0 6px">Vul je naam en de toegangscode in.</p>
   <label>Naam</label><input type="text" id="cn" autocomplete="name" value="${esc(S.settings.lastNaam||'')}" placeholder="bv. Jan Peeters">
-  <label>Toegangscode</label><input type="password" id="cc" inputmode="numeric" autocomplete="off" placeholder="••••" style="letter-spacing:.3em;font-size:20px" onkeydown="if(event.key==='Enter')codeGo()">
+  <label>Toegangscode</label><div class="row" style="gap:8px"><input type="password" id="cc" autocomplete="off" autocapitalize="off" placeholder="••••" style="letter-spacing:.3em;font-size:20px;flex:1" onkeydown="if(event.key==='Enter')codeGo()"><button class="btn sec sm" type="button" id="cs" onclick="const i=$('#cc');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁 Toon':'🙈 Verberg'">👁 Toon</button></div>
   <button class="btn big" style="margin-top:14px" id="cb" onclick="codeGo()">Inloggen</button></div>`;
 }
 async function codeGo(){
