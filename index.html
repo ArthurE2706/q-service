@@ -322,9 +322,9 @@ const myTel=()=>S.settings.lastTel||'';
 let TELS={},telsAt=0;
 async function loadTels(){if(Date.now()-telsAt<30000||!SB)return TELS;telsAt=Date.now();try{const {data,error}=await SB.rpc('member_tels');if(!error&&data)data.forEach(r=>TELS[r.id]=r.tel||'')}catch(e){}return TELS}
 async function telOf(id){if(!id)return '';const m=(AUTH.members||[]).find(x=>x.id===id);if(m&&m.tel)return m.tel;await loadTels();return TELS[id]||''}
-async function saveMyTel(t){S.settings.lastTel=t;save();try{if(SB&&AUTH.id)await SB.rpc('set_my_tel',{t:normTel(t)})}catch(e){}}
-function editTel(){modal(`<h3 style="margin-top:0">Mijn telefoonnummer</h3><div class="mut">Wordt gebruikt om je een WhatsApp te sturen als een project dat jij aanmaakte klaar is.</div><label>Telefoonnummer</label><input type="text" id="tl" inputmode="tel" value="${esc(myTel())}" placeholder="bv. 0470 12 34 56"><div class="row" style="margin-top:14px"><button class="btn sec col" onclick="closeModal()">Annuleer</button><button class="btn col" id="tls">Opslaan</button></div>`);$('#tls').onclick=async()=>{await saveMyTel($('#tl').value.trim());closeModal();toast('Telefoonnummer opgeslagen')}}
-function editTelG(ids,cur){modal(`<h3 style="margin-top:0">Telefoonnummer</h3><label>Telefoonnummer</label><input type="text" id="tl" inputmode="tel" value="${esc(cur||'')}" placeholder="bv. 0470 12 34 56"><div class="row" style="margin-top:14px"><button class="btn sec col" onclick="closeModal()">Annuleer</button><button class="btn col" id="tls">Opslaan</button></div>`);$('#tls').onclick=()=>{const t=normTel($('#tl').value);ids.split(',').filter(Boolean).forEach(id=>memberSet(id,{tel:t}));if(ids.split(',').includes(AUTH.id)){S.settings.lastTel=$('#tl').value.trim();save()}closeModal();toast('Opgeslagen')}}
+async function saveMyTel(t){S.settings.lastTel=t;save();if(!SB||!AUTH.id)return false;try{const {error}=await SB.rpc('set_my_tel',{t:normTel(t)});if(error)throw error;const me=(AUTH.members||[]).find(m=>m.id===AUTH.id);if(me)me.tel=normTel(t);return true}catch(e){return false}}
+function editTel(){modal(`<h3 style="margin-top:0">Mijn telefoonnummer</h3><div class="mut">Wordt gebruikt om je een WhatsApp te sturen als een project dat jij aanmaakte klaar is.</div><label>Telefoonnummer</label><input type="text" id="tl" inputmode="tel" value="${esc(myTel())}" placeholder="bv. 0470 12 34 56"><div class="row" style="margin-top:14px"><button class="btn sec col" onclick="closeModal()">Annuleer</button><button class="btn col" id="tls">Opslaan</button></div>`);$('#tls').onclick=async()=>{const b=$('#tls');b.disabled=true;const ok=await saveMyTel($('#tl').value.trim());closeModal();if(ok)toast('Telefoonnummer opgeslagen');else modal(`<h3 style="margin-top:0">Niet opgeslagen</h3><p class="mut">Het nummer staat op dit toestel, maar kon niet in de database bewaard worden. Voer in Supabase het bestand <b>telefoon.sql</b> uit (SQL Editor) en probeer opnieuw.</p><button class="btn big" onclick="closeModal()">OK</button>`)}}
+function editTelG(ids,cur){modal(`<h3 style="margin-top:0">Telefoonnummer</h3><label>Telefoonnummer</label><input type="text" id="tl" inputmode="tel" value="${esc(cur||'')}" placeholder="bv. 0470 12 34 56"><div class="row" style="margin-top:14px"><button class="btn sec col" onclick="closeModal()">Annuleer</button><button class="btn col" id="tls">Opslaan</button></div>`);$('#tls').onclick=async()=>{const raw=$('#tl').value.trim(),t=normTel(raw),L=ids.split(',').filter(Boolean);closeModal();if(L.includes(AUTH.id))await saveMyTel(raw);const others=L.filter(id=>id!==AUTH.id);for(const id of others)await memberSet(id,{tel:t});toast('Telefoonnummer opgeslagen');render()}}
 const fmtTel=t=>{t=String(t||'');return t.startsWith('32')?'0'+t.slice(2).replace(/(\d{3})(\d{2})(\d{2})(\d+)/,'$1 $2 $3 $4'):t};
 async function uploadFile(file){if(!SB||!SB.storage)throw new Error('geen opslag');const ext=(file.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,5);const path=(crypto.randomUUID?crypto.randomUUID():uid()+uid())+'.'+ext;const {error}=await SB.storage.from('fotos').upload(path,file,{contentType:file.type||'application/octet-stream',cacheControl:'31536000'});if(error)throw error;return FOTO_BASE()+path}
 function pickPlan(){return new Promise(res=>{const el=$('#planf');el.value='';el.onchange=()=>res(el.files[0]||null);el.click()})}
@@ -364,7 +364,7 @@ function subscribeData(){
 let V={tab:'todo',pid:null,ptab:'a',selT:{},route:null,back:false};
 function go(tab,pid=null){V.tab=tab;V.pid=pid;if(pid)V.ptab=V.ptab||'a';render();scrollTo(0,0)}
 $('#back').onclick=()=>go('projects');
-$('#gear').onclick=()=>{if(isStaff())settings();else ask('Uitloggen?','Uitloggen').then(y=>{if(y)signOut()})};
+$('#gear').onclick=()=>settings();
 const proj=id=>S.projects.find(p=>p.id===id);
 const sigWegItem=v=>({id:uid(),pid:v.pid,kind:'vak',foto:v.foto,taak:'Signalisatie',actie:'weghalen',nota:'Signalisatie weghalen',lat:v.lat,lng:v.lng,adres:v.adres||null,gedaan:false,zagen:false,spoed:!!v.spoed,tijd:v.tijd,aangevraagd:Date.now(),bron:v.id,door:AUTH.id,gepland:v.gepland||null});
 const allV=p=>[...(p.vakken||[]),...(p.sigop||[]),...(p.boor||[])];
@@ -385,7 +385,7 @@ function render(){
   $('#top').style.display=login?'none':'';$('#pagehead').style.display=login?'none':'';
   if(login){$('#main').innerHTML=vLogin();fillNames();return}
   const B=isBeheer(),W=isWerf(),ST=B||W;
-  $('#gear').textContent=ST?'⚙︎ Instellingen':'⎋ Uitloggen';$('#gear').setAttribute('aria-label',ST?'Instellingen':'Uitloggen');
+  $('#gear').textContent='⚙︎ Instellingen';$('#gear').setAttribute('aria-label','Instellingen');
   const PL=hasPlan();
   const okTabs0=B?['todo','projects','project','route','dash','beheer']:W?['todo','projects','project','route','dash','aanvraag']:['todo','projects','project','route'];
   const okTabs=PL?okTabs0.concat('planning'):okTabs0;
