@@ -186,7 +186,7 @@ async function storeFoto(d){if(!d||String(d).startsWith('data:image/svg')||!Stri
 async function delFotoFiles(urls){const base=FOTO_BASE(),ps=urls.filter(u=>u&&String(u).startsWith(base)).map(u=>u.slice(base.length));if(ps.length&&SB&&SB.storage){try{await SB.storage.from('fotos').remove(ps)}catch(e){}}}
 const FD={};
 async function fotoData(u){if(!u||String(u).startsWith('data:'))return u;if(FD[u])return FD[u];try{const b=await (await fetch(u)).blob();return FD[u]=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)})}catch(e){return u}}
-async function putItem(it){const {id,nr,...r}=it;if(r.foto)r.foto=await storeFoto(r.foto);return AUTH.db.doc('items/'+id).set(clean(r)).catch(fail)}
+async function putItem(it){const {id,nr,...r}=it;if(r.foto)r.foto=await storeFoto(r.foto);if(r.foto2)r.foto2=await storeFoto(r.foto2);return AUTH.db.doc('items/'+id).set(clean(r)).catch(fail)}
 function updItem(id,patch){return AUTH.db.doc('items/'+id).update(clean(patch)).catch(fail)}
 function updProj(id,patch){return AUTH.db.doc('projects/'+id).update(clean(patch)).catch(fail)}
 function delDoc(path){return AUTH.db.doc(path).delete().catch(fail)}
@@ -529,7 +529,7 @@ function finish(id){updProj(id,{status:'klaar',klaarOp:Date.now()});closeModal()
 function reopen(id){updProj(id,{status:'open'})}
 const trashProject=id=>updProj(id,{verwijderd:true,verwijderdOp:Date.now(),verwijderdDoor:AUTH.id});
 const restoreProject=id=>{updProj(id,{verwijderd:false});toast('Project hersteld')};
-async function purgeProject(id){const its=RAW.items.filter(i=>i.pid===id);await delFotoFiles(its.map(i=>i.foto));await Promise.all(its.map(i=>delDoc('items/'+i.id)));await delDoc('projects/'+id)}
+async function purgeProject(id){const its=RAW.items.filter(i=>i.pid===id);await delFotoFiles(its.flatMap(i=>[i.foto,i.foto2]));await Promise.all(its.map(i=>delDoc('items/'+i.id)));await delDoc('projects/'+id)}
 async function purgeAsk(id){if(await ask('Dit project en alle foto’s definitief verwijderen? Dit kan niet ongedaan gemaakt worden.','Definitief verwijderen'))await purgeProject(id)}
 async function delProject(id){if(await ask('Project naar de prullenbak? Je kan het 30 dagen terugzetten.','Naar prullenbak')){await trashProject(id);toast('In de prullenbak');go('projects')}}
 
@@ -603,24 +603,41 @@ async function doAS(gal,nofoto){
 const boorCores=(p,v)=>p.cores.filter(c=>c.bron===v.id);
 function boorBody(p,v){
   const L=boorCores(p,v);
-  return `<div style="margin-top:10px"><label style="margin-top:0">Type boring</label><div class="chips">${TYPES.map(t=>`<button class="chip ${curType()===t?'on':''}" onclick="S.settings.lastType='${t}';save();render()">${t}</button>`).join('')}</div>
-  <div class="row"><button class="btn col" onclick="addCore('${p.id}',false,'${v.id}')">📷 Boorkern toevoegen</button><button class="btn sec" onclick="addCore('${p.id}',true,'${v.id}')">🖼 Galerij</button></div>
-  ${L.map(c=>`<div class="row" style="margin-top:8px;align-items:center"><img class="thumb" style="width:48px;height:48px" src="${c.foto}" data-lb data-cap="Kern ${c.nr} – ${esc(c.type)}"><div class="col"><b>Kern ${c.nr}</b> <span class="badge kb">${esc(c.type)}</span><div class="mut">${fmt(c.tijd)}</div></div>${isUitv()?'':`<button class="btn danger sm" onclick="delItem('${c.id}')">🗑</button>`}</div>`).join('')||'<div class="mut" style="margin-top:8px">Nog geen boorkernen toegevoegd.</div>'}</div>`;
+  return `<div style="margin-top:10px"><div class="mut" style="margin-bottom:6px">Per kern 2 foto’s: eerst de kern, dan de locatie.</div><label style="margin-top:0">Type boring</label><div class="chips">${TYPES.map(t=>`<button class="chip ${curType()===t?'on':''}" onclick="S.settings.lastType='${t}';save();render()">${t}</button>`).join('')}</div>
+  <div class="row"><button class="btn col" onclick="addCore('${p.id}',false,'${v.id}')">📷 Boorkern toevoegen (2 foto’s)</button><button class="btn sec" onclick="addCore('${p.id}',true,'${v.id}')">🖼 Galerij</button></div>
+  ${L.map(c=>`<div style="margin-top:10px"><div class="row" style="align-items:center;gap:6px">${coreThumbs(c,48)}<div class="col" style="margin-left:4px"><b>Kern ${c.nr}</b> <span class="badge kb">${esc(c.type)}</span><div class="mut">${fmt(c.tijd)}${c.foto2?' · 2 foto’s':''}</div></div>${isUitv()?'':`<button class="btn danger sm" onclick="delItem('${c.id}')">🗑</button>`}</div>${coreLocBtn(c)}</div>`).join('')||'<div class="mut" style="margin-top:8px">Nog geen boorkernen toegevoegd.</div>'}</div>`;
 }
 function pCores(p){
   const B=p.boor||[],O=p.cores.filter(c=>!c.bron);
   return (B.length?B.map(v=>`<div class="card k-boring ${v.gedaan?'done':''}"><b>Boorsessie</b> ${v.spoed?'<span class="badge r">Spoed</span> ':''}${v.gedaan?'<span class="badge g">✔ Gedaan</span> ':''}${adresHtml(v)}<div class="mut">${fmt(v.tijd)}${v.door?` · <span data-uid="${esc(v.door)}">…</span>`:''}</div>${boorBody(p,v)}${noteBox(v)}
   <div class="row" style="margin-top:8px">${mapsPin(v)?`<a class="btn sec sm col" target="_blank" rel="noopener" href="${mapsPin(v)}">📍 Maps</a>`:`<button class="btn sec sm col" onclick="setLoc('${v.id}')">📍 Locatie invullen</button>`}${v.gedaan?`<button class="btn sec sm col" onclick="undoVak('${p.id}','${v.id}')">Ongedaan</button>`:`<button class="btn ok sm col" onclick="doneVak('${p.id}','${v.id}')">✔ Gedaan</button>`}<button class="btn danger sm" onclick="delItem('${v.id}')">🗑</button></div></div>`).join(''):'')
-  +(O.length?`<h2>Boringen zonder boorsessie</h2>`+O.map(c=>`<div class="card k-boring"><div class="row"><img class="thumb" src="${c.foto}" data-lb data-cap="Kern ${c.nr} – ${esc(c.type)}"><div class="col"><b>Kern ${c.nr}</b> <span class="badge kb">${esc(c.type)}</span><div class="mut">${fmt(c.tijd)}${c.lat!=null?'':' · 📍 geen locatie'}</div>${c.lat!=null?`<div class="mut">📍 ${esc(c.adres||c.lat.toFixed(5)+', '+c.lng.toFixed(5))}</div>`:''}</div></div>${noteBox(c)}
+  +(O.length?`<h2>Boringen zonder boorsessie</h2>`+O.map(c=>`<div class="card k-boring"><div class="row" style="gap:6px">${coreThumbs(c,64)}<div class="col" style="margin-left:4px"><b>Kern ${c.nr}</b> <span class="badge kb">${esc(c.type)}</span><div class="mut">${fmt(c.tijd)}${c.lat!=null?'':' · 📍 geen locatie'}</div>${c.lat!=null?`<div class="mut">📍 ${esc(c.adres||c.lat.toFixed(5)+', '+c.lng.toFixed(5))}</div>`:''}</div></div>${noteBox(c)}
   <div class="row" style="margin-top:8px">${mapsPin(c)?`<a class="btn sec sm col" target="_blank" rel="noopener" href="${mapsPin(c)}">📍 Maps</a>`:`<button class="btn sec sm col" onclick="setLoc('${c.id}')">📍 Locatie invullen</button>`}<button class="btn danger sm" onclick="delItem('${c.id}')">🗑</button></div></div>`).join(''):'')
   +(B.length||O.length?'':'<div class="empty">Nog geen boringen.</div>');
 }
 async function addCore(pid,gal,bron){
-  const fs=await takePhoto(!!gal,gal);if(!fs)return;let fb=null;
-  if(fs.some(f=>!f.gps)){const bv=bron&&RAW.items.find(x=>x.id===bron);fb=bv&&bv.lat!=null?{lat:bv.lat,lng:bv.lng,adres:bv.adres||null}:await ensureLoc(null);if(fb==='cancel')return}
-  for(const f of fs){const g=f.gps||fb;const it={id:uid(),pid,kind:'core',foto:f.d,type:curType(),lat:g?g.lat:null,lng:g?g.lng:null,adres:g?g.adres||null:null,tijd:f.tijd||Date.now(),door:AUTH.id};if(bron)it.bron=bron;await putItem(it)}
-  fillMissingAdres();toast(fs.length>1?fs.length+' kernen bewaard':'Kern bewaard')
+  const fs=await takePhoto(!!gal,gal);if(!fs)return;
+  const kern=fs[0],type=curType();
+  const save=async lf=>{
+    let g=(lf&&lf.gps)||kern.gps;
+    if(!g){const bv=bron&&RAW.items.find(x=>x.id===bron);g=bv&&bv.lat!=null?{lat:bv.lat,lng:bv.lng,adres:bv.adres||null}:await ensureLoc(null);if(g==='cancel')g=null}
+    const it={id:uid(),pid,kind:'core',foto:kern.d,type,lat:g?g.lat:null,lng:g?g.lng:null,adres:g?g.adres||null:null,tijd:kern.tijd||Date.now(),door:AUTH.id};
+    if(lf)it.foto2=lf.d;if(bron)it.bron=bron;
+    closeModal();await putItem(it);fillMissingAdres();toast(lf?'Kern bewaard (2 foto’s)':'Kern bewaard. Voeg de foto van de locatie nog toe.');
+  };
+  if(fs[1])return save(fs[1]);
+  CORE2=save;
+  modal(`<h3 style="margin-top:0">Stap 2 van 2: foto van de locatie</h3><div class="row" style="margin-bottom:12px"><img class="thumb" src="${kern.d}"><div class="col"><b>Foto kern ✔</b><div class="mut">${esc(type)}</div></div></div>
+  <p class="mut" style="margin-top:0">Neem nu een foto van de plaats waar de kern geboord is.</p>
+  <button class="btn big" onclick="core2(false)">📷 Foto van de locatie</button>
+  <button class="btn sec big" style="margin-top:8px" onclick="core2(true)">🖼 Uit galerij</button>
+  <button class="btn sec big" style="margin-top:8px;background:none;border:0;color:var(--mut);font-weight:600" onclick="CORE2&&CORE2(null)">Later toevoegen</button>`,'nobg');
 }
+let CORE2=null;
+async function core2(gal){const f=await takePhoto(false,gal);if(!f||!CORE2)return;const fn=CORE2;CORE2=null;fn(f[0])}
+async function addCoreLoc(id,gal){const f=await takePhoto(false,gal);if(!f)return;const c=RAW.items.find(x=>x.id===id);const patch={foto2:await storeFoto(f[0].d)};if(f[0].gps){patch.lat=f[0].gps.lat;patch.lng=f[0].gps.lng;patch.adres=null}await updItem(id,patch);if(f[0].gps&&c){c.adres=null;fillMissingAdres()}toast('Foto van de locatie bewaard')}
+const coreThumbs=(c,sz)=>`<img class="thumb" style="width:${sz}px;height:${sz}px" src="${c.foto}" data-lb data-cap="Kern ${c.nr} – ${esc(c.type)}">`+(c.foto2?`<img class="thumb" style="width:${sz}px;height:${sz}px" src="${c.foto2}" data-lb data-cap="Kern ${c.nr} – locatie">`:'');
+const coreLocBtn=c=>c.foto2?'':`<div class="row" style="margin-top:6px"><button class="btn sm col" onclick="addCoreLoc('${c.id}',false)">📷 Foto locatie ontbreekt</button><button class="btn sec sm" onclick="addCoreLoc('${c.id}',true)">🖼</button></div>`;
 function pVakken(p){
   const W=isUitv();
   return ''+
@@ -665,7 +682,7 @@ function setLoc(id){
   $('#gps').onclick=async()=>{toast('Locatie ophalen…');const l=await getLoc();l?apply(l):toast('Geen locatie beschikbaar')};
   $('#ok').onclick=async()=>{toast('Zoeken…');const c=await resolveLoc($('#co').value);c?apply(c):toast('Adres of coördinaten niet gevonden')};
 }
-async function delItem(id){const it0=RAW.items.find(i=>i.id===id),kids=it0&&it0.taak==='Boren'?RAW.items.filter(i=>i.kind==='core'&&i.bron===id):[];if(await ask(kids.length?`Deze boorsessie en ${kids.length} boorkern${kids.length>1?'en':''} verwijderen?`:'Dit item verwijderen?')){const it=it0;if(it)await delFotoFiles([it.foto,...kids.map(k=>k.foto)]);kids.forEach(k=>delDoc('items/'+k.id));delDoc('items/'+id)}}
+async function delItem(id){const it0=RAW.items.find(i=>i.id===id),kids=it0&&it0.taak==='Boren'?RAW.items.filter(i=>i.kind==='core'&&i.bron===id):[];if(await ask(kids.length?`Deze boorsessie en ${kids.length} boorkern${kids.length>1?'en':''} verwijderen?`:'Dit item verwijderen?')){const it=it0;if(it)await delFotoFiles([it.foto,it.foto2,...kids.flatMap(k=>[k.foto,k.foto2])]);kids.forEach(k=>delDoc('items/'+k.id));delDoc('items/'+id)}}
 
 /* Signalisatie-project */
 function sigOpdrHtml(p){
@@ -797,7 +814,7 @@ async function reportPdf(pid){
   const head=()=>{doc.setFillColor(11,11,12);doc.rect(0,0,W,16,'F');doc.setTextColor(181,240,58);doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('Q SERVICE',M,10.5);doc.setTextColor(255,255,255);doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text('Projectrapport',W-M,10.5,{align:'right'});doc.setTextColor(15,20,18);y=26};
   const need=h=>{if(y+h>BOT){doc.addPage();head()}};
   const line=(txt,size=10,bold=false,gap=5)=>{doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);const ls=doc.splitTextToSize(t(txt),W-2*M);need(ls.length*gap);doc.text(ls,M,y);y+=ls.length*gap};
-  await Promise.all([...(p.cores||[]),...allV(p),...(p.fotos||[])].map(i=>fotoData(i.foto)));
+  await Promise.all([...(p.cores||[]),...allV(p),...(p.fotos||[])].flatMap(i=>[i.foto,i.foto2].filter(Boolean)).map(u=>fotoData(u)));
   head();
   line(p.naam,20,true,9);y+=1;
   line(`${fmtD(p.datum)} | ${p.status==='klaar'?'Afgewerkt '+fmtD(p.klaarOp||p.datum):'Lopend'}`,10,false,5);
@@ -814,7 +831,7 @@ async function reportPdf(pid){
   const sec=n=>{y+=2;need(14);doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text(n,M,y);doc.setDrawColor(181,240,58);doc.setLineWidth(.8);doc.line(M,y+2,M+30,y+2);y+=9};
   const loc=i=>i.lat!=null?(i.adres?`Adres: ${i.adres}\n`:'')+`Locatie: ${i.lat.toFixed(5)}, ${i.lng.toFixed(5)}`:'Locatie: niet bekend';
   const who=(id)=>names[id]||'';
-  if((p.cores||[]).length){sec('Boorkernen');p.cores.forEach(c=>item(c,`Kern ${c.nr} - ${c.type||''}`,[fmt(c.tijd),loc(c),who(c.door)?'Door: '+who(c.door):'',c.nota?'Opmerking: '+c.nota:'']))}
+  if((p.cores||[]).length){sec('Boorkernen');p.cores.forEach(c=>{item(c,`Kern ${c.nr} - ${c.type||''}`,[fmt(c.tijd),loc(c),who(c.door)?'Door: '+who(c.door):'',c.nota?'Opmerking: '+c.nota:'']);if(c.foto2)item({...c,foto:c.foto2},`Kern ${c.nr} - locatie`,[])})}
   if((p.vakken||[]).length){sec('Betonvakken');p.vakken.forEach((v,i)=>item(v,`Betonvak ${i+1} - ${v.taak||'geen taak'}${v.spoed?' (spoed)':''}`,[[v.voeg,v.lengte?v.lengte+' m':''].filter(Boolean).join(' | '),loc(v),v.zagen===false?'Zagen: niet':'Zagen: '+(v.zaagType==='breed'?'breed':'normaal'),v.gedaan?'Status: gedaan '+(v.klaarOp?fmt(v.klaarOp):'')+(who(v.klaarDoor)?' door '+who(v.klaarDoor):''):'Status: open',noSaw(v)?'Niet zagen':v.gezaagd?'Gezaagd'+(v.gezaagdOp?' '+fmt(v.gezaagdOp):''):'Nog te zagen','Aangevraagd: '+fmt(v.aangevraagd||v.tijd)+(who(v.door)?' door '+who(v.door):''),v.nota?'Opmerking: '+v.nota:''].filter(Boolean)))}
   if((p.sigop||[]).length){sec('Signalisatie-opdrachten');p.sigop.forEach((v,i)=>item(v,`Signalisatie-opdracht ${i+1} - ${v.taak||'geen taak'}${v.spoed?' (spoed)':''}`,[[v.voeg,v.lengte?v.lengte+' m':''].filter(Boolean).join(' | '),loc(v),v.gedaan?'Status: gedaan '+(v.klaarOp?fmt(v.klaarOp):'')+(who(v.klaarDoor)?' door '+who(v.klaarDoor):''):'Status: open',noSaw(v)?'Niet zagen':v.gezaagd?'Gezaagd'+(v.gezaagdOp?' '+fmt(v.gezaagdOp):''):'Nog te zagen','Aangevraagd: '+fmt(v.aangevraagd||v.tijd)+(who(v.door)?' door '+who(v.door):''),v.nota?'Opmerking: '+v.nota:''].filter(Boolean)))}
   [['Signalisatie',f=>f.soort!=='afgewerkt'],['Afgewerkt werk',f=>f.soort==='afgewerkt']].forEach(([tl,fl])=>{const L=(p.fotos||[]).filter(fl);if(L.length){sec(tl);L.forEach((f,i)=>item(f,`Foto ${i+1}`,[fmt(f.tijd),loc(f),f.nota?'Commentaar: '+f.nota:'']))}});
@@ -970,7 +987,8 @@ async function backup(){
   try{say('Voorbereiden…');await loadJSZip();const z=new JSZip(),dir=z.folder('fotos');
     const items=RAW.items.map(i=>({...i}));let n=0,fail=0;
     for(const i of items){if(!i.foto)continue;n++;say(`Foto’s ophalen ${n}/${items.filter(x=>x.foto).length}…`);
-      try{const blob=await (await fetch(i.foto)).blob();const name=i.id+'.jpg';dir.file(name,blob);i.foto='fotos/'+name}catch(e){fail++}}
+      try{const blob=await (await fetch(i.foto)).blob();const name=i.id+'.jpg';dir.file(name,blob);i.foto='fotos/'+name}catch(e){fail++}
+      if(i.foto2){try{const b2=await (await fetch(i.foto2)).blob();dir.file(i.id+'-locatie.jpg',b2);i.foto2='fotos/'+i.id+'-locatie.jpg'}catch(e){fail++}}}
     z.file('gegevens.json',JSON.stringify({gemaakt:new Date().toISOString(),projecten:RAW.projects,items},null,1));
     say('Bestand maken…');const blob=await z.generateAsync({type:'blob'});
     const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='qservice-backup-'+todayISO()+'.zip';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),8000);
