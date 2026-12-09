@@ -437,7 +437,7 @@ const zaagBadge=v=>v.taak==='Signalisatie'?'':v.zagen===false?'<span class="badg
 const soortLbl=p=>p.soort==='overig'&&p.label?p.label:(SOORTEN.find(x=>x[0]===p.soort)||['','Project'])[1];
 const isFoto=p=>!['boring','voegvullen'].includes(p.soort);
 function pcard(p){const a=p.vakken||[];const d=a.filter(v=>v.gedaan||!v.taak).length;const op=a.filter(v=>!v.gedaan&&v.taak).length;
-  return `<div class="card ${pcls(p)}" onclick="openProject('${p.id}')" style="cursor:pointer"><div class="row"><div class="col"><b>${esc(p.naam)}</b> <span class="badge ${pbad(p)}">${esc(soortLbl(p))}</span>${op?` <span class="badge">${op} open</span>`:''}<div class="mut">${fmtD(p.datum)} · ${isFoto(p)?(p.fotos||[]).length+' foto’s':(p.cores||[]).length+' kernen · '+a.length+' betonvakken'}</div></div><span style="font-size:22px;color:var(--mut)">›</span></div>${a.length?`<div class="bar" style="margin-top:8px"><i style="width:${d/a.length*100}%"></i></div>`:''}</div>`}
+  return `<div class="card ${pcls(p)}" onclick="openProject('${p.id}')" style="cursor:pointer"><div class="row"><div class="col"><b>${esc(p.naam)}</b> <span class="badge ${pbad(p)}">${esc(soortLbl(p))}</span>${op?` <span class="badge">${op} open</span>`:''}<div class="mut">${fmtD(p.datum)} · ${isFoto(p)?(p.fotos||[]).length+' foto’s':(p.cores||[]).length+' kernen · '+a.length+' betonvakken'+((p.fotos||[]).length?' · '+p.fotos.length+' signalisatie':'')}</div></div><span style="font-size:22px;color:var(--mut)">›</span></div>${a.length?`<div class="bar" style="margin-top:8px"><i style="width:${d/a.length*100}%"></i></div>`:''}</div>`}
 function openProject(id){const p=proj(id);V.ptab=p.soort==='voegvullen'?'b':'a';go('project',id)}
 function newProject(){
   modal(`<h3 style="margin-top:0">Nieuw project</h3><label>Naam / locatie</label><input type="text" id="pn" placeholder="bv. Dorpsstraat Ophasselt">
@@ -476,8 +476,8 @@ function vProject(){
   const p=proj(V.pid);if(!p)return '<div class="empty">Project niet gevonden</div>';
   const sig=isFoto(p);
   let h=`<div class="row" style="margin-bottom:10px"><span class="mut col">${fmtD(p.datum)}${p.status==='klaar'?' · <b style="color:var(--ok)">Afgewerkt</b>':''}</span>${p.status==='klaar'?`<button class="btn sec sm" onclick="reopen('${p.id}')">Heropenen</button>`:`<button class="btn ok sm" onclick="confirmFinish('${p.id}')">✔ Project klaar</button>`}</div>`;
-  if(!sig)h+=`<div class="tabs">${[['a','Boringen',p.cores.length],['b','Betonvakken',p.vakken.length]].map(([k,l,n])=>`<button class="${V.ptab===k?'on':''}" onclick="V.ptab='${k}';render()">${l} (${n})</button>`).join('')}</div>`;
-  if(sig)h+=pSig(p);else if(V.ptab==='b')h+=pVakken(p);else h+=pCores(p);
+  if(!sig)h+=`<div class="tabs">${[['a','Boringen',p.cores.length],['b','Betonvakken',p.vakken.length],['s','Signalisatie',(p.fotos||[]).length]].map(([k,l,n])=>`<button class="${V.ptab===k?'on':''}" onclick="V.ptab='${k}';render()">${l} (${n})</button>`).join('')}</div>`;
+  if(sig||V.ptab==='s')h+=pSig(p);else if(V.ptab==='b')h+=pVakken(p);else h+=pCores(p);
   h+=`<div class="acts" style="margin-top:24px"><button class="btn danger sm" onclick="delProject('${p.id}')">Project verwijderen</button> <button class="btn wa sm" onclick="waShare('${p.id}')">WhatsApp</button> <button class="btn sec sm" onclick="reportPdf('${p.id}')">📄 Rapport (PDF)</button></div>`;
   return h;
 }
