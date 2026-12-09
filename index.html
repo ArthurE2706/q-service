@@ -687,14 +687,14 @@ function setPU(u){V.pu=u;render()}
 function projList(){
   if((V.pf||'open')==='prullenbak')return trashList();
   const q=(V.pq||'').toLowerCase().trim(),f=V.pf||'open';
-  const l=byUser([...S.projects]).filter(p=>f==='alle'||(f==='klaar')===(p.status==='klaar')).filter(p=>!q||p.naam.toLowerCase().includes(q)).sort((a,b)=>(b.datum||0)-(a.datum||0));
+  const l=byUser([...S.projects]).filter(p=>f==='alle'||(f==='klaar')===(p.status==='klaar')).filter(p=>!q||(p.naam+' '+(p.adres||'')+' '+ownerName(p)).toLowerCase().includes(q)).sort((a,b)=>(b.datum||0)-(a.datum||0));
   return l.length?l.map(pcard).join(''):`<div class="empty">${puDef()==='mij'&&!q&&S.projects.length?'Je hebt hier nog geen eigen projecten.<br><a href="#" onclick="event.preventDefault();setPU(\'alle\')">Toon de projecten van iedereen</a>':q?'Geen projecten gevonden voor “'+esc(V.pq)+'”.':f==='klaar'?'Nog geen afgewerkte projecten.':'Nog geen projecten.<br>Tik hierboven op “Nieuw project” om te starten.'}</div>`;
 }
 function setPF(f){V.pf=f;render()}
 function vProjects(){
   const PL=byUser(S.projects),n=PL.length,nk=PL.filter(p=>p.status==='klaar').length,f=V.pf||'open',u=puDef(),UO=userOpts();
   return `${isUitv()?'':`<button class="btn big" onclick="newProject()">＋ Nieuw project</button>`}
-  ${n>4?`<input type="text" id="pq" placeholder="🔍 Zoek een project…" value="${esc(V.pq||'')}" style="margin-top:12px" oninput="V.pq=this.value;$('#plist').innerHTML=projList()">`:''}
+  <input type="search" id="pq" placeholder="🔍 Zoek een project, straat of gemeente…" value="${esc(V.pq||'')}" style="margin-top:12px" oninput="V.pq=this.value;$('#plist').innerHTML=projList();fillNames()">
   <div class="row" style="margin-top:12px;align-items:center;gap:10px"><span class="mut" style="white-space:nowrap">Projecten van</span><select onchange="setPU(this.value)" style="flex:1;padding:10px 12px"><option value="mij" ${u==='mij'?'selected':''}>Mijzelf (${S.projects.filter(isMine).length})</option><option value="alle" ${u==='alle'?'selected':''}>Iedereen (${S.projects.length})</option>${UO.map(([k,o])=>`<option value="${esc(k)}" ${u===k?'selected':''}>${esc(o.n)} (${o.c})</option>`).join('')}</select></div>
   <div class="chips" style="margin-top:12px">${[['open','Lopend',n-nk],['klaar','Afgewerkt',nk],['alle','Alle',n],...(isStaff()?[['prullenbak','Prullenbak',S.trash.length]]:[])].map(([k,l,c])=>`<button class="chip ${f===k?'on':''}" onclick="setPF('${k}')">${l} (${c})</button>`).join('')}</div>
   <div id="plist" style="margin-top:6px">${projList()}</div>`;
@@ -1019,13 +1019,14 @@ function vRoute(){
   const byP={};all.forEach(s=>(byP[s.p.id]=byP[s.p.id]||[]).push(s));
   // opdrachten in de buurt van de selectie
   const near=sel.length?all.filter(s=>!V.selT[s.v.id]&&sel.some(x=>hav(x,s)<=2)).slice(0,4):[];
-  let h=`<div class="card"><b>Start:</b> ${esc(st.startNaam)}<div class="mut">${esc(st.startAdres||'')}${st.startGeo?'':' · coördinaten worden opgezocht…'} · aanpasbaar in ⚙︎</div>
+  const dk=V.depot===undefined?(V.depot=S.settings.lastDepot||''):V.depot;
+  let h=`<div class="card"><b>Start:</b> 📍 Huidige locatie<div class="mut">De route start altijd waar je nu bent.</div>
+  <label>Laatste stop</label><div class="chips" style="margin-bottom:0">${[['','Geen (laatste opdracht)'],...depots().map(d=>[d.k,'Depot '+d.naam])].map(([k,l])=>`<button class="chip ${dk===k?'on':''}" onclick="V.depot='${k}';S.settings.lastDepot='${k}';save();V.route=null;render()">${l}</button>`).join('')}</div>
   <div class="row" style="margin-top:8px"><div class="col"><label style="margin-top:0">Dag</label><input type="text" id="rd" value="${V.rdate}" onchange="V.rdate=this.value" placeholder="JJJJ-MM-DD" style="width:100%"></div><div class="col"><label style="margin-top:0">Min. per stop</label><input type="text" inputmode="numeric" value="${st.minPerStop||20}" onchange="S.settings.minPerStop=+this.value||20;save();V.route=null"></div></div></div>
   <div class="row" style="margin-bottom:6px"><h2 class="col" style="margin:6px 0">Welke opdrachten combineren?</h2><button class="btn sec sm" onclick="selAll(${sel.length===all.length&&all.length?'false':'true'})">${sel.length===all.length&&all.length?'Niets':'Alles'}</button></div>`;
   h+=all.length?Object.values(byP).map(list=>`<div class="card"><b>${esc(list[0].p.naam)}</b>`+list.map(s=>`<label class="row" style="margin:8px 0 0;color:var(--ink);font-size:15px"><input type="checkbox" style="width:24px;height:24px" ${V.selT[s.v.id]?'checked':''} onchange="selTask('${s.v.id}',this.checked)"><img class="thumb" style="width:40px;height:40px" src="${s.v.foto}"><span class="col">${s.v.spoed?'🔥 ':''}${esc(s.v.taak)}${s.v.voeg?' · '+esc(s.v.voeg):''}${s.v.lengte?' · '+esc(s.v.lengte)+' m':''} <span class="mut">${esc(s.v.nota||'')}</span></span></label>`).join('')+`</div>`).join(''):'<div class="empty">Geen open opdrachten met locatie.</div>';
   if(near.length)h+=`<div class="card" style="background:var(--or2)"><b>💡 Ook in de buurt (binnen 2 km)</b>${near.map(s=>`<div class="row" style="margin-top:8px"><span class="col">${s.v.spoed?'🔥 ':''}${esc(s.p.naam)} <span class="mut">${esc(s.v.voeg||s.v.taak)}</span></span><button class="btn sm" onclick="selTask('${s.v.id}',true)">＋ Toevoegen</button></div>`).join('')}</div>`;
   h+=`<label class="row" style="color:var(--ink);font-size:15px"><input type="checkbox" style="width:22px;height:22px" ${V.spoedFirst?'checked':''} onchange="V.spoedFirst=this.checked;V.route=null"> 🔥 Spoed eerst</label>
-  <label class="row" style="color:var(--ink);font-size:15px"><input type="checkbox" style="width:22px;height:22px" ${V.back?'checked':''} onchange="V.back=this.checked;V.route=null"> Terug naar het depot</label>
   <button class="btn big" style="margin-top:8px" onclick="makeRoute()">🧭 Beste route maken (${sel.length})</button>`;
   if(V.route)h+=routeHtml(V.route);
   return h;
@@ -1034,39 +1035,44 @@ function selAll(on){V.selT={};if(on)stopsAll().forEach(s=>V.selT[s.v.id]=true);V
 const plen=(o,from,end)=>{let t=0,c=from;o.forEach(s=>{t+=hav(c,s);c=s});if(end)t+=hav(c,end);return t};
 function nn(list,from){const rest=[...list],o=[];let c=from;while(rest.length){let bi=0,bd=1e9;rest.forEach((s,i)=>{const d=hav(c,s);if(d<bd){bd=d;bi=i}});c=rest.splice(bi,1)[0];o.push(c)}return o}
 function opt(list,from,end){const o=nn(list,from);let best=plen(o,from,end),imp=true,it=0;while(imp&&it++<60){imp=false;for(let i=0;i<o.length-1;i++)for(let j=i+1;j<o.length;j++){const n=[...o.slice(0,i),...o.slice(i,j+1).reverse(),...o.slice(j+1)];const l=plen(n,from,end);if(l<best-1e-6){o.splice(0,o.length,...n);best=l;imp=true}}}return o}
-function orderRoute(stops,start,back,spoedFirst){
-  if(!spoedFirst)return opt(stops,start,back?start:null);
+function orderRoute(stops,start,end,spoedFirst){
+  if(!spoedFirst)return opt(stops,start,end);
   const sp=stops.filter(s=>s.v.spoed),rest=stops.filter(s=>!s.v.spoed),a=opt(sp,start,null),from=a.length?a[a.length-1]:start;
-  return [...a,...opt(rest,from,back?start:null)];
+  return [...a,...opt(rest,from,end)];
 }
-function makeRoute(){
-  const start={lat:S.settings.startLat,lng:S.settings.startLng,adres:S.settings.startAdres};
+const DEPOTS=[{k:'zottegem',naam:'Zottegem',adres:'Zottegem'},{k:'ophasselt',naam:'Ophasselt',adres:'Reukenstraat 20, 9500 Geraardsbergen',lat:50.77,lng:3.96},{k:'ternat',naam:'Ternat',adres:'Ternat'}];
+function depots(){const o=S.settings.depots||{};return DEPOTS.map(d=>({...d,...(o[d.k]||{})}))}
+async function depotLoc(k){const d=depots().find(x=>x.k===k);if(!d)return null;if(d.lat!=null)return d;const c=await fwdGeo(d.adres);if(!c)return null;const o=S.settings.depots=S.settings.depots||{};o[k]={...(o[k]||{}),lat:c.lat,lng:c.lng};save();return {...d,lat:c.lat,lng:c.lng}}
+async function makeRoute(){
   const stops=stopsAll().filter(s=>V.selT[s.v.id]);
   if(!stops.length){toast('Vink eerst opdrachten aan');return}
+  toast('Huidige locatie ophalen…');let here=await getLoc(),start;
+  if(here)start={lat:here.lat,lng:here.lng,naam:'Huidige locatie'};else{start={lat:S.settings.startLat,lng:S.settings.startLng,adres:S.settings.startAdres,naam:S.settings.startNaam};toast('Huidige locatie niet beschikbaar. De route start bij '+S.settings.startNaam+'.')}
+  let end=null;if(V.depot){const d=await depotLoc(V.depot);if(d)end={lat:d.lat,lng:d.lng,adres:d.adres,naam:'Depot '+d.naam};else toast('Adres van het depot niet gevonden')}
   if(V.spoedFirst===undefined)V.spoedFirst=true;
-  const ord=orderRoute(stops,start,V.back,V.spoedFirst);
-  V.route={ord,km:plen(ord,start,V.back?start:null)};if(V.tab==='route')render();
+  const ord=orderRoute(stops,start,end,V.spoedFirst);
+  V.route={ord,start,end,km:plen(ord,start,end)};if(V.tab==='route')render();
 }
-function dirUrl(o,d,w){const q=s=>s.adres||(s.v&&s.v.adres)||`${s.lat},${s.lng}`;return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(q(o))}&destination=${encodeURIComponent(q(d))}${w.length?'&waypoints='+encodeURIComponent(w.map(q).join('|')):''}&travelmode=driving`}
+function dirUrl(o,d,w){const q=s=>s.naam==='Huidige locatie'?`${s.lat},${s.lng}`:s.adres||(s.v&&s.v.adres)||`${s.lat},${s.lng}`;return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(q(o))}&destination=${encodeURIComponent(q(d))}${w.length?'&waypoints='+encodeURIComponent(w.map(q).join('|')):''}&travelmode=driving`}
 const hhmm=m=>{m=Math.round(m);const h=Math.floor(m/60)%24,mi=m%60;return String(h).padStart(2,'0')+':'+String(mi).padStart(2,'0')};
 function planRoute(){if(!V.route)return;const d=V.rdate||todayISO();if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){toast('Dag moet JJJJ-MM-DD zijn');return}V.route.ord.forEach(s=>updItem(s.v.id,{gepland:d}));toast('Gepland op '+fmtDay(d))}
 function routeHtml(r){
-  const st=S.settings,start={lat:st.startLat,lng:st.startLng,adres:st.startAdres},svc=st.minPerStop||20;
+  const st=S.settings,start=r.start||{lat:st.startLat,lng:st.startLng,adres:st.startAdres,naam:st.startNaam},end=r.end||null,svc=st.minPerStop||20;
   const [sh,sm]=String(st.rstart||'07:30').split(':').map(Number);let clock=(sh||7)*60+(sm||0);
-  const pts=[...r.ord];if(V.back)pts.push(start);
+  const pts=[...r.ord];if(end)pts.push(end);
   const links=[];let o=start,i=0;
   while(i<pts.length){const chunk=pts.slice(i,i+10);const d=chunk[chunk.length-1];links.push({url:dirUrl(o,d,chunk.slice(0,-1))});o=d;i+=10}
   let rows='',prev=start,drive=0;
   r.ord.forEach((s,k)=>{const d=hav(prev,s),dm=driveMin(d);prev=s;drive+=dm;clock+=dm;const eta=clock;clock+=svc;const open=openTasks().some(x=>x.v.id===s.v.id);
     rows+=`<div class="card stop ${open?'':'done'}"><div class="num">${k+1}</div><div class="col"><b>${esc(s.p.naam)}</b> ${taskBadges(s.v)}${adresHtml(s.v)}<div class="mut">≈ ${hhmm(eta)} aankomst · +${(d*DETOUR).toFixed(1)} km · ${Math.round(dm)} min rijden</div><div class="mut">${esc(s.v.nota||'')}</div></div><img class="thumb" style="width:48px;height:48px" src="${s.v.foto}" data-lb><div style="display:flex;flex-direction:column;gap:6px"><a class="btn sec sm" target="_blank" rel="noopener" href="${mapsPin(s.v)}">📍</a>${open?`<button class="btn ok sm" onclick="doneVak('${s.p.id}','${s.v.id}')">✔</button>`:''}</div></div>`});
-  let back='';if(V.back){const d=hav(prev,start),dm=driveMin(d);drive+=dm;clock+=dm-svc+svc;back=`<div class="mut" style="margin:4px 2px 10px">Terug in het depot ≈ ${hhmm(clock-svc+0)} · ${Math.round(dm)} min rijden</div>`}
+  let back='';if(end){const d=hav(prev,end),dm=driveMin(d);drive+=dm;clock+=dm;back=`<div class="card stop"><div class="num s">E</div><div class="col"><b>${esc(end.naam)}</b><div class="mut">Laatste stop · ≈ ${hhmm(clock)} aankomst · ${Math.round(dm)} min rijden</div></div></div>`}
   const total=r.km*DETOUR;
   return `<h2>Route · ${r.ord.length} stops</h2>
-  <div class="stat"><div><b>${total.toFixed(0)} km</b>geschat</div><div><b>${Math.floor(drive/60)}u${String(Math.round(drive%60)).padStart(2,'0')}</b>rijtijd</div><div><b>${hhmm(clock-(V.back?0:svc))}</b>klaar rond</div></div>
+  <div class="stat"><div><b>${total.toFixed(0)} km</b>geschat</div><div><b>${Math.floor(drive/60)}u${String(Math.round(drive%60)).padStart(2,'0')}</b>rijtijd</div><div><b>${hhmm(clock-(end?0:svc))}</b>klaar rond</div></div>
   <div class="mut" style="margin:-4px 2px 10px">Schatting: hemelsbrede afstand +30% omweg, gemiddeld ${st.speed||50} km/u, ${svc} min werk per stop. Google Maps toont de echte rijtijd.</div>
   ${links.map((l,k)=>`<a class="btn big ${k?'sec':''}" style="margin-bottom:8px" target="_blank" rel="noopener" href="${l.url}">🧭 Open in Google Maps${links.length>1?` (deel ${k+1}/${links.length})`:''}</a>`).join('')}
   <button class="btn sec big" style="margin-bottom:12px" onclick="planRoute()">📅 Plan op ${esc(V.rdate||todayISO())}</button>
-  <div class="card stop"><div class="num s">S</div><div class="col"><b>${esc(st.startNaam)}</b><div class="mut">Startpunt</div></div></div>${rows}${back}`;
+  <div class="card stop"><div class="num s">S</div><div class="col"><b>${esc(start.naam||st.startNaam)}</b><div class="mut">Startpunt</div></div></div>${rows}${back}`;
 }
 
 /* ============ Dashboard ============ */
@@ -1208,10 +1214,11 @@ async function checkConn(){
 function settings(){
   const s=S.settings,B=isStaff();
   modal(`<h3 style="margin-top:0">Instellingen</h3><div class="card" style="background:var(--or2)">👤 <b data-uid="${AUTH.id}">…</b><div style="margin-top:4px">${roleBadge(AUTH.role)}</div><div class="row" style="margin-top:6px"><span class="mut col">📞 ${myTel()?esc(myTel()):'Geen telefoonnummer'}</span><button class="btn sec sm" onclick="editTel()">Wijzig</button></div>${wantsNotif()?`<div class="row" style="margin-top:6px"><span class="mut col">🔔 Meldingen: ${notifOk()?'aan':'uit'}</span>${notifOk()?'':'<button class="btn sec sm" onclick="askNotif()">Aanzetten</button>'}</div>`:''}<div class="mut" id="conn" style="margin-top:6px">Verbinding testen…</div></div>
-  ${B?`<label>Startpunt route (naam)</label><input type="text" id="sn" value="${esc(s.startNaam)}">
+  ${B?`<label>Reservestartpunt route (als je locatie niet beschikbaar is)</label><input type="text" id="sn" value="${esc(s.startNaam)}">
   <label>Startadres</label><input type="text" id="sa" value="${esc(s.startAdres||'')}" placeholder="bv. Reukenstraat 20, 9500 Geraardsbergen">
   <label>Startcoördinaten (worden uit het adres gezocht)</label><input type="text" id="sc" value="${s.startLat}, ${s.startLng}">
   <button class="btn sec sm" id="sg" style="margin-top:8px">📍 Gebruik mijn huidige locatie</button>
+  <label style="margin-top:16px"><b style="color:var(--ink)">Depots (laatste stop van de route)</b></label>${depots().map(d=>`<label>Depot ${esc(d.naam)}</label><input type="text" data-dep="${d.k}" value="${esc(d.adres)}" placeholder="Straat en huisnummer, gemeente">`).join('')}
   <label>WhatsApp-nummer voor “project klaar” (met landcode, bv. 32470123456)</label><input type="text" id="sw" value="${esc(s.wa)}" inputmode="tel">
   <p class="mut">Typ het adres van het startpunt. Bij opslaan zoekt de app de coördinaten erbij voor de volgorde van de route. Google Maps start op het adres.</p>`:''}
   ${B&&!isBeheer()?'<button class="btn sec big" style="margin-bottom:10px" id="bkb" onclick="backup()">Back-up downloaden</button><div class="mut" id="bks" style="margin-bottom:10px"></div>':''}<button class="btn sec big" style="margin-bottom:10px" onclick="signOut()">Uitloggen</button>
@@ -1220,6 +1227,7 @@ function settings(){
   if(!B)return;
   $('#sg').onclick=async()=>{const l=await getLoc();if(l)$('#sc').value=`${l.lat}, ${l.lng}`;else toast('Geen locatie beschikbaar')};
   $('#ss').onclick=async()=>{
+    document.querySelectorAll('[data-dep]').forEach(e=>{const k=e.dataset.dep,v=e.value.trim(),d=depots().find(x=>x.k===k);if(v&&d&&v!==d.adres){const o=S.settings.depots=S.settings.depots||{};o[k]={adres:v}}});
     const adr=$('#sa').value.trim(),oldC=`${s.startLat}, ${s.startLng}`,scv=$('#sc').value.trim();let c;
     if(scv!==oldC){c=parseCoords(scv);if(!c)return toast('Ongeldige coördinaten')}
     else if(adr&&adr!==s.startAdres){toast('Adres zoeken…');c=await fwdGeo(adr);if(!c)return toast('Adres niet gevonden. Controleer de schrijfwijze.')}
