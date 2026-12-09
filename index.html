@@ -553,7 +553,7 @@ const curType=()=>TYPES.includes(S.settings.lastType)?S.settings.lastType:TYPES[
 /* ===== Toevoegen aan project (alles in 1 keer kiezen) ===== */
 let AS=null;
 const ASOPT=[['vg','Voegvullen'],['zg','Zagen'],['sw','Signalisatie weghalen'],['sp','Signalisatie plaatsen'],['bo','Boren']];
-function addSheet(pid){AS={pid,k:null,zt:S.settings.lastZaagType||'normaal',zagen:S.settings.lastZagen==='nee'?'nee':(S.settings.lastZaagType||'normaal'),sw:S.settings.lastSigWeg==='ja'};renderAS()}
+function addSheet(pid){AS={pid,k:null,zt:S.settings.lastZaagType||'normaal',zagen:S.settings.lastZagen==='nee'?'nee':(S.settings.lastZaagType||'normaal'),sw:S.settings.lastSigWeg==='ja',useProj:false};renderAS()}
 function asPick(k){AS.k=k;renderAS()}
 function renderAS(){
   const p=proj(AS.pid),k=AS.k;
@@ -561,6 +561,7 @@ function renderAS(){
   if(k==='vg')body=`<label>Moet het gezaagd worden?</label><div class="chips">${[['nee','Niet zagen'],['normaal','Normaal zagen'],['breed','Breed zagen']].map(([x,l])=>`<button class="chip ${AS.zagen===x?'on':''}" onclick="AS.zagen='${x}';renderAS()">${l}</button>`).join('')}</div>
     <label>Moet er signalisatie weg?</label><div class="chips"><button class="chip ${AS.sw?'on':''}" onclick="AS.sw=true;renderAS()">Ja, weghalen</button><button class="chip ${AS.sw?'':'on'}" onclick="AS.sw=false;renderAS()">Nee</button></div>`;
   if(k==='zg')body=`<label>Hoe moet er gezaagd worden?</label><div class="chips"><button class="chip ${AS.zt!=='breed'?'on':''}" onclick="AS.zt='normaal';renderAS()">Normaal zagen</button><button class="chip ${AS.zt==='breed'?'on':''}" onclick="AS.zt='breed';renderAS()">Breed zagen</button></div>`;
+  const loc=k?`<label>Locatie</label><div class="chips"><button class="chip ${AS.useProj?'':'on'}" onclick="AS.useProj=false;renderAS()">${k==='bo'?'Waar ik sta':'Van de foto / waar ik sta'}</button><button class="chip ${AS.useProj?'on':''}" onclick="AS.useProj=true;renderAS()">Locatie van project gebruiken</button></div>`:'';
   const foto=k&&k!=='bo'?`<button class="btn big" style="margin-top:14px" onclick="doAS(false,false)">📷 Foto toevoegen</button>
     <button class="btn sec big" style="margin-top:8px" onclick="doAS(true,false)">🖼 Foto uit galerij</button>
     <button class="btn sec big" style="margin-top:8px;background:none;border:0;color:var(--mut);font-weight:600" onclick="doAS(false,true)">Zonder foto doorgaan</button>`:k==='bo'?`<div class="mut" style="margin-top:10px">Je maakt een boorsessie aan. De boorkernen (type en foto’s) voeg je daarna toe bij de opdrachten.</div><button class="btn big" style="margin-top:14px" onclick="doAS(false,true)">Boorsessie aanmaken</button>`:'';
@@ -568,22 +569,24 @@ function renderAS(){
   <label style="margin-top:0">Wat wil je toevoegen?</label>
   <div class="chips">${ASOPT.map(([x,l])=>`<button class="chip ${k===x?'on':''}" onclick="asPick('${x}')">${l}</button>`).join('')}</div>
   <div class="mut" style="margin-top:2px">Elke keuze wordt een aparte opdracht in dit project.</div>
-  ${body}${foto}
+  ${body}${loc}${foto}
   <button class="btn sec big" style="margin-top:8px" onclick="closeModal()">Annuleer</button>`);
 }
 async function doAS(gal,nofoto){
   const st=AS;if(!st||!st.k)return toast('Kies eerst wat je wil toevoegen');
   const p=proj(st.pid);let fs,fb=null;
-  const pl=p&&p.lat!=null?{lat:p.lat,lng:p.lng,adres:p.adres||p.naam}:null;
+  let pl=p&&p.lat!=null?{lat:p.lat,lng:p.lng,adres:p.adres||p.naam}:null;
+  if(st.useProj&&!pl){toast('Locatie van project zoeken…');const c=p&&await fwdGeo(p.naam);if(c){pl={lat:c.lat,lng:c.lng,adres:p.naam};updProj(p.id,{lat:c.lat,lng:c.lng,adres:p.naam})}else{toast('Locatie van het project niet gevonden. De locatie van de foto of van waar je staat wordt gebruikt.');st.useProj=false}}
   if(nofoto){fs=[{d:NOFOTO,gps:null,tijd:Date.now()}]}
   else{fs=await takePhoto(!!gal,gal);if(!fs)return}
-  if(fs.some(f=>!f.gps)){fb=nofoto&&pl?pl:await ensureLoc(null);if(fb==='cancel')return}
+  if(st.useProj&&pl){fb=pl}
+  else if(fs.some(f=>!f.gps)){fb=nofoto&&pl?pl:await ensureLoc(null);if(fb==='cancel')return}
   if(st.k==='vg'){S.settings.lastZagen=st.zagen==='nee'?'nee':'ja';if(st.zagen!=='nee')S.settings.lastZaagType=st.zagen;S.settings.lastSigWeg=st.sw?'ja':'nee'}
   if(st.k==='zg')S.settings.lastZaagType=st.zt;
   save();closeModal();
   const k=st.k;
   for(const f of fs){
-    const g=f.gps||fb,foto=await storeFoto(f.d);
+    const g=(st.useProj&&pl)?pl:(f.gps||fb),foto=await storeFoto(f.d);
     const base={id:uid(),pid:st.pid,foto,nota:'',lat:g?g.lat:null,lng:g?g.lng:null,adres:g?g.adres||null:null,tijd:f.tijd||Date.now(),door:AUTH.id,kind:'vak',gedaan:false,aangevraagd:Date.now()};
     let it;
     if(k==='vg')it={...base,taak:'Voegvullen',zagen:st.zagen!=='nee',zaagType:st.zagen==='nee'?null:st.zagen};
