@@ -658,7 +658,7 @@ function personSelect(){if(!isStaff())return '';const R=roster();if(!R.length)re
 function vPlanning(){
   const L=myPlan(),t=todayISO(),other=(V.plw||'mij')!=='mij',w=planWho();
   let h=personSelect();
-  h+=`<div class="row" style="gap:8px"><button class="btn big col" onclick="planAdd()">＋ Toevoegen</button>${isStaff()?`<button class="btn sec big col" onclick="assignPick()">👤 Opdracht toewijzen</button>`:''}</div><div class="mut" style="margin:8px 2px 4px">${other?`Wat je hier toevoegt of toewijst, komt in de planning van ${esc(w.disp||'')}.`:'Neem een opdracht bij Opdrachten met “Opdracht nemen”, of voeg hier zelf iets toe.'}</div>`;
+  h+=`<div class="row" style="gap:8px"><button class="btn big col" onclick="planAdd()">＋ Toevoegen</button>${isStaff()?`<button class="btn sec big col" onclick="assignPick()">👤 Opdracht toewijzen</button>`:''}</div><div class="row" style="gap:8px;margin-top:8px"><button class="btn wa sm col" onclick="planShare(false)">WhatsApp</button><button class="btn sec sm col" onclick="planShare(false)">📄 PDF</button></div><div class="mut" style="margin:8px 2px 4px">${other?`Wat je hier toevoegt of toewijst, komt in de planning van ${esc(w.disp||'')}.`:'Neem een opdracht bij Opdrachten met “Opdracht nemen”, of voeg hier zelf iets toe.'}</div>`;
   const open=L.filter(x=>!x.done||x.d===t),late=open.filter(x=>x.d&&x.d<t&&!x.done),G=[];
   if(late.length)G.push(['Te laat',late,'r','late']);
   [...new Set(open.filter(x=>x.d&&x.d>=t).map(x=>x.d))].forEach(d=>G.push([d===t?'Vandaag · '+fmtDay(d):d===isoPlus(1)?'Morgen · '+fmtDay(d):fmtDay(d),open.filter(x=>x.d===d),d===t?'r':d<=isoPlus(2)?'d-or':'g',d]));
@@ -701,6 +701,7 @@ function vHome(){
     const stops=[...late,...open].map(x=>x.i).filter(i=>i.lat!=null);
     if(stops.length){const q=s=>s.adres||`${s.lat},${s.lng}`,last=stops[stops.length-1];h+=`<a class="btn big" style="margin-top:4px" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(q(last))}${stops.length>1?'&waypoints='+encodeURIComponent(stops.slice(0,-1).slice(0,9).map(q).join('|')):''}&travelmode=driving">🧭 Route in deze volgorde (${stops.length})</a>`}}
   if(hasPlan())h+=`<button class="btn sec big" style="margin-top:10px" onclick="planAdd()">＋ Zelf iets toevoegen</button>`;
+  if(day.length||late.length)h+=`<div class="row" style="gap:8px;margin-top:10px"><button class="btn wa sm col" onclick="planShare(true)">WhatsApp</button><button class="btn sec sm col" onclick="planShare(true)">📄 PDF</button></div>`;
   return h+`<h2 style="margin-top:28px">Open opdrachten</h2><div class="mut" style="margin:-4px 2px 10px">Alle opdrachten die nog moeten gebeuren. Neem er een op met 📅 om ze in je planning te zetten.</div>`+vTodo();
 }
 let PMV=null;
@@ -1318,6 +1319,45 @@ async function reportPdfGo(pid,sel){
   const fn='Werfrapport-'+p.naam.replace(/[^\w\-]+/g,'_').slice(0,40)+'-'+todayISO()+'.pdf';
   try{await dl.save({filename:fn,data:doc.output('blob')});toast('Rapport bewaard')}catch(e){toast('Downloaden geannuleerd of mislukt')}
 }
+
+/* ============ Planning delen: WhatsApp en PDF ============ */
+let PSH=null;
+function planShare(own){const w=own?{ids:[AUTH.id],disp:myName()||'mij'}:planWho();PSH={own:!!own,per:PSH&&PSH.own===!!own?PSH.per:'dag',d:own?(V.hd||todayISO()):todayISO(),w:{ids:w.ids,disp:(own||(V.plw||'mij')==='mij')?(myName()||'Mijn planning'):(w.disp||'')}};pshRender()}
+function pshList(){const L=myPlan(PSH.own),t=todayISO(),d=PSH.d,e7=isoPlus(6);
+  return L.filter(x=>PSH.per==='dag'?x.d===d:PSH.per==='week'?(!x.done&&(x.d&&x.d<=e7&&(x.d>=t||!x.done))):!x.done)}
+function pshTitle(){return PSH.per==='dag'?fmtDay(PSH.d):PSH.per==='week'?'komende 7 dagen':'alles wat open staat'}
+function pshRender(){const L=pshList(),t=todayISO(),tom=isoPlus(1);
+  modal(`<h3 style="margin-top:0">Planning versturen</h3><div class="mut">Planning van <b>${esc(PSH.w.disp)}</b></div>
+  <label>Welke periode?</label><div class="chips">${[['dag','Eén dag'],['week','7 dagen'],['alles','Alles open']].map(([k,l])=>`<button class="chip ${PSH.per===k?'on':''}" onclick="PSH.per='${k}';pshRender()">${l}</button>`).join('')}</div>
+  ${PSH.per==='dag'?`<div class="chips" style="align-items:center"><button class="chip ${PSH.d===t?'on':''}" onclick="PSH.d='${t}';pshRender()">Vandaag</button><button class="chip ${PSH.d===tom?'on':''}" onclick="PSH.d='${tom}';pshRender()">Morgen</button><input type="date" value="${PSH.d}" onchange="PSH.d=this.value||'${t}';pshRender()" style="width:auto;flex:1;min-width:140px;padding:9px 12px"></div>`:''}
+  <div class="mut" style="margin:8px 0">${L.length} item${L.length===1?'':'s'} · ${esc(pshTitle())}</div>
+  <div class="row" style="margin-top:6px"><button class="btn wa col" onclick="pshWa()" ${L.length?'':'disabled'}>WhatsApp</button><button class="btn sec col" onclick="pshPdf()" ${L.length?'':'disabled'}>📄 PDF</button></div>
+  <button class="btn sec big" style="margin-top:10px" onclick="closeModal()">Sluiten</button>`)}
+const pshName=x=>x.t==='o'?`${x.p.naam} – ${x.i.taak||''}${x.i.actie?' '+x.i.actie:''}`:`${x.i.uur?x.i.uur+' · ':''}${x.i.titel||''}`;
+function pshGroups(){const G=[];pshList().forEach(x=>{const k=x.d||'';let g=G.find(y=>y.d===k);if(!g)G.push(g={d:k,l:[]});g.l.push(x)});return G}
+function pshText(){let s=`📅 Planning ${PSH.w.disp} · ${pshTitle()}\n`;
+  pshGroups().forEach(g=>{s+=`\n*${g.d?fmtDay(g.d):'Zonder datum'}*\n`;g.l.forEach((x,n)=>{const i=x.i,a=i.adres||(i.lat!=null?`${(+i.lat).toFixed(5)}, ${(+i.lng).toFixed(5)}`:''),m=mapsPin(i);
+    s+=`${n+1}. ${pshName(x)}${i.spoed?' 🔥 spoed':''}${x.done?' ✔ gedaan':''}\n${a?'   📍 '+a+'\n':''}${i.nota?'   📝 '+i.nota+'\n':''}${m?'   '+m+'\n':''}`})});
+  return s+`\nApp: ${appLink()}`}
+async function pshWa(){const ids=PSH.own||(V.plw||'mij')==='mij'?[]:PSH.w.ids;let tel='';for(const id of [...ids].reverse()){tel=await telOf(id);if(tel)break}
+  window.open(`https://wa.me/${tel||''}?text=${encodeURIComponent(pshText())}`,'_blank','noopener')}
+async function pshPdf(){if(!window.jspdf){toast('PDF-bibliotheek niet geladen. Controleer je verbinding.');return}
+  const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),W=210,M=15,CW=W-2*M,BOT=282;let y=0;
+  const t=x=>String(x??'').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,'-').replace(/[^\x20-\x7E\xA0-\xFF]/g,'');
+  const font=(sz,b)=>{doc.setFont('helvetica',b?'bold':'normal');doc.setFontSize(sz)},col=c=>doc.setTextColor(...c);
+  const head=()=>{doc.setFillColor(11,11,12);doc.rect(0,0,W,18,'F');doc.setDrawColor(181,240,58);doc.setLineWidth(1.2);doc.roundedRect(M,4.5,9,9,2.2,2.2,'S');doc.line(M+4.5,9,M+8,12.6);col([181,240,58]);font(11,true);doc.text('Q SERVICE',M+13,11.2);col([255,255,255]);font(9);doc.text(t('Planning · '+PSH.w.disp),W-M,11.2,{align:'right'});y=28};
+  const need=h=>{if(y+h>BOT){doc.addPage();head()}};
+  head();col([20,24,22]);font(18,true);doc.text(t('Planning '+PSH.w.disp),M,y+4);y+=10;font(10);col([110,118,112]);doc.text(t(pshTitle()+' · gemaakt '+new Date().toLocaleString('nl-BE')),M,y);y+=8;
+  pshGroups().forEach(g=>{need(16);doc.setFillColor(238,250,210);doc.roundedRect(M,y,CW,8,2,2,'F');col([20,24,22]);font(11,true);doc.text(t(g.d?new Date(g.d+'T12:00').toLocaleDateString('nl-BE',{weekday:'long',day:'numeric',month:'long'}):'Zonder datum'),M+3,y+5.5);y+=12;
+    g.l.forEach((x,n)=>{const i=x.i,a=i.adres||(i.lat!=null?`${(+i.lat).toFixed(5)}, ${(+i.lng).toFixed(5)}`:''),m=mapsPin(i);
+      font(10);const nl=i.nota?doc.splitTextToSize(t('Opmerking: '+i.nota),CW-10):[];need(8+(a?5:0)+nl.length*4.5+(m?5:0));
+      col([20,24,22]);font(11,true);doc.text(String(n+1)+'.',M+1,y);doc.text(doc.splitTextToSize(t(pshName(x)+(i.spoed?'  (spoed)':'')+(x.done?'  - gedaan':'')),CW-10),M+8,y);y+=5.5;
+      font(10);col([110,118,112]);if(a){doc.text(t(a),M+8,y);y+=5}
+      if(nl.length){doc.text(nl,M+8,y);y+=nl.length*4.5}
+      if(m){col([28,98,214]);doc.textWithLink('Open in Google Maps',M+8,y,{url:m});y+=5}
+      doc.setDrawColor(222,226,220);doc.setLineWidth(.2);doc.line(M,y-1,W-M,y-1);y+=4})});
+  const fn='Planning-'+String(PSH.w.disp).replace(/[^\w\-]+/g,'_').slice(0,30)+'-'+(PSH.per==='dag'?PSH.d:todayISO())+'.pdf';
+  const a=document.createElement('a');a.href=URL.createObjectURL(doc.output('blob'));a.download=fn;document.body.appendChild(a);a.click();a.remove();toast('PDF bewaard')}
 
 /* ============ WhatsApp ============ */
 function appLink(){try{return location.href.split('#')[0]}catch(e){return ''}}
