@@ -195,6 +195,20 @@ footer{color:#9aa29b}
 @media(max-width:759px){#nav{background:#0b0b0cf0;border-color:#0b0b0c;box-shadow:0 14px 34px #0f141240}#nav .cnt{box-shadow:0 0 0 2px #0b0b0c}}
 #top,#top[style]{background:#0b0b0c!important}
 @media(min-width:760px){#nav button.on{background:#b5f03a26}}
+
+/* Menu weer bovenaan */
+@media(max-width:759px){
+ #top{-webkit-backdrop-filter:none;backdrop-filter:none}
+ #nav,#nav[style]{position:static;transform:none;left:auto;bottom:auto;width:100%;max-width:none;margin:0 -4px;padding:2px 4px 6px;gap:4px;background:none;border:0;border-radius:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;order:3;z-index:auto}
+ #nav button{flex:1 1 0;width:auto;height:auto;border-radius:14px;padding:7px 2px 6px;font-size:11px;gap:3px;color:#aab3ad;justify-content:flex-start}
+ #nav button.on{background:#b5f03a26;color:var(--or);box-shadow:none}
+ #nav .cnt{top:1px;right:auto;left:calc(50% + 6px);box-shadow:0 0 0 2px #0b0b0c}
+ #nav button.on .cnt{background:var(--or);color:#0b0b0c}
+ main{padding-bottom:40px}
+ footer{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+ .toast{bottom:calc(24px + env(safe-area-inset-bottom))}
+ .selbar{bottom:calc(16px + env(safe-area-inset-bottom))}
+}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.svg">
