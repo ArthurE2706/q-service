@@ -31,10 +31,10 @@ create policy projects_update on public.projects for update to authenticated
 drop policy if exists projects_delete on public.projects;
 create policy projects_delete on public.projects for delete to authenticated using (public.is_leiding());
 
--- OPDRACHTEN/FOTO'S: iedereen leest en vinkt af; leiding maakt alles; een uitvoerder voegt enkel foto's toe (kind 'sig')
+-- OPDRACHTEN/FOTO'S: iedereen leest en vinkt af; leiding maakt alles; een uitvoerder voegt enkel foto's (kind 'sig') en boorkernen van een boorsessie (kind 'core' met 'bron') toe
 drop policy if exists items_insert on public.items;
 create policy items_insert on public.items for insert to authenticated
-  with check (data->>'door' = auth.uid()::text and (public.is_leiding() or (public.is_staff() and data->>'kind' = 'sig')));
+  with check (data->>'door' = auth.uid()::text and (public.is_leiding() or (public.is_staff() and (data->>'kind' = 'sig' or (data->>'kind' = 'core' and coalesce(data->>'bron','') <> '')))));
 drop policy if exists items_delete on public.items;
 create policy items_delete on public.items for delete to authenticated using (public.is_leiding());
 
