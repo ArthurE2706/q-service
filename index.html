@@ -628,10 +628,10 @@ async function addCore(pid,gal,bron){
   if(fs[1])return save(fs[1]);
   CORE2=save;
   modal(`<h3 style="margin-top:0">Stap 2 van 2: foto van de locatie</h3><div class="row" style="margin-bottom:12px"><img class="thumb" src="${kern.d}"><div class="col"><b>Foto kern ✔</b><div class="mut">${esc(type)}</div></div></div>
-  <p class="mut" style="margin-top:0">Neem nu een foto van de plaats waar de kern geboord is.</p>
+  <p class="mut" style="margin-top:0">Neem nu een foto van de plaats waar de kern geboord is. Zonder deze foto wordt de kern niet bewaard.</p>
   <button class="btn big" onclick="core2(false)">📷 Foto van de locatie</button>
   <button class="btn sec big" style="margin-top:8px" onclick="core2(true)">🖼 Uit galerij</button>
-  <button class="btn sec big" style="margin-top:8px;background:none;border:0;color:var(--mut);font-weight:600" onclick="CORE2&&CORE2(null)">Later toevoegen</button>`,'nobg');
+  <button class="btn sec big" style="margin-top:8px;background:none;border:0;color:var(--mut);font-weight:600" onclick="CORE2=null;closeModal();toast('Kern niet bewaard: de foto van de locatie is verplicht')">Annuleer deze kern</button>`,'nobg');
 }
 let CORE2=null;
 async function core2(gal){const f=await takePhoto(false,gal);if(!f||!CORE2)return;const fn=CORE2;CORE2=null;fn(f[0])}
