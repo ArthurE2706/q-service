@@ -224,6 +224,7 @@ footer{color:#9aa29b}
 .badge.r{font-weight:800}
 .card.d-oranje{border:1.5px solid #f6b26b!important;background:#fffaf3}
 .card.d-rood{border:1.5px solid #f08a8a!important;background:#fff6f6}
+input[type=date]{width:100%;font:inherit;padding:12px;border:1px solid #e3e6df;border-radius:14px;background:#f6f7f5;color:var(--ink)}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -857,7 +858,7 @@ function pVakken(p){
   const W=isUitv();
   return ''+
   (p.vakken.length?p.vakken.map(v=>`<div class="card ${vcls(v)} ${v.gedaan?'done':''}"><div class="row"><img class="thumb" src="${v.foto}" data-lb data-cap="${esc(v.taak)}"><div class="col">${v.gedaan?'<span class="badge g">✔ Gedaan</span> ':''}${v.taak?zaagBadge(v):''}${!v.taak||v.taak==='Signalisatie'||v.gezaagd?'':`<a href="#" class="mut" onclick="event.preventDefault();setZagen('${v.id}',${v.zagen===false})">${v.zagen===false?'wel zagen':'niet zagen'}</a> ${v.zagen===false||v.zaagType==='krimp'?'':`<a href="#" class="mut" onclick="event.preventDefault();setZaagType('${v.id}','${v.zaagType==='breed'?'normaal':'breed'}')">${v.zaagType==='breed'?'normaal zagen':'breed zagen'}</a> `}`}${v.taak?taskBadges(v):'<span class="badge kv">Betonvak</span>'}${adresHtml(v)}<div class="mut">${fmt(v.tijd)}${v.door?` · <span data-uid="${esc(v.door)}">…</span>`:''}</div></div></div>${noteBox(v)}
-  <div class="row" style="margin-top:8px">${mapsPin(v)?`<a class="btn sec sm col" target="_blank" rel="noopener" href="${mapsPin(v)}">📍 Maps</a>`:`<button class="btn sec sm col" onclick="setLoc('${v.id}')">📍 Locatie invullen</button>`}${W?'':v.gedaan?`<button class="btn sec sm col" onclick="undoVak('${p.id}','${v.id}')">Ongedaan</button>`:v.taak?`<button class="btn ok sm col" onclick="doneVak('${p.id}','${v.id}')">✔ Gedaan</button>`:`<button class="btn sm col" onclick="requestTaak('${v.id}','Voegvullen')">Voegvulling aanvragen</button>`}<button class="btn danger sm" onclick="delItem('${v.id}')">🗑</button></div></div>`).join(''):'<div class="empty">Nog geen betonvakken.</div>');
+  <div class="row" style="margin-top:8px">${mapsPin(v)?`<a class="btn sec sm col" target="_blank" rel="noopener" href="${mapsPin(v)}">📍 Maps</a>`:`<button class="btn sec sm col" onclick="setLoc('${v.id}')">📍 Locatie invullen</button>`}${W?'':v.gedaan?`<button class="btn sec sm col" onclick="undoVak('${p.id}','${v.id}')">Ongedaan</button>`:v.taak?`<button class="btn ok sm col" onclick="doneVak('${p.id}','${v.id}')">✔ Gedaan</button>`:`<button class="btn sm col" onclick="requestTaak('${v.id}','Voegvullen')">Voegvulling aanvragen</button>`}<button class="btn sec sm" onclick="editItem('${v.id}')" aria-label="Aanpassen">✎</button><button class="btn danger sm" onclick="delItem('${v.id}')">🗑</button></div></div>`).join(''):'<div class="empty">Nog geen betonvakken.</div>');
 }
 function setZaagType(id,t){updItem(id,{zaagType:t,zagen:true});toast(t==='breed'?'Dit betonvak moet breed gezaagd worden':'Dit betonvak wordt normaal gezaagd')}
 function setZagen(id,on){updItem(id,on?{zagen:true,zaagType:(RAW.items.find(x=>x.id===id)||{}).zaagType||'normaal'}:{zagen:false});toast(on?'Dit betonvak moet gezaagd worden':'Dit betonvak hoeft niet gezaagd te worden')}
@@ -898,6 +899,32 @@ function setLoc(id){
   $('#gps').onclick=async()=>{toast('Locatie ophalen…');const l=await getLoc();l?apply(l):toast('Geen locatie beschikbaar')};
   $('#ok').onclick=async()=>{toast('Zoeken…');const c=await resolveLoc($('#co').value);c?apply(c):toast('Adres of coördinaten niet gevonden')};
 }
+/* Opdracht achteraf aanpassen (locatie, foto, plan, datum, signalisatie) */
+function editItem(id){
+  const v=RAW.items.find(x=>x.id===id);if(!v)return;const p=proj(v.pid),sig=v.taak==='Signalisatie',nf=String(v.foto||'').startsWith('data:image/svg');
+  modal(`<h3 style="margin-top:0">Aanpassen</h3><div class="mut" style="margin-top:-6px">${esc(v.taak||'Betonvak')}${sig&&v.actie?' '+esc(v.actie):''} · ${esc(p?p.naam:'')}</div>
+  <label>Foto</label><div class="row" style="align-items:center"><img class="thumb" src="${v.foto}" ${nf?'':'data-lb'}><div class="col"><button class="btn sec sm" style="width:100%" onclick="eiFoto('${id}',false)">📷 ${nf?'Foto toevoegen':'Nieuwe foto'}</button><button class="btn sec sm" style="width:100%;margin-top:6px" onclick="eiFoto('${id}',true)">🖼 Uit galerij</button></div></div>
+  ${sig?`<label>Plan</label><div class="row" style="align-items:center">${v.plan?`<a class="btn sec sm col" target="_blank" rel="noopener" href="${esc(v.plan==='foto'?v.foto:v.plan)}">📄 Bekijken</a>`:'<span class="mut col">Nog geen plan</span>'}<button class="btn sec sm" onclick="eiPlan('${id}')">${v.plan?'Vervangen':'📄 Plan uploaden'}</button></div>
+  <label>Wat moet er gebeuren?</label><div class="chips"><button class="chip ${v.actie!=='weghalen'?'on':''}" onclick="eiSet('${id}',{actie:'plaatsen'})">Plaatsen</button><button class="chip ${v.actie==='weghalen'?'on':''}" onclick="eiSet('${id}',{actie:'weghalen'})">Ophalen / weghalen</button></div>`:''}
+  ${v.taak&&v.taak!=='Boren'?`<label>Uitvoeren op</label><input type="date" value="${v.gepland||''}" onchange="eiSet('${id}',{gepland:/^\d{4}-\d{2}-\d{2}$/.test(this.value)?this.value:null})">`:''}
+  <label>Locatie</label><div class="mut" style="font-size:15px;color:var(--ink)">📍 ${v.adres?esc(v.adres):v.lat!=null?(+v.lat).toFixed(5)+', '+(+v.lng).toFixed(5):'Geen locatie'}</div>
+  <div class="chips" style="margin-top:8px"><button class="chip" onclick="eiHere('${id}')">📍 Waar ik sta</button>${p&&(p.lat!=null||p.naam)?`<button class="chip" onclick="eiProj('${id}')">Locatie van project</button>`:''}</div>
+  <input type="text" id="eiq" placeholder="Of zoek een adres: straat en huisnummer, gemeente" autocomplete="off"><div id="eis" style="margin-top:6px"></div>
+  <button class="btn big" style="margin-top:14px" onclick="closeModal()">Klaar</button>`);
+  let t=null;const i=$('#eiq'),box=$('#eis');
+  i.oninput=()=>{clearTimeout(t);const q=i.value.trim();if(q.length<3){box.innerHTML='';return}
+    t=setTimeout(async()=>{box.innerHTML='<div class="mut" style="padding:6px 2px">Adres zoeken…</div>';const r=await addrSearch(q);if(!$('#eiq')||$('#eiq').value.trim()!==q)return;
+      box.innerHTML=r.length?r.map((x,n)=>`<button class="btn sec" style="width:100%;justify-content:flex-start;text-align:left;margin-bottom:6px;font-weight:600" data-i="${n}">📍 ${esc(x.nm)}</button>`).join(''):'<div class="mut" style="padding:6px 2px">Geen adres gevonden. Probeer straat en gemeente.</div>';
+      box.querySelectorAll('[data-i]').forEach(bt=>bt.onclick=()=>{const x=r[+bt.dataset.i];eiSet(id,{lat:x.lat,lng:x.lng,adres:x.st?[[x.st,x.nr].filter(Boolean).join(' '),[x.pc,x.town].filter(Boolean).join(' ')].filter(Boolean).join(', '):x.nm},'Locatie aangepast')})},700)};
+}
+async function eiSet(id,patch,msg){await updItem(id,patch);toast(msg||'Aangepast');setTimeout(()=>{if($('#eiq'))editItem(id)},80)}
+async function eiFoto(id,gal){const fs=await takePhoto(false,gal);if(!fs)return;const f=fs[0],patch={foto:await storeFoto(f.d)};const v=RAW.items.find(x=>x.id===id);if(v&&v.plan==='foto'){patch.plan=null;patch.planNaam=null}if(v&&v.lat==null&&f.gps){patch.lat=f.gps.lat;patch.lng=f.gps.lng}eiSet(id,patch,'Foto aangepast')}
+async function eiPlan(id){const f=await pickPlan();if(!f)return;if(/^image\//.test(f.type)){eiSet(id,{foto:await storeFoto(await resize(f,2000,.8)),plan:'foto',planNaam:f.name},'Plan aangepast');return}
+  if(f.size>10*1048576)return toast('Bestand is te groot (max 10 MB)');toast('Plan uploaden…');try{eiSet(id,{plan:await uploadFile(f),planNaam:f.name},'Plan aangepast')}catch(e){toast('Uploaden mislukt. Controleer je verbinding.')}}
+async function eiHere(id){toast('Locatie ophalen…');const l=await getLoc();if(!l)return toast('Geen locatie beschikbaar');GEO.tried.delete(id);await eiSet(id,{lat:l.lat,lng:l.lng,adres:null},'Locatie aangepast');fillAdres({id,lat:l.lat,lng:l.lng})}
+async function eiProj(id){const v=RAW.items.find(x=>x.id===id),p=v&&proj(v.pid);if(!p)return;let pl=p.lat!=null?{lat:p.lat,lng:p.lng,adres:p.adres||p.naam}:null;
+  if(!pl){toast('Locatie van project zoeken…');const c=await fwdGeo(p.naam);if(!c)return toast('Locatie van het project niet gevonden');pl={lat:c.lat,lng:c.lng,adres:p.naam};updProj(p.id,{lat:c.lat,lng:c.lng,adres:p.naam})}
+  eiSet(id,pl,'Locatie van project gebruikt')}
 async function delItem(id){const it0=RAW.items.find(i=>i.id===id),kids=it0&&it0.taak==='Boren'?RAW.items.filter(i=>i.kind==='core'&&i.bron===id):[];if(await ask(kids.length?`Deze boorsessie en ${kids.length} boorkern${kids.length>1?'en':''} verwijderen?`:'Dit item verwijderen?')){const it=it0;if(it)await delFotoFiles([it.foto,it.foto2,...kids.flatMap(k=>[k.foto,k.foto2])]);kids.forEach(k=>delDoc('items/'+k.id));delDoc('items/'+id)}}
 
 /* Signalisatie-project */
@@ -905,7 +932,7 @@ function sigOpdrHtml(p){
   const U=isUitv(),L=p.sigop||[];
   return ''+
   (L.length?L.map(v=>`<div class="card k-sig ${v.gedaan?'done':''}"><div class="row"><img class="thumb" src="${v.foto}" data-lb data-cap="Signalisatie"><div class="col">${v.gedaan?'<span class="badge g">✔ Gedaan</span> ':''}${taskBadges(v)}${adresHtml(v)}<div class="mut">${fmt(v.tijd)}${v.door?` · <span data-uid="${esc(v.door)}">…</span>`:''}</div></div></div>${noteBox(v)}
-    <div class="row" style="margin-top:8px">${mapsPin(v)?`<a class="btn sec sm col" target="_blank" rel="noopener" href="${mapsPin(v)}">📍 Maps</a>`:`<button class="btn sec sm col" onclick="setLoc('${v.id}')">📍 Locatie invullen</button>`}${v.gedaan?(U?'':`<button class="btn sec sm col" onclick="undoVak('${p.id}','${v.id}')">Ongedaan</button>`):`<button class="btn ok sm col" onclick="doneVak('${p.id}','${v.id}')">✔ Gedaan</button>`}${U?'':`<button class="btn danger sm" onclick="delItem('${v.id}')">🗑</button>`}</div></div>`).join(''):'<div class="empty">Nog geen signalisatie-opdrachten.</div>');
+    <div class="row" style="margin-top:8px">${mapsPin(v)?`<a class="btn sec sm col" target="_blank" rel="noopener" href="${mapsPin(v)}">📍 Maps</a>`:`<button class="btn sec sm col" onclick="setLoc('${v.id}')">📍 Locatie invullen</button>`}${v.gedaan?(U?'':`<button class="btn sec sm col" onclick="undoVak('${p.id}','${v.id}')">Ongedaan</button>`):`<button class="btn ok sm col" onclick="doneVak('${p.id}','${v.id}')">✔ Gedaan</button>`}${U?'':`<button class="btn sec sm" onclick="editItem('${v.id}')" aria-label="Aanpassen">✎</button><button class="btn danger sm" onclick="delItem('${v.id}')">🗑</button>`}</div></div>`).join(''):'<div class="empty">Nog geen signalisatie-opdrachten.</div>');
 }
 function pSig(p,k='s'){
  const afg=k==='k',list=(p.fotos||[]).filter(f=>afg?f.soort==='afgewerkt':f.soort!=='afgewerkt'),U=isUitv();
