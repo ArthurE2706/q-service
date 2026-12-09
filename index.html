@@ -143,7 +143,8 @@ function resize(file,max=900,q=.62){return new Promise((res,rej)=>{const fr=new 
 async function exifGps(file){try{const v=new DataView(await file.slice(0,262144).arrayBuffer());if(v.getUint16(0)!==0xFFD8)return null;let o=2;while(o<v.byteLength-4){const m=v.getUint16(o),len=v.getUint16(o+2);if(m===0xFFE1){if(v.getUint32(o+4)!==0x45786966)return null;const t=o+10,le=v.getUint16(t)===0x4949,g16=x=>v.getUint16(x,le),g32=x=>v.getUint32(x,le);const ifd=t+g32(t+4),n=g16(ifd);let gps=0;for(let i=0;i<n;i++){const e=ifd+2+i*12;if(g16(e)===0x8825)gps=t+g32(e+8)}if(!gps)return null;const rat=x=>g32(x)/g32(x+4),dms=x=>{const a=t+g32(x+8);return rat(a)+rat(a+8)/60+rat(a+16)/3600};let la,ln,lr,lo;const k=g16(gps);for(let i=0;i<k;i++){const e=gps+2+i*12,tag=g16(e);if(tag===1)lr=String.fromCharCode(v.getUint8(e+8));else if(tag===2)la=dms(e);else if(tag===3)lo=String.fromCharCode(v.getUint8(e+8));else if(tag===4)ln=dms(e)}if(la==null||ln==null||isNaN(la+ln))return null;return{lat:+(lr==='S'?-la:la).toFixed(6),lng:+(lo==='W'?-ln:ln).toFixed(6)}}if(m<0xFF00)break;o+=2+len}}catch(e){}return null}
 function getLoc(){return new Promise(res=>{if(!navigator.geolocation)return res(null);let done=false;const f=v=>{if(!done){done=true;res(v)}};setTimeout(()=>f(null),9000);try{navigator.geolocation.getCurrentPosition(p=>f({lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6)}),()=>f(null),{enableHighAccuracy:true,timeout:8000,maximumAge:5000})}catch(e){f(null)}})}
 /* Foto nemen: geeft [{d: dataURL, gps}] ; gps uit de foto zelf (EXIF) of anders de GPS van het toestel */
-function takePhoto(multi){const locP=getLoc();return new Promise(res=>{const el=multi?$('#pick'):$('#cam');el.value='';el.onchange=async()=>{const fs=[...el.files];if(!fs.length)return res(null);toast('Foto en locatie verwerken…');const live=await locP;res(await Promise.all(fs.map(async f=>({d:await resize(f),gps:(await exifGps(f))||live}))))};el.click()})}
+function takePhoto(multi,gal){const locP=gal?Promise.resolve(null):getLoc();return new Promise(res=>{const el=(multi||gal)?$('#pick'):$('#cam');el.value='';el.onchange=async()=>{const fs=[...el.files];if(!fs.length)return res(null);toast('Foto en locatie verwerken…');const live=await locP;res(await Promise.all(fs.map(async f=>({d:await resize(f),gps:(await exifGps(f))||live,tijd:gal&&f.lastModified?f.lastModified:null}))))};el.click()})}
+const galBtn=(fn,pid)=>`<button class="btn sec big" style="margin-top:8px" onclick="${fn}('${pid}',true)">🖼 Foto uit galerij</button>`;
 function hav(a,b){const R=6371,d=Math.PI/180,x=(b.lat-a.lat)*d,y=(b.lng-a.lng)*d,h=Math.sin(x/2)**2+Math.cos(a.lat*d)*Math.cos(b.lat*d)*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
 function parseCoords(t){const m=String(t).match(/(-?\d{1,3}\.\d+)[\s,;]+(-?\d{1,3}\.\d+)/);return m?{lat:+m[1],lng:+m[2]}:null}
 
@@ -178,7 +179,7 @@ function subscribeData(){
   const upd=k=>snap=>{RAW[k]=snap.docs.map(d=>({...d.data(),id:d.id}));rebuild();softRender()};
   const d=AUTH.db;
   unsubs.push(d.collection('projects').onSnapshot(upd('projects'),()=>{}));
-  const iq=isBeheer()?d.collection('items'):d.collection('items').where('door','==',AUTH.id);
+  const iq=isStaff()?d.collection('items'):d.collection('items').where('door','==',AUTH.id);
   unsubs.push(iq.onSnapshot(upd('items'),()=>{}));
 }
 
@@ -193,17 +194,18 @@ const doneP=()=>S.projects.filter(p=>p.status==='klaar');
 
 const LOGO=w=>`<svg width="${w}" height="${w}" viewBox="0 0 100 100" fill="none" stroke="#b5f03a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M93 70V30Q93 8 70 8H30Q8 8 8 30V70Q8 92 30 92H72Q88 92 80 80L50 48"/></svg>`;
 const TITLES={todo:'Opdrachten',projects:'Projecten',route:'Routeplanner',dash:'Dashboard',beheer:'Beheer',aanvraag:'Voegvulling aanvragen'};
-function goHome(){if(AUTH.state==='ok')go(isBeheer()?'todo':'aanvraag')}
+function goHome(){if(AUTH.state==='ok')go(isBeheer()?'todo':isWerf()?'projects':'aanvraag')}
 $('#brand').innerHTML=LOGO(34)+'<span>SERVICE</span>';
 function render(){
   const login=AUTH.state!=='ok';
   document.body.classList.toggle('login',login);
   $('#top').style.display=login?'none':'';$('#pagehead').style.display=login?'none':'';
   if(login){$('#main').innerHTML=vLogin();fillNames();return}
-  const B=isBeheer();
-  if(!B&&V.tab!=='aanvraag')V.tab='aanvraag';
+  const B=isBeheer(),W=isWerf();
+  if(W&&!['projects','project','dash'].includes(V.tab))V.tab='projects';
+  if(!B&&!W&&V.tab!=='aanvraag')V.tab='aanvraag';
   const n=openTasks().length,np=pendingN();
-  $('#nav').innerHTML=(B?[['todo','✅','Opdrachten',n],['projects','📁','Projecten'],['route','🧭','Route'],['dash','📊','Dashboard'],['beheer','🔑','Beheer',np]]:[['aanvraag','🧱','Voegvulling aanvragen']]).map(([k,i,l,c])=>`<button class="${V.tab===k||(V.tab==='project'&&k==='projects')?'on':''}" onclick="go('${k}')"><span>${i}</span>${l}${c?`<i class="cnt">${c}</i>`:''}</button>`).join('');
+  $('#nav').innerHTML=(B?[['todo','✅','Opdrachten',n],['projects','📁','Projecten'],['route','🧭','Route'],['dash','📊','Dashboard'],['beheer','🔑','Beheer',np]]:W?[['projects','📁','Projecten'],['dash','📊','Dashboard']]:[['aanvraag','🧱','Voegvulling aanvragen']]).map(([k,i,l,c])=>`<button class="${V.tab===k||(V.tab==='project'&&k==='projects')?'on':''}" onclick="go('${k}')"><span>${i}</span>${l}${c?`<i class="cnt">${c}</i>`:''}</button>`).join('');
   $('#back').style.display=V.tab==='project'?'':'none';
   const p=V.tab==='project'?proj(V.pid):null;
   $('#title').textContent=p?p.naam:(TITLES[V.tab]||'');
@@ -260,7 +262,7 @@ async function ensureStartGeo(){
 }
 function fillMissingAdres(){
   if(AUTH.state!=='ok')return;ensureStartGeo();
-  RAW.items.filter(i=>i.kind!=='sig'&&i.lat!=null&&!i.adres&&!GEO.tried.has(i.id)&&(isBeheer()||i.door===AUTH.id)).slice(0,25).forEach(fillAdres);
+  RAW.items.filter(i=>i.kind!=='sig'&&i.lat!=null&&!i.adres&&!GEO.tried.has(i.id)&&(isStaff()||i.door===AUTH.id)).slice(0,25).forEach(fillAdres);
 }
 const adresHtml=v=>v.adres?`<div class="mut">📍 ${esc(v.adres)}</div>`:'';
 
@@ -457,22 +459,24 @@ const TYPES=['Greppel','Schraalbeton','Rijke beton','Zandcement','Asfalt (KWS)']
 const curType=()=>TYPES.includes(S.settings.lastType)?S.settings.lastType:TYPES[0];
 function pCores(p){
   return `<label style="margin-top:0">Type kern</label><div class="chips">${TYPES.map(t=>`<button class="chip ${curType()===t?'on':''}" onclick="S.settings.lastType='${t}';save();render()">${t}</button>`).join('')}</div>
-  <button class="btn big" onclick="addCore('${p.id}')">📷 Foto boorkern + locatie</button>
+  <button class="btn big" onclick="addCore('${p.id}')">📷 Foto boorkern + locatie</button>${galBtn('addCore',p.id)}
   <div class="mut" style="margin:6px 2px 12px">Locatie en tijdstip worden automatisch bij de foto bewaard.</div>`+
   (p.cores.length?p.cores.map(c=>`<div class="card"><div class="row"><img class="thumb" src="${c.foto}" data-lb data-cap="Kern ${c.nr} – ${esc(c.type)}"><div class="col"><b>Kern ${c.nr}</b> <span class="badge">${esc(c.type)}</span><div class="mut">${fmt(c.tijd)}${c.lat!=null?'':' · 📍 geen locatie'}</div>${c.lat!=null?`<div class="mut">📍 ${esc(c.adres||c.lat.toFixed(5)+', '+c.lng.toFixed(5))}</div>`:''}</div></div>
   <div class="row" style="margin-top:8px">${mapsPin(c)?`<a class="btn sec sm col" target="_blank" rel="noopener" href="${mapsPin(c)}">📍 Maps</a>`:`<button class="btn sec sm col" onclick="setLoc('${c.id}')">📍 Locatie invullen</button>`}<button class="btn danger sm" onclick="delItem('${c.id}')">🗑</button></div></div>`).join(''):'<div class="empty">Nog geen kernen.</div>');
 }
-async function addCore(pid){
-  const f=await takePhoto();if(!f)return;const g=await ensureLoc(f[0].gps);if(g==='cancel')return;
-  await putItem({id:uid(),pid,kind:'core',foto:f[0].d,type:curType(),lat:g?g.lat:null,lng:g?g.lng:null,adres:g?g.adres||null:null,tijd:Date.now(),door:AUTH.id});
-  fillMissingAdres();toast(g?'Kern bewaard met locatie':'Bewaard – geen locatie gevonden');
+async function addCore(pid,gal){
+  const fs=await takePhoto(!!gal,gal);if(!fs)return;let fb=null;
+  if(fs.some(f=>!f.gps)){fb=await ensureLoc(null);if(fb==='cancel')return}
+  for(const f of fs){const g=f.gps||fb;await putItem({id:uid(),pid,kind:'core',foto:f.d,type:curType(),lat:g?g.lat:null,lng:g?g.lng:null,adres:g?g.adres||null:null,tijd:f.tijd||Date.now(),door:AUTH.id})}
+  fillMissingAdres();toast(fs.length>1?fs.length+' kernen bewaard':'Kern bewaard')
 }
 function pVakken(p){
-  return `<label style="margin-top:0">Wat moet er bij dit betonvak gebeuren?</label><div class="chips">${[['Voegvullen','Voegvulling aanvragen'],['Signalisatie','Signalisatie'],['','Nog geen taak']].map(([t,l])=>`<button class="chip ${S.settings.lastTaak===t?'on':''}" onclick="S.settings.lastTaak='${t}';save();render()">${l}</button>`).join('')}</div>
-  <button class="btn big" onclick="addVak('${p.id}')">📷 Foto betonvak + locatie</button>
-  <div class="mut" style="margin:6px 2px 12px">Na de foto kan je meteen Google Maps openen. De taak komt bij de opdrachten.</div>`+
+  const W=isWerf();
+  return (W?'':`<label style="margin-top:0">Wat moet er bij dit betonvak gebeuren?</label><div class="chips">${[['Voegvullen','Voegvulling aanvragen'],['Signalisatie','Signalisatie'],['','Nog geen taak']].map(([t,l])=>`<button class="chip ${S.settings.lastTaak===t?'on':''}" onclick="S.settings.lastTaak='${t}';save();render()">${l}</button>`).join('')}</div>
+  `)+`<button class="btn big" onclick="addVak('${p.id}')">📷 Foto betonvak + locatie</button>${galBtn('addVak',p.id)}
+  <div class="mut" style="margin:6px 2px 12px">${W?'Locatie en tijdstip worden automatisch bij de foto bewaard.':'Na de foto kan je meteen Google Maps openen. De taak komt bij de opdrachten.'}</div>`+
   (p.vakken.length?p.vakken.map(v=>`<div class="card ${v.gedaan?'done':''}"><div class="row"><img class="thumb" src="${v.foto}" data-lb data-cap="${esc(v.taak)}"><div class="col">${v.gedaan?'<span class="badge g">✔ Gedaan</span> ':''}${v.taak?taskBadges(v):'<span class="badge">Geen taak</span>'}${adresHtml(v)}<div class="mut">${esc(v.nota||'')} ${fmt(v.tijd)}${v.door?` · <span data-uid="${esc(v.door)}">…</span>`:''}</div></div></div>
-  <div class="row" style="margin-top:8px">${mapsPin(v)?`<a class="btn sec sm col" target="_blank" rel="noopener" href="${mapsPin(v)}">📍 Maps</a>`:`<button class="btn sec sm col" onclick="setLoc('${v.id}')">📍 Locatie invullen</button>`}${v.gedaan?`<button class="btn sec sm col" onclick="undoVak('${p.id}','${v.id}')">Ongedaan</button>`:v.taak?`<button class="btn ok sm col" onclick="doneVak('${p.id}','${v.id}')">✔ Gedaan</button>`:`<button class="btn sm col" onclick="requestTaak('${v.id}','Voegvullen')">🧱 Voegvulling aanvragen</button>`}<button class="btn danger sm" onclick="delItem('${v.id}')">🗑</button></div></div>`).join(''):'<div class="empty">Nog geen betonvakken.</div>');
+  <div class="row" style="margin-top:8px">${mapsPin(v)?`<a class="btn sec sm col" target="_blank" rel="noopener" href="${mapsPin(v)}">📍 Maps</a>`:`<button class="btn sec sm col" onclick="setLoc('${v.id}')">📍 Locatie invullen</button>`}${W?'':v.gedaan?`<button class="btn sec sm col" onclick="undoVak('${p.id}','${v.id}')">Ongedaan</button>`:v.taak?`<button class="btn ok sm col" onclick="doneVak('${p.id}','${v.id}')">✔ Gedaan</button>`:`<button class="btn sm col" onclick="requestTaak('${v.id}','Voegvullen')">🧱 Voegvulling aanvragen</button>`}<button class="btn danger sm" onclick="delItem('${v.id}')">🗑</button></div></div>`).join(''):'<div class="empty">Nog geen betonvakken.</div>');
 }
 function undoVak(pid,vid){updItem(vid,{gedaan:false});if(proj(pid).status==='klaar')updProj(pid,{status:'open'})}
 function requestTaak(vid,taak){
@@ -485,11 +489,15 @@ function requestTaak(vid,taak){
   <div class="row" style="margin-top:12px"><button class="btn sec col" onclick="closeModal()">Annuleer</button><button class="btn col" id="rq">Aanvragen</button></div>`);
   $('#rq').onclick=()=>{const len=$('#rl').value.replace(',','.').trim();if(len&&isNaN(+len))return toast('Lengte moet een getal zijn');S.settings.lastVoeg=$('#rv').value;save();updItem(vid,{taak,voeg:$('#rv').value,lengte:len||null,spoed:$('#rs').checked,nota:$('#rn').value.trim(),aangevraagd:Date.now(),gedaan:false});if(proj(v.pid)&&proj(v.pid).status==='klaar')updProj(v.pid,{status:'open'});closeModal();toast('Aanvraag staat bij de opdrachten')};
 }
-async function addVak(pid){
-  const f=await takePhoto();if(!f)return;const g=await ensureLoc(f[0].gps);if(g==='cancel')return;const t=S.settings.lastTaak||'';
+async function addVak(pid,gal){
+  const t=isWerf()?'':(S.settings.lastTaak||'');
+  if(gal){const fs=await takePhoto(true,true);if(!fs)return;let fb=null;if(fs.some(f=>!f.gps)){fb=await ensureLoc(null);if(fb==='cancel')return}
+    for(const f of fs){const g=f.gps||fb;const v={id:uid(),pid,kind:'vak',foto:f.d,taak:t,nota:'',lat:g?g.lat:null,lng:g?g.lng:null,adres:g?g.adres||null:null,gedaan:false,tijd:f.tijd||Date.now(),aangevraagd:t?Date.now():null,door:AUTH.id};await putItem(v);fillAdres(v)}
+    toast(fs.length>1?fs.length+' betonvakken bewaard':'Betonvak bewaard');return}
+  const f=await takePhoto();if(!f)return;const g=await ensureLoc(f[0].gps);if(g==='cancel')return;
   const v={id:uid(),pid,kind:'vak',foto:f[0].d,taak:t,nota:'',lat:g?g.lat:null,lng:g?g.lng:null,adres:g?g.adres||null:null,gedaan:false,tijd:Date.now(),aangevraagd:t?Date.now():null,door:AUTH.id};
   await putItem(v);fillAdres(v);
-  modal(`<h3 style="margin-top:0">Betonvak bewaard</h3>${t?`<p>Taak: <span class="badge">${esc(t)}</span> – staat nu bij de opdrachten.</p>`:`<p>Nog geen taak.</p><button class="btn ok big" style="margin-bottom:10px" onclick="requestTaak('${v.id}','Voegvullen')">🧱 Voegvulling aanvragen</button>`}${g?`<a class="btn big" target="_blank" rel="noopener" href="${mapsPin(v)}">📍 Open in Google Maps</a>`:'<p class="mut">Geen locatie gevonden. Vul ze in via “Locatie invullen”.</p>'}<button class="btn sec big" style="margin-top:10px" onclick="closeModal()">Sluiten</button>`);
+  modal(`<h3 style="margin-top:0">Betonvak bewaard</h3>${t?`<p>Taak: <span class="badge">${esc(t)}</span> – staat nu bij de opdrachten.</p>`:isWerf()?'':`<p>Nog geen taak.</p><button class="btn ok big" style="margin-bottom:10px" onclick="requestTaak('${v.id}','Voegvullen')">🧱 Voegvulling aanvragen</button>`}${g?`<a class="btn big" target="_blank" rel="noopener" href="${mapsPin(v)}">📍 Open in Google Maps</a>`:'<p class="mut">Geen locatie gevonden. Vul ze in via “Locatie invullen”.</p>'}<button class="btn sec big" style="margin-top:10px" onclick="closeModal()">Sluiten</button>`);
 }
 function setLoc(id){
   modal(`<h3 style="margin-top:0">Locatie invullen</h3><button class="btn big" id="gps">📍 Mijn huidige locatie</button><label>Of typ een adres, plak coördinaten of een Google Maps-link</label><input type="text" id="co" placeholder="bv. Dorpsstraat 12, Ternat"><button class="btn sec big" style="margin-top:10px" id="ok">Opslaan</button>`);
@@ -501,10 +509,10 @@ async function delItem(id){if(await ask('Dit item verwijderen?'))delDoc('items/'
 
 /* Signalisatie-project */
 function pSig(p){
-  return `<button class="btn big" onclick="addSig('${p.id}')">📷 Foto’s toevoegen</button><div style="height:12px"></div>`+
+  return `<button class="btn big" onclick="addSig('${p.id}')">📷 Foto’s toevoegen</button>${galBtn('addSig',p.id)}<div style="height:12px"></div>`+
   ((p.fotos||[]).length?p.fotos.map(f=>`<div class="card"><img src="${f.foto}" data-lb style="width:100%;border-radius:10px;max-height:320px;object-fit:cover"><label>Commentaar</label><textarea oninput="sigNote('${f.id}',this.value)" placeholder="Opmerking bij deze foto…">${esc(f.nota)}</textarea><div class="row" style="margin-top:8px"><span class="mut col">${fmt(f.tijd)}${f.lat!=null?` · <a target="_blank" rel="noopener" href="${mapsPin(f)}">📍 Maps</a>`:''}</span><button class="btn danger sm" onclick="delItem('${f.id}')">🗑</button></div></div>`).join(''):'<div class="empty">Nog geen foto’s.</div>');
 }
-async function addSig(pid){const fs=await takePhoto(true);if(!fs)return;let fb=null;if(fs.some(f=>!f.gps)){fb=await ensureLoc(null);if(fb==='cancel')return}for(const f of fs){const g=f.gps||fb;await putItem({id:uid(),pid,kind:'sig',foto:f.d,nota:'',lat:g?g.lat:null,lng:g?g.lng:null,adres:g?g.adres||null:null,tijd:Date.now(),door:AUTH.id})}fillMissingAdres()}
+async function addSig(pid,gal){const fs=await takePhoto(true,gal);if(!fs)return;let fb=null;if(fs.some(f=>!f.gps)){fb=await ensureLoc(null);if(fb==='cancel')return}for(const f of fs){const g=f.gps||fb;await putItem({id:uid(),pid,kind:'sig',foto:f.d,nota:'',lat:g?g.lat:null,lng:g?g.lng:null,adres:g?g.adres||null:null,tijd:f.tijd||Date.now(),door:AUTH.id})}fillMissingAdres()}
 const noteT={};
 function sigNote(id,v){clearTimeout(noteT[id]);noteT[id]=setTimeout(()=>updItem(id,{nota:v}),600)}
 
@@ -636,7 +644,7 @@ async function checkConn(){
 }
 function settings(){
   const s=S.settings,B=isBeheer();
-  modal(`<h3 style="margin-top:0">Instellingen</h3><div class="card" style="background:var(--or2)">👤 <b data-uid="${AUTH.id}">…</b><div class="mut">${B?'Uitvoerder (beheerder)':'Betonploeg'}</div><div class="mut" id="conn" style="margin-top:6px">Verbinding testen…</div></div>
+  modal(`<h3 style="margin-top:0">Instellingen</h3><div class="card" style="background:var(--or2)">👤 <b data-uid="${AUTH.id}">…</b><div class="mut">${B?'Uitvoerder (beheerder)':isWerf()?'Werfleider':'Betonploeg'}</div><div class="mut" id="conn" style="margin-top:6px">Verbinding testen…</div></div>
   ${B?`<label>Startpunt route (naam)</label><input type="text" id="sn" value="${esc(s.startNaam)}">
   <label>Startadres</label><input type="text" id="sa" value="${esc(s.startAdres||'')}" placeholder="bv. Reukenstraat 20, 9500 Geraardsbergen">
   <label>Startcoördinaten (worden uit het adres gezocht)</label><input type="text" id="sc" value="${s.startLat}, ${s.startLng}">
@@ -660,14 +668,16 @@ function settings(){
 const AUTH={state:'loading',id:null,owner:false,role:null,members:[],db:null,user:null,msg:'',meta:{},email:''};
 let routed=false,lastMembers='',SB=null,sessionUid=null,LM='in',unMembers=null;
 const isBeheer=()=>AUTH.role==='beheerder';
+const isWerf=()=>AUTH.role==='werfleider';
+const isStaff=()=>isBeheer()||isWerf();
 const pendingN=()=>AUTH.members.filter(m=>m.status==='pending').length;
-const roleName=r=>r==='beheerder'?'Uitvoerder':'Betonploeg';
+const roleName=r=>r==='beheerder'?'Uitvoerder':r==='werfleider'?'Werfleider':'Betonploeg';
 function computeAuth(){
   const me=AUTH.members.find(m=>m.id===AUTH.id);
   if(me&&me.status==='approved'){AUTH.state='ok';AUTH.role=me.role||'medewerker'}
   else{AUTH.state='none';AUTH.role=null}
   if(AUTH.state==='ok'){
-    if(!routed){routed=true;V.tab=isBeheer()?'todo':'aanvraag';const h=location.hash.match(/^#project-(.+)$/);if(isBeheer()&&h){V.tab='project';V.pid=h[1];V.ptab='a'}}
+    if(!routed){routed=true;V.tab=isBeheer()?'todo':isWerf()?'projects':'aanvraag';const h=location.hash.match(/^#project-(.+)$/);if(isStaff()&&h){V.tab='project';V.pid=h[1];V.ptab='a'}}
     subscribeData();
   }else{subKey=null;unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];RAW.projects=[];RAW.items=[];rebuild()}
 }
@@ -720,7 +730,7 @@ async function codeGo(){
     const {data:res,error}=await SB.rpc('redeem_code',{c:code,n:naam});
     if(error)throw error;
     if(res==='geblokkeerd'){toast('Te veel foute pogingen. Probeer over 10 minuten opnieuw.');btn.disabled=false;return}
-    if(res!=='beheerder'&&res!=='medewerker'){toast('Onjuiste code');btn.disabled=false;$('#cc').value='';$('#cc').focus();return}
+    if(!['beheerder','werfleider','medewerker'].includes(res)){toast('Onjuiste code');btn.disabled=false;$('#cc').value='';$('#cc').focus();return}
     S.settings.lastNaam=naam;save();
     sessionUid=null;await startSession(session);
   }catch(e){toast(e&&e.message==='anon'?'Inloggen is nog niet ingeschakeld (Supabase: anonymous sign-ins).':'Inloggen mislukt. Controleer je verbinding.');const b=$('#cb');if(b)b.disabled=false}
@@ -741,13 +751,13 @@ function vBeheer(){
   setTimeout(loadCodes,0);
   return `<div class="card"><b>🔑 Toegangscodes</b><div class="mut" style="margin:2px 0 8px">Wijzig hier de codes waarmee mensen inloggen. Wie al ingelogd is blijft binnen; de nieuwe code geldt voor de volgende keer.</div><div id="codes"><span class="mut">Laden…</span></div></div>
   <div class="mut" style="margin:0 2px 10px">Iedereen die met een toegangscode inlogt, verschijnt hier. Je kan hun rol wijzigen of de toegang intrekken (ze moeten dan opnieuw de code invullen).</div>`+
-  (act.length?act.map(m=>`<div class="card"><div class="row"><div class="col"><b data-uid="${esc(m.id)}">…</b> <span class="badge ${m.role==='beheerder'?'':'b'}">${roleName(m.role)}</span><div class="mut">Sinds ${fmt(m.aangevraagd||Date.now())}${m.id===AUTH.id?' · jij':''}</div></div></div>${m.id===AUTH.id?'':`<div class="row" style="margin-top:8px"><button class="btn sec sm col" onclick="setRole('${m.id}','${m.role==='beheerder'?'medewerker':'beheerder'}')">Maak ${roleName(m.role==='beheerder'?'medewerker':'beheerder').toLowerCase()}</button><button class="btn danger sm" onclick="removeMember('${m.id}')">Intrekken</button></div>`}</div>`).join(''):'<div class="empty">Nog niemand.</div>');
+  (act.length?act.map(m=>`<div class="card"><div class="row"><div class="col"><b data-uid="${esc(m.id)}">…</b> <span class="badge ${m.role==='beheerder'?'':'b'}">${roleName(m.role)}</span><div class="mut">Sinds ${fmt(m.aangevraagd||Date.now())}${m.id===AUTH.id?' · jij':''}</div></div></div>${m.id===AUTH.id?'':`<div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px">${['beheerder','werfleider','medewerker'].filter(x=>x!==m.role).map(x=>`<button class="btn sec sm col" onclick="setRole('${m.id}','${x}')">Maak ${roleName(x).toLowerCase()}</button>`).join('')}<button class="btn danger sm" onclick="removeMember('${m.id}')">Intrekken</button></div>`}</div>`).join(''):'<div class="empty">Nog niemand.</div>');
 }
 async function loadCodes(){
   const box=$('#codes');if(!box)return;
   try{const {data,error}=await SB.rpc('list_codes');if(error)throw error;
     const by={};(data||[]).forEach(x=>by[x.role]=x.code);
-    box.innerHTML=[['beheerder','Uitvoerder (beheerder)'],['medewerker','Betonploeg']].map(([k,l])=>`<div class="row" style="margin-top:6px"><div class="col"><div class="mut">${l}</div><b style="font-size:18px;letter-spacing:1px">${esc(by[k]||'–')}</b></div><button class="btn sec sm" onclick="changeCode('${k}','${l}')">Wijzig</button></div>`).join('')}
+    box.innerHTML=[['beheerder','Uitvoerder (beheerder)'],['werfleider','Werfleider'],['medewerker','Betonploeg']].map(([k,l])=>`<div class="row" style="margin-top:6px"><div class="col"><div class="mut">${l}</div><b style="font-size:18px;letter-spacing:1px">${esc(by[k]||'–')}</b></div><button class="btn sec sm" onclick="changeCode('${k}','${l}')">Wijzig</button></div>`).join('')}
   catch(e){box.innerHTML='<span class="mut">Codes laden mislukt. Heb je het bijgewerkte codes.sql uitgevoerd in Supabase? ('+esc((e&&e.message)||'fout')+')</span>'}
 }
 function changeCode(role,label){

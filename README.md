@@ -61,3 +61,6 @@ Bij elke foto met locatie zoekt de app automatisch het adres erbij (OpenStreetMa
 
 ## Vercel Hobby
 Op het gratis Hobby-plan worden deployments van een privé-repository enkel gebouwd als de auteur van de commit het GitHub-account is dat aan Vercel gekoppeld is. Commit dus met dat account (of maak de repository publiek).
+
+## Werfleider (3e rol)
+Voer `supabase/werfleider.sql` uit in de SQL Editor. De werfleider ziet en bewerkt alle projecten en foto's (ook foto's uit de galerij toevoegen), maar heeft geen opdrachten, route of beheer. Stel de code in via Beheer, Toegangscodes.
