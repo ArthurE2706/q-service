@@ -593,7 +593,7 @@ function calcList(){const per=V.cper||'maand',pr=V.cprj||'',now=new Date(),m0=ne
 function projKost(p){const T=tarieven();let m=0,e=0,n=0,z=0;allV(p).filter(v=>v.taak&&v.gedaan).forEach(v=>{const d=duurMin(v);if(d==null){z++;return}m+=d;n++;e+=d/60*(+T[catOf(v)]||0)});return {m,e,n,z}}
 function kostCard(p){const k=projKost(p);if(!k.n&&!k.z)return '';return `<div class="card" style="margin-bottom:12px;display:flex;align-items:center;gap:10px"><div class="col"><div class="mut">Kostprijs gewerkte uren</div><b style="font-size:22px">${eur(k.e)}</b> <span class="mut">· ${fmtDuur(k.m)}${k.z?` · ${k.z} zonder tijd`:''}</span></div><button class="btn sec sm" onclick="V.cprj='${p.id}';V.cper='alles';go('calc')">🧮 Details</button></div>`}
 function vCalc(){
-  const T=tarieven(),L=calcList(),bezig=L.filter(x=>x.v.startOp&&!x.v.gedaan),klaar=L.filter(x=>!(x.v.startOp&&!x.v.gedaan));
+  const T=tarieven(),L=calcList(),bezig=L.filter(x=>x.v.startOp&&!x.v.eindOp&&!x.v.gedaan),klaar=L.filter(x=>x.v.gedaan||!x.v.startOp||x.v.eindOp);
   const tot={};CATS.forEach(([k])=>tot[k]={m:0,n:0});let geenTijd=0;
   klaar.forEach(({v})=>{const m=duurMin(v);if(m==null){geenTijd++;return}const c=catOf(v);tot[c].m+=m;tot[c].n++});
   const sumM=CATS.reduce((a,[k])=>a+tot[k].m,0),sumE=CATS.reduce((a,[k])=>a+tot[k].m/60*(+T[k]||0),0);
@@ -606,7 +606,7 @@ function vCalc(){
   h+=`<div class="card">${CATS.map(([k,l])=>`<div class="row" style="margin:4px 0"><span class="col">${l} <span class="mut">(${tot[k].n})</span></span><span style="width:70px;text-align:right">${fmtDuur(tot[k].m)}</span><b style="width:100px;text-align:right">${eur(tot[k].m/60*(+T[k]||0))}</b></div>`).join('')}${geenTijd?`<div class="mut" style="margin-top:6px">${geenTijd} gedane opdracht${geenTijd>1?'en':''} zonder tijd: vul de tijd in met ✎.</div>`:''}</div>`;
   const PK=S.projects.filter(p=>!V.cprj||p.id===V.cprj).map(p=>{let m=0,e=0;klaar.filter(x=>x.p.id===p.id).forEach(({v})=>{const d=duurMin(v)||0;m+=d;e+=d/60*(+T[catOf(v)]||0)});return {p,m,e}}).filter(x=>x.m>0).sort((a,b)=>b.e-a.e);
   if(PK.length)h+=`<h2>Kostprijs per project</h2><div class="card">${PK.map(({p,m,e})=>`<div class="row" style="margin:6px 0;align-items:center"><a href="#" class="col" style="color:inherit;font-weight:600" onclick="event.preventDefault();go('project','${p.id}')">${esc(p.naam)}</a><span class="mut" style="width:70px;text-align:right">${fmtDuur(m)}</span><b style="width:110px;text-align:right">${eur(e)}</b></div>`).join('')}</div>`;
-  if(bezig.length)h+=`<h2>Nu bezig</h2>`+bezig.map(({p,v})=>`<div class="card"><b>${esc(p.naam)}</b> ${taskBadges(v)}<div class="mut">⏱ Sinds ${hm(v.startOp)} · ${fmtDuur(Math.round((Date.now()-v.startOp)/60000))}${v.startNaam?' · '+esc(v.startNaam):''}</div></div>`).join('');
+  if(bezig.length)h+=`<h2>Nu bezig</h2>`+bezig.map(({p,v})=>`<div class="card"><b>${esc(p.naam)}</b> ${taskBadges(v)}<div class="mut">⏱ Sinds ${hm(v.startOp)} · ${fmtDuur(Math.round((Date.now()-v.startOp)/60000))}${v.startNaam?' · '+esc(v.startNaam):''}</div><button class="btn ok sm" style="margin-top:8px" onclick="doneVak('${p.id}','${v.id}')">⏹ Werk gedaan</button></div>`).join('');
   const G={};klaar.forEach(x=>(G[x.p.id]=G[x.p.id]||{p:x.p,l:[]}).l.push(x));
   h+=`<div class="row" style="margin-top:18px"><h2 class="col" style="margin:0">Per project</h2>${klaar.length?`<button class="btn sec sm" onclick="calcCsv()">⬇ Excel (CSV)</button>`:''}</div>`;
   h+=Object.values(G).map(({p,l})=>{const pm=l.reduce((a,{v})=>a+(duurMin(v)||0),0),pe=l.reduce((a,{v})=>a+(duurMin(v)||0)/60*(+T[catOf(v)]||0),0);
@@ -898,7 +898,7 @@ function mergeProject(id){
 }
 const klaarWie=p=>{if(p.klaarNaam)return p.klaarNaam;if(!p.klaarDoor)return '';if(p.klaarDoor===AUTH.id)return myName()||'jij';const m=(AUTH.members||[]).find(x=>x.id===p.klaarDoor);if(m&&m.naam)return m.naam;const i=RAW.items.find(x=>(x.door===p.klaarDoor&&x.doorNaam)||(x.klaarDoor===p.klaarDoor&&x.klaarNaam));return i?(i.door===p.klaarDoor?i.doorNaam:i.klaarNaam):''};
 const doorKlaar=p=>klaarWie(p)?' door '+esc(klaarWie(p)):'';
-function finish(id){const pp=proj(id),now=Date.now();if(pp)allV(pp).filter(v=>v.taak&&!v.gedaan).forEach(v=>updItem(v.id,{gedaan:true,klaarOp:now,klaarDoor:AUTH.id,klaarNaam:myName(),...(!noSaw(v)&&!v.gezaagd?{gezaagd:true,gezaagdOp:now,gezaagdDoor:AUTH.id,gezaagdAuto:true}:{})}));updProj(id,{status:'klaar',klaarOp:now,klaarDoor:AUTH.id,klaarNaam:myName()});closeModal();waShare(id,true);go('dash')}
+function finish(id){const pp=proj(id),now=Date.now();if(pp)allV(pp).filter(v=>v.taak&&!v.gedaan).forEach(v=>updItem(v.id,{gedaan:true,klaarOp:now,klaarDoor:AUTH.id,klaarNaam:myName(),...(v.startOp?{eindOp:now,duur:Math.max(0,Math.round((now-v.startOp)/60000))}:{}),...(!noSaw(v)&&!v.gezaagd?{gezaagd:true,gezaagdOp:now,gezaagdDoor:AUTH.id,gezaagdAuto:true}:{})}));updProj(id,{status:'klaar',klaarOp:now,klaarDoor:AUTH.id,klaarNaam:myName()});closeModal();waShare(id,true);go('dash')}
 function reopen(id){updProj(id,{status:'open',klaarOp:null,klaarDoor:null,klaarNaam:null});toast('Project staat terug open. Zet opdrachten terug open met ↩ Ongedaan maken.')}
 const trashProject=id=>updProj(id,{verwijderd:true,verwijderdOp:Date.now(),verwijderdDoor:AUTH.id});
 const restoreProject=id=>{updProj(id,{verwijderd:false});toast('Project hersteld')};
@@ -1050,7 +1050,7 @@ function setZagen(id,on){updItem(id,on?{zagen:true,zaagType:(RAW.items.find(x=>x
 function zaagVak(id,on){updItem(id,on?{gezaagd:true,gezaagdOp:Date.now(),gezaagdDoor:AUTH.id}:{gezaagd:false});toast(on?'Aangeduid als gezaagd':'Gezaagd ongedaan gemaakt',on?{t:'Ongedaan maken',f:()=>zaagVak(id,false)}:null)}
 function gedaanBadge(p,v){if(!v.gedaan)return '';return `<span class="badge g">✔ Gedaan${v.klaarNaam?' door '+esc(v.klaarNaam):''}</span> <a href="#" class="mut" style="font-weight:600;white-space:nowrap" onclick="event.preventDefault();event.stopPropagation();recallVak('${p.id}','${v.id}')">↩ Ongedaan maken</a><br>`}
 function recallVak(pid,vid){undoVak(pid,vid);toast('Opdracht staat terug bij de open opdrachten')}
-function undoVak(pid,vid){const v0=RAW.items.find(x=>x.id===vid)||{};updItem(vid,{gedaan:false,klaarOp:null,klaarDoor:null,klaarNaam:null,eindOp:null,duur:null,...(v0.gezaagdAuto?{gezaagd:false,gezaagdAuto:null}:{})});if(proj(pid).status==='klaar')updProj(pid,{status:'open'})}
+function undoVak(pid,vid){const v0=RAW.items.find(x=>x.id===vid)||{};updItem(vid,{gedaan:false,klaarOp:null,klaarDoor:null,klaarNaam:null,startOp:null,startDoor:null,startNaam:null,eindOp:null,duur:null,...(v0.gezaagdAuto?{gezaagd:false,gezaagdAuto:null}:{})});if(proj(pid).status==='klaar')updProj(pid,{status:'open'})}
 function requestTaak(vid,taak){
   const v=RAW.items.find(x=>x.id===vid);
   modal(`<h3 style="margin-top:0">Voegvulling aanvragen</h3><img src="${v.foto}" style="width:100%;max-height:200px;object-fit:cover;border-radius:10px">
