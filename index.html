@@ -231,6 +231,7 @@ footer{color:#9aa29b}
 <footer>© Q Service · Werfopvolging</footer>
 <input type="file" id="cam" accept="image/*" capture="environment" hidden>
 <input type="file" id="pick" accept="image/*" multiple hidden>
+<input type="file" id="planf" accept="image/*,application/pdf" hidden>
 <div id="overlay"></div>
 
 <script>
@@ -300,6 +301,28 @@ async function uploadFoto(d){
   if(error)throw error;return FOTO_BASE()+path;
 }
 const NOFOTO='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="#e3e6df"/><text x="48" y="54" font-family="sans-serif" font-size="13" text-anchor="middle" fill="#667068">Geen foto</text></svg>');
+const normTel=t=>{let d=String(t||'').replace(/[^\d+]/g,'');if(d.startsWith('+'))d=d.slice(1);else if(d.startsWith('00'))d=d.slice(2);else if(d.startsWith('0'))d='32'+d.slice(1);return d.replace(/\D/g,'')};
+const myTel=()=>S.settings.lastTel||'';
+let TELS={},telsAt=0;
+async function loadTels(){if(Date.now()-telsAt<30000||!SB)return TELS;telsAt=Date.now();try{const {data,error}=await SB.rpc('member_tels');if(!error&&data)data.forEach(r=>TELS[r.id]=r.tel||'')}catch(e){}return TELS}
+async function telOf(id){if(!id)return '';const m=(AUTH.members||[]).find(x=>x.id===id);if(m&&m.tel)return m.tel;await loadTels();return TELS[id]||''}
+async function saveMyTel(t){S.settings.lastTel=t;save();try{if(SB&&AUTH.id)await SB.rpc('set_my_tel',{t:normTel(t)})}catch(e){}}
+function editTel(){modal(`<h3 style="margin-top:0">Mijn telefoonnummer</h3><div class="mut">Wordt gebruikt om je een WhatsApp te sturen als een project dat jij aanmaakte klaar is.</div><label>Telefoonnummer</label><input type="text" id="tl" inputmode="tel" value="${esc(myTel())}" placeholder="bv. 0470 12 34 56"><div class="row" style="margin-top:14px"><button class="btn sec col" onclick="closeModal()">Annuleer</button><button class="btn col" id="tls">Opslaan</button></div>`);$('#tls').onclick=async()=>{await saveMyTel($('#tl').value.trim());closeModal();toast('Telefoonnummer opgeslagen')}}
+function editTelG(ids,cur){modal(`<h3 style="margin-top:0">Telefoonnummer</h3><label>Telefoonnummer</label><input type="text" id="tl" inputmode="tel" value="${esc(cur||'')}" placeholder="bv. 0470 12 34 56"><div class="row" style="margin-top:14px"><button class="btn sec col" onclick="closeModal()">Annuleer</button><button class="btn col" id="tls">Opslaan</button></div>`);$('#tls').onclick=()=>{const t=normTel($('#tl').value);ids.split(',').filter(Boolean).forEach(id=>memberSet(id,{tel:t}));if(ids.split(',').includes(AUTH.id)){S.settings.lastTel=$('#tl').value.trim();save()}closeModal();toast('Opgeslagen')}}
+const fmtTel=t=>{t=String(t||'');return t.startsWith('32')?'0'+t.slice(2).replace(/(\d{3})(\d{2})(\d{2})(\d+)/,'$1 $2 $3 $4'):t};
+async function uploadFile(file){if(!SB||!SB.storage)throw new Error('geen opslag');const ext=(file.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,5);const path=(crypto.randomUUID?crypto.randomUUID():uid()+uid())+'.'+ext;const {error}=await SB.storage.from('fotos').upload(path,file,{contentType:file.type||'application/octet-stream',cacheControl:'31536000'});if(error)throw error;return FOTO_BASE()+path}
+function pickPlan(){return new Promise(res=>{const el=$('#planf');el.value='';el.onchange=()=>res(el.files[0]||null);el.click()})}
+/* Meldingen */
+let SWR=null;try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(r=>SWR=r).catch(()=>{})}catch(e){}
+const wantsNotif=()=>isUitv()||isBeheer();
+const notifOk=()=>'Notification' in window&&Notification.permission==='granted';
+async function askNotif(){if(!('Notification' in window)){toast('Dit toestel ondersteunt geen meldingen. Op iPhone: zet de app eerst op je beginscherm.');return}const r=await Notification.requestPermission();S.settings.notifAsked=1;save();toast(r==='granted'?'Meldingen staan aan':'Meldingen niet toegestaan. Je kan dit wijzigen in de instellingen van je browser.');render()}
+function notify(title,body){toast(title+(body?': '+body:''));if(!notifOk())return;try{const o={body,icon:'icon.svg',badge:'icon.svg',tag:'qs-'+Date.now()};if(SWR&&SWR.showNotification)SWR.showNotification(title,o);else new Notification(title,o)}catch(e){}}
+function notifCard(){if(!AUTH.role||!wantsNotif()||!('Notification' in window)||Notification.permission!=='default'||S.settings.notifAsked||V.tab!=='todo')return '';return `<div class="card" style="background:var(--or2)"><div class="row"><div class="col"><b>🔔 Meldingen aanzetten?</b><div class="mut">Krijg een melding als er een nieuwe opdracht bijkomt.</div></div></div><div class="row" style="margin-top:10px"><button class="btn col" onclick="askNotif()">Aanzetten</button><button class="btn sec col" onclick="S.settings.notifAsked=1;save();render()">Later</button></div></div>`}
+let SEEN=null;
+function checkNew(){const ids=new Set(RAW.items.map(i=>i.id));if(SEEN===null){SEEN=ids;return}
+  if(wantsNotif())RAW.items.filter(i=>!SEEN.has(i.id)&&i.kind==='vak'&&i.door!==AUTH.id).forEach(i=>{const pr=RAW.projects.find(x=>x.id===i.pid);notify('Nieuwe opdracht',`${i.taak||'Opdracht'}${i.taak==='Signalisatie'&&i.actie?' '+i.actie:''}${pr?' · '+pr.naam:''}${i.gepland?' · '+fmtDay(i.gepland):''}`)});
+  SEEN=ids}
 async function storeFoto(d){if(!d||String(d).startsWith('data:image/svg')||!String(d).startsWith('data:')||!SB||!SB.storage)return d;try{return await uploadFoto(d)}catch(e){return d}}
 async function delFotoFiles(urls){const base=FOTO_BASE(),ps=urls.filter(u=>u&&String(u).startsWith(base)).map(u=>u.slice(base.length));if(ps.length&&SB&&SB.storage){try{await SB.storage.from('fotos').remove(ps)}catch(e){}}}
 const FD={};
@@ -312,8 +335,8 @@ function delDoc(path){return AUTH.db.doc(path).delete().catch(fail)}
 let unsubs=[],subKey=null,purgedOld=false;
 function softRender(){const a=document.activeElement;if(a&&/INPUT|TEXTAREA/.test(a.tagName)&&a.type!=='checkbox'&&$('#main').contains(a)){a.addEventListener('blur',()=>setTimeout(render,60),{once:true});return}render()}
 function subscribeData(){
-  if(subKey===AUTH.role)return;subKey=AUTH.role;unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];
-  const upd=k=>snap=>{RAW[k]=snap.docs.map(d=>({...d.data(),id:d.id}));rebuild();softRender();if(k==='projects'&&isBeheer()&&!purgedOld){purgedOld=true;setTimeout(()=>S.trash.filter(p=>Date.now()-(p.verwijderdOp||0)>30*864e5).forEach(p=>purgeProject(p.id)),8000)}};
+  if(subKey===AUTH.role)return;subKey=AUTH.role;SEEN=null;unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];
+  const upd=k=>snap=>{RAW[k]=snap.docs.map(d=>({...d.data(),id:d.id}));if(k==='items')checkNew();rebuild();softRender();if(k==='projects'&&isBeheer()&&!purgedOld){purgedOld=true;setTimeout(()=>S.trash.filter(p=>Date.now()-(p.verwijderdOp||0)>30*864e5).forEach(p=>purgeProject(p.id)),8000)}};
   const d=AUTH.db;
   unsubs.push(d.collection('projects').onSnapshot(upd('projects'),()=>{}));
   const iq=isLid()?d.collection('items'):d.collection('items').where('door','==',AUTH.id);
@@ -326,7 +349,7 @@ function go(tab,pid=null){V.tab=tab;V.pid=pid;if(pid)V.ptab=V.ptab||'a';render()
 $('#back').onclick=()=>go('projects');
 $('#gear').onclick=()=>{if(isStaff())settings();else ask('Uitloggen?','Uitloggen').then(y=>{if(y)signOut()})};
 const proj=id=>S.projects.find(p=>p.id===id);
-const sigWegItem=v=>({id:uid(),pid:v.pid,kind:'vak',foto:v.foto,taak:'Signalisatie',actie:'weghalen',nota:'Signalisatie weghalen',lat:v.lat,lng:v.lng,adres:v.adres||null,gedaan:false,zagen:false,spoed:!!v.spoed,tijd:v.tijd,aangevraagd:Date.now(),bron:v.id,door:AUTH.id});
+const sigWegItem=v=>({id:uid(),pid:v.pid,kind:'vak',foto:v.foto,taak:'Signalisatie',actie:'weghalen',nota:'Signalisatie weghalen',lat:v.lat,lng:v.lng,adres:v.adres||null,gedaan:false,zagen:false,spoed:!!v.spoed,tijd:v.tijd,aangevraagd:Date.now(),bron:v.id,door:AUTH.id,gepland:v.gepland||null});
 const allV=p=>[...(p.vakken||[]),...(p.sigop||[]),...(p.boor||[])];
 const openTasks=()=>S.projects.flatMap(p=>allV(p).filter(v=>!v.gedaan&&v.taak).map(v=>({p,v})));
 const doneP=()=>S.projects.filter(p=>p.status==='klaar');
@@ -355,7 +378,7 @@ function render(){
   $('#title').textContent=p?p.naam:(TITLES[V.tab]||'');
   {let hl=$('#hello');if(!hl){hl=document.createElement('div');hl.id='hello';hl.className='hello';$('#pagehead').insertBefore(hl,$('#title'))}const hr=new Date().getHours(),nm=(myName()||'').split(' ')[0];hl.innerHTML=p?'':`${hr<12?'Goedemorgen':hr<18?'Goedemiddag':'Goedenavond'}${nm?', <b>'+esc(nm)+'</b>':''}`;hl.style.display=p?'none':''}
   document.body.classList.toggle('offl',!navigator.onLine);
-  $('#main').innerHTML=tipCard()+({todo:vTodo,projects:vProjects,project:vProject,route:vRoute,dash:vDash,beheer:vBeheer,aanvraag:vAanvraag})[V.tab]();
+  $('#main').innerHTML=notifCard()+tipCard()+({todo:vTodo,projects:vProjects,project:vProject,route:vRoute,dash:vDash,beheer:vBeheer,aanvraag:vAanvraag})[V.tab]();
   fillNames();fillMissingAdres();
 }
 
@@ -496,9 +519,14 @@ function taskCard({p,v}){
     ${v.lat!=null&&!v.gedaan?`<input type="checkbox" style="width:26px;height:26px;flex:none" ${V.selT[v.id]?'checked':''} onchange="selTask('${v.id}',this.checked)" aria-label="Selecteer voor route">`:''}
     ${v.taak==='Boren'?'':`<img class="thumb" src="${v.foto}" data-lb data-cap="${esc(p.naam)}">`}
     <div class="col"><b>${esc(p.naam)}</b><div style="margin:2px 0">${taskBadges(v)}${noSaw(v)&&v.taak!=='Signalisatie'&&v.taak!=='Boren'?' <span class="badge n">Niet zagen</span>':zaagBadge(v)}${v.gedaan?' <span class="badge g">✔ Gedaan</span>':''}</div>${adresHtml(v)}<div class="mut">${esc(v.nota||'')} ${fmt(v.aangevraagd||v.tijd)}${v.door?` · <span data-uid="${esc(v.door)}">…</span>`:''}</div>${v.lat==null?'<div class="mut">📍 geen locatie</div>':''}</div></div>
-    ${v.taak==='Boren'?boorBody(p,v):''}
+    ${planLink(v)}${v.taak==='Boren'?boorBody(p,v):''}
+    ${!v.gedaan&&v.taak!=='Boren'&&String(v.foto||'').startsWith('data:image/svg')?`<button class="btn sec sm" style="margin-top:10px;width:100%" onclick="addFotoTo('${v.id}')">📷 Foto toevoegen</button>`:''}
+    ${!v.gedaan&&!isUitv()?`<div class="row" style="margin-top:10px;align-items:center"><span class="mut">Uitvoeren op</span><input type="date" value="${v.gepland||''}" onchange="setDag('${v.id}',this.value)" style="flex:1;padding:8px 10px"></div>`:''}
     <div class="row" style="margin-top:10px">${mapsPin(v)?`<a class="btn sec sm col" target="_blank" rel="noopener" href="${mapsPin(v)}">📍 Maps</a>`:`<button class="btn sec sm col" onclick="setLoc('${v.id}')">📍 Locatie</button>`}<button class="btn sec sm" onclick="history_('${v.id}')">🕘</button></div>${v.gedaan?`<div class="row" style="margin-top:8px"><button class="btn sec col" onclick="recallVak('${p.id}','${v.id}')">↩ Terugzetten naar open</button></div>`:`<div class="row" style="margin-top:8px">${noSaw(v)?'':`<button class="btn ${v.gezaagd?'sec':'ok'} col" style="white-space:nowrap" onclick="zaagVak('${v.id}',${v.gezaagd?'false':'true'})">${SAW} ${v.gezaagd?'Niet gezaagd':(v.zaagType==='breed'?'Breed gezaagd':'Gezaagd')}</button>`}<button class="btn ok col" onclick="doneVak('${p.id}','${v.id}')">✔ Gedaan</button></div>`}<div class="row" style="margin-top:8px"><button class="btn sec sm col" onclick="addSig('${p.id}',false,true,'${v.id}')">🏁 Afgewerkt werk${(p.fotos||[]).filter(f=>f.bron===v.id).length?' ('+(p.fotos||[]).filter(f=>f.bron===v.id).length+')':''}</button><button class="btn sec sm" onclick="addSig('${p.id}',true,true,'${v.id}')" aria-label="Afgewerkt werk uit galerij">🖼</button></div></div>`;
 }
+const planLink=v=>v.plan?`<div style="margin-top:8px"><a class="btn sec sm" target="_blank" rel="noopener" href="${esc(v.plan==='foto'?v.foto:v.plan)}">📄 Plan bekijken${v.planNaam?' · '+esc(String(v.planNaam).slice(0,30)):''}</a></div>`:'';
+function setDag(id,d){updItem(id,{gepland:/^\d{4}-\d{2}-\d{2}$/.test(d)?d:null});toast(d?'Datum aangepast':'Datum gewist')}
+async function addFotoTo(id){const fs=await takePhoto(false,false);if(!fs)return;const f=fs[0],patch={foto:await storeFoto(f.d)};const v=RAW.items.find(x=>x.id===id);if(v&&v.lat==null&&f.gps){patch.lat=f.gps.lat;patch.lng=f.gps.lng}await updItem(id,patch);toast('Foto toegevoegd')}
 function toggleSpoed(id,on){updItem(id,{spoed:on})}
 function history_(id){
   const v=RAW.items.find(x=>x.id===id);if(!v)return;
@@ -532,7 +560,7 @@ function tlistHtml(){
   const list=filtered();
   if(V.tview==='kaart')return mapHtml(list);
   if(!list.length)return `<div class="empty">${allTasks().length?'Geen opdrachten voor deze filters.':'🎉 Geen opdrachten.<br>Nieuwe aanvragen verschijnen hier meteen.'}</div>`;
-  const G=[];list.forEach(x=>{let g=G.find(y=>y.p.id===x.p.id);if(!g)G.push(g={p:x.p,l:[]});g.l.push(x)});
+  const G=[];list.forEach(x=>{let g=G.find(y=>y.p.id===x.p.id);if(!g)G.push(g={p:x.p,l:[]});g.l.push(x)});G.forEach(g=>g.l.sort((a,b)=>(a.v.gedaan-b.v.gedaan)||String(a.v.gepland||'9999').localeCompare(String(b.v.gepland||'9999'))));
   V.tOpen=V.tOpen||{};
   const hint=V.st==='open'&&allTasks().some(x=>x.v.gedaan)?`<div class="mut" style="text-align:center;margin:14px 0 4px">Per ongeluk op Gedaan getikt? <a href="#" onclick="event.preventDefault();filterChange('st','gedaan')">Bekijk de gedane opdrachten</a> en zet ze terug.</div>`:'';
   return G.map(g=>{const o=V.q||G.length===1||V.tOpen[g.p.id],sp=g.l.filter(x=>x.v.spoed&&!x.v.gedaan).length,nd=g.l.filter(x=>!x.v.gedaan).length;
@@ -625,7 +653,7 @@ function newProject(){
   $('#pc').onclick=async()=>{const nr=($('#phn').value||'').trim();let naam=$('#pn').value.trim();
     if(NP&&NP.st){naam=[[NP.st,nr].filter(Boolean).join(' '),[NP.pc,NP.town].filter(Boolean).join(' ')].filter(Boolean).join(', ');NP.adres=naam}
     else if(nr&&naam){const k=naam.indexOf(',');naam=k>0?naam.slice(0,k)+' '+nr+naam.slice(k):naam+' '+nr}
-    naam=naam||('Project '+new Date().toLocaleDateString('nl-BE'));const p={id:uid(),naam,datum:Date.now(),status:'open',door:AUTH.id,doorNaam:myName(),spoed:!!NPS};if(NP){p.lat=NP.lat;p.lng=NP.lng;p.adres=NP.adres}closeModal();await putProj(p);openProject(p.id);
+    naam=naam||('Project '+new Date().toLocaleDateString('nl-BE'));const p={id:uid(),naam,datum:Date.now(),status:'open',door:AUTH.id,doorNaam:myName(),doorTel:normTel(myTel()),spoed:!!NPS};if(NP){p.lat=NP.lat;p.lng=NP.lng;p.adres=NP.adres}closeModal();await putProj(p);openProject(p.id);
     if(nr&&(!NP||NP.nr!==nr)){fwdGeo(naam).then(c=>{if(c)updProj(p.id,{lat:c.lat,lng:c.lng,adres:naam})})}};
   $('#nsp0').classList.add('on');setTimeout(()=>$('#pn')&&$('#pn').focus(),50);
 }
@@ -684,8 +712,8 @@ const curType=()=>TYPES.includes(S.settings.lastType)?S.settings.lastType:TYPES[
 
 /* ===== Toevoegen aan project (alles in 1 keer kiezen) ===== */
 let AS=null;
-const ASOPT=[['vg','Voegvullen'],['zg','Zagen'],['sw','Signalisatie weghalen'],['sp','Signalisatie plaatsen'],['bo','Boren']];
-function addSheet(pid){AS={pid,k:null,zt:S.settings.lastZaagType||'normaal',zagen:S.settings.lastZagen==='nee'?'nee':(S.settings.lastZaagType||'normaal'),sw:S.settings.lastSigWeg==='ja',useProj:false};renderAS()}
+const ASOPT=[['vg','Voegvullen'],['zg','Zagen'],['ws','Wegsignalisatie'],['bo','Boren']];
+function addSheet(pid){AS={pid,k:null,zt:S.settings.lastZaagType||'normaal',zagen:S.settings.lastZagen==='nee'?'nee':(S.settings.lastZaagType||'normaal'),sw:S.settings.lastSigWeg==='ja',useProj:false,wa:'plaatsen',dag:todayISO()};renderAS()}
 function asPick(k){AS.k=k;renderAS()}
 function renderAS(){
   const p=proj(AS.pid),k=AS.k;
@@ -693,23 +721,32 @@ function renderAS(){
   if(k==='vg')body=`<label>Moet het gezaagd worden?</label><div class="chips">${[['nee','Niet zagen'],['normaal','Normaal zagen'],['breed','Breed zagen']].map(([x,l])=>`<button class="chip ${AS.zagen===x?'on':''}" onclick="AS.zagen='${x}';renderAS()">${l}</button>`).join('')}</div>
     <label>Moet er signalisatie weg?</label><div class="chips"><button class="chip ${AS.sw?'on':''}" onclick="AS.sw=true;renderAS()">Ja, weghalen</button><button class="chip ${AS.sw?'':'on'}" onclick="AS.sw=false;renderAS()">Nee</button></div>`;
   if(k==='zg')body=`<label>Hoe moet er gezaagd worden?</label><div class="chips"><button class="chip ${AS.zt!=='breed'?'on':''}" onclick="AS.zt='normaal';renderAS()">Normaal zagen</button><button class="chip ${AS.zt==='breed'?'on':''}" onclick="AS.zt='breed';renderAS()">Breed zagen</button></div>`;
+  if(k==='ws')body=`<label>Wat moet er gebeuren?</label><div class="chips"><button class="chip ${AS.wa==='plaatsen'?'on':''}" onclick="AS.wa='plaatsen';renderAS()">Plaatsen</button><button class="chip ${AS.wa==='weghalen'?'on':''}" onclick="AS.wa='weghalen';renderAS()">Ophalen / weghalen</button></div>`;
+  const tom=(()=>{const d=new Date(Date.now()+864e5);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();
+  const dag=k?`<label>Wanneer uitvoeren?</label><div class="chips" style="align-items:center"><button class="chip ${AS.dag===todayISO()?'on':''}" onclick="AS.dag=todayISO();renderAS()">Vandaag</button><button class="chip ${AS.dag===tom?'on':''}" onclick="AS.dag='${tom}';renderAS()">Morgen</button><input type="date" id="asd" value="${AS.dag||''}" onchange="AS.dag=this.value;renderAS()" style="width:auto;flex:1;min-width:150px;padding:9px 12px"></div>`:'';
   const loc=k?`<label>Locatie</label><div class="chips"><button class="chip ${AS.useProj?'':'on'}" onclick="AS.useProj=false;renderAS()">${k==='bo'?'Waar ik sta':'Van de foto / waar ik sta'}</button><button class="chip ${AS.useProj?'on':''}" onclick="AS.useProj=true;renderAS()">Locatie van project gebruiken</button></div>`:'';
   const foto=k&&k!=='bo'?`<button class="btn big" style="margin-top:14px" onclick="doAS(false,false)">📷 Foto toevoegen</button>
-    <button class="btn sec big" style="margin-top:8px" onclick="doAS(true,false)">🖼 Foto uit galerij</button>
-    <button class="btn sec big" style="margin-top:8px;background:none;border:0;color:var(--mut);font-weight:600" onclick="doAS(false,true)">Zonder foto doorgaan</button>`:k==='bo'?`<div class="mut" style="margin-top:10px">Je maakt een boorsessie aan. De boorkernen (type en foto’s) voeg je daarna toe bij de opdrachten.</div><button class="btn big" style="margin-top:14px" onclick="doAS(false,true)">Boorsessie aanmaken</button>`:'';
+    ${k==='ws'?`<button class="btn sec big" style="margin-top:8px" onclick="doAS(false,false,true)">📄 Plan uploaden</button>`:''}
+    <div style="text-align:center;margin-top:8px"><button class="btn sec sm" onclick="doAS(true,false)">🖼 Foto uit galerij</button></div>
+    <button class="btn sec big" style="margin-top:10px" onclick="doAS(false,true)">Doorgaan</button>`:k==='bo'?`<div class="mut" style="margin-top:10px">Je maakt een boorsessie aan. De boorkernen (type en foto’s) voeg je daarna toe bij de opdrachten.</div><button class="btn big" style="margin-top:14px" onclick="doAS(false,true)">Boorsessie aanmaken</button>`:'';
   modal(`<h3 style="margin-top:0">Toevoegen aan ${esc(p?p.naam:'project')}</h3>
   <label style="margin-top:0">Wat wil je toevoegen?</label>
   <div class="chips">${ASOPT.map(([x,l])=>`<button class="chip ${k===x?'on':''}" onclick="asPick('${x}')">${l}</button>`).join('')}</div>
   <div class="mut" style="margin-top:2px">Elke keuze wordt een aparte opdracht in dit project.</div>
-  ${body}${loc}${foto}
+  ${body}${dag}${loc}${foto}
   <button class="btn sec big" style="margin-top:8px" onclick="closeModal()">Annuleer</button>`);
 }
-async function doAS(gal,nofoto){
+async function doAS(gal,nofoto,plan){
   const st=AS;if(!st||!st.k)return toast('Kies eerst wat je wil toevoegen');
   const p=proj(st.pid);let fs,fb=null;
   let pl=p&&p.lat!=null?{lat:p.lat,lng:p.lng,adres:p.adres||p.naam}:null;
   if(st.useProj&&!pl){toast('Locatie van project zoeken…');const c=p&&await fwdGeo(p.naam);if(c){pl={lat:c.lat,lng:c.lng,adres:p.naam};updProj(p.id,{lat:c.lat,lng:c.lng,adres:p.naam})}else{toast('Locatie van het project niet gevonden. De locatie van de foto of van waar je staat wordt gebruikt.');st.useProj=false}}
-  if(nofoto){fs=[{d:NOFOTO,gps:null,tijd:Date.now()}]}
+  let planUrl=null,planNaam=null;
+  if(plan){const f=await pickPlan();if(!f)return;planNaam=f.name;
+    if(/^image\//.test(f.type)){fs=[{d:await resize(f,2000,.8),gps:null,tijd:Date.now()}];planUrl='foto'}
+    else{if(f.size>10*1048576)return toast('Bestand is te groot (max 10 MB)');toast('Plan uploaden…');try{planUrl=await uploadFile(f)}catch(e){return toast('Uploaden mislukt. Controleer je verbinding (en of telefoon.sql is uitgevoerd).')}fs=[{d:NOFOTO,gps:null,tijd:Date.now()}]}
+    nofoto=true}
+  else if(nofoto){fs=[{d:NOFOTO,gps:null,tijd:Date.now()}]}
   else{fs=await takePhoto(!!gal,gal);if(!fs)return}
   if(st.useProj&&pl){fb=pl}
   else if(fs.some(f=>!f.gps)){fb=nofoto&&pl?pl:await ensureLoc(null);if(fb==='cancel')return}
@@ -719,17 +756,17 @@ async function doAS(gal,nofoto){
   const k=st.k;
   for(const f of fs){
     const g=(st.useProj&&pl)?pl:(f.gps||fb),foto=await storeFoto(f.d);
-    const base={id:uid(),pid:st.pid,foto,nota:'',lat:g?g.lat:null,lng:g?g.lng:null,adres:g?g.adres||null:null,tijd:f.tijd||Date.now(),door:AUTH.id,kind:'vak',gedaan:false,aangevraagd:Date.now(),spoed:!!(p&&p.spoed)};
+    const base={id:uid(),pid:st.pid,foto,nota:'',lat:g?g.lat:null,lng:g?g.lng:null,adres:g?g.adres||null:null,tijd:f.tijd||Date.now(),door:AUTH.id,kind:'vak',gedaan:false,aangevraagd:Date.now(),spoed:!!(p&&p.spoed),gepland:/^\d{4}-\d{2}-\d{2}$/.test(st.dag||'')?st.dag:null};
+    if(planUrl){base.plan=planUrl;base.planNaam=planNaam}
     let it;
     if(k==='vg')it={...base,taak:'Voegvullen',zagen:st.zagen!=='nee',zaagType:st.zagen==='nee'?null:st.zagen};
     else if(k==='zg')it={...base,taak:'Zagen',zagen:true,zaagType:st.zt};
-    else if(k==='sw')it={...base,taak:'Signalisatie',actie:'weghalen',zagen:false};
-    else if(k==='sp')it={...base,taak:'Signalisatie',actie:'plaatsen',zagen:false};
+    else if(k==='ws')it={...base,taak:'Signalisatie',actie:st.wa==='weghalen'?'weghalen':'plaatsen',zagen:false};
     else it={...base,taak:'Boren',foto:NOFOTO,zagen:false};
     await putItem(it);fillAdres(it);
     if(k==='vg'&&st.sw){const w=sigWegItem(it);await putItem(w);fillAdres(w)}
   }
-  V.ptab=k==='bo'?'a':(k==='sw'||k==='sp')?'s':'b';
+  V.ptab=k==='bo'?'a':k==='ws'?'s':'b';
   toast(k==='bo'?'Boorsessie aangemaakt, voeg de boorkernen toe bij de opdrachten':'Toegevoegd');fillMissingAdres();render();
 }
 const boorCores=(p,v)=>p.cores.filter(c=>c.bron===v.id);
@@ -937,8 +974,19 @@ function vDash0(){
 }
 
 /* ============ Rapport (PDF) ============ */
-async function reportPdf(pid){
-  const p=proj(pid);if(!p)return;
+const PDFSEC=[['ov','Overzicht van de opdrachten',p=>allV(p).length],['b','Betonvakken (voegvullen, zagen)',p=>(p.vakken||[]).length],['s','Signalisatie',p=>(p.sigop||[]).length],['a','Boringen',p=>(p.boor||[]).length+(p.cores||[]).length],['f','Foto’s signalisatie',p=>(p.fotos||[]).filter(f=>f.soort!=='afgewerkt').length],['k','Afgewerkt werk',p=>(p.fotos||[]).filter(f=>f.soort==='afgewerkt').length]];
+function reportPdf(pid){
+  const p=proj(pid);if(!p)return;const L=PDFSEC.filter(x=>x[2](p));const prev=S.settings.pdfSel||{};
+  modal(`<h3 style="margin-top:0">Rapport (PDF)</h3><div class="mut" style="margin-bottom:6px">Kies wat er in het rapport moet staan.</div>
+  ${L.map(([k,l,n])=>`<label style="display:flex;align-items:center;gap:10px;font-size:16px;color:var(--ink);margin:12px 0"><input type="checkbox" data-ps="${k}" ${prev[k]===false?'':'checked'} style="width:22px;height:22px">${l} <span class="mut">(${n(p)})</span></label>`).join('')||'<div class="mut">Dit project is nog leeg.</div>'}
+  <label style="display:flex;align-items:center;gap:10px;font-size:16px;color:var(--ink);margin:16px 0 4px;padding-top:12px;border-top:1px solid var(--line)"><input type="checkbox" id="psd" ${prev.done?'checked':''} style="width:22px;height:22px">Enkel uitgevoerde opdrachten</label>
+  <div class="row" style="margin-top:16px"><button class="btn sec col" onclick="closeModal()">Annuleer</button><button class="btn col" id="psg">📄 Maak PDF</button></div>`);
+  $('#psg').onclick=()=>{const sel={};document.querySelectorAll('[data-ps]').forEach(c=>sel[c.dataset.ps]=c.checked);sel.done=$('#psd').checked;
+    if(!Object.keys(sel).some(k=>k!=='done'&&sel[k]))return toast('Kies minstens één onderdeel');S.settings.pdfSel=sel;save();closeModal();reportPdfGo(pid,sel)};
+}
+async function reportPdfGo(pid,sel){
+  const p0=proj(pid);if(!p0)return;sel=sel||{};const on=k=>sel[k]!==false,D=a=>sel.done?(a||[]).filter(v=>v.gedaan):(a||[]);
+  const p={...p0,vakken:on('b')?D(p0.vakken):[],sigop:on('s')?D(p0.sigop):[],boor:on('a')?D(p0.boor):[],cores:on('a')?(sel.done?(p0.cores||[]).filter(c=>!c.bron||(p0.boor||[]).some(b=>b.id===c.bron&&b.gedaan)):(p0.cores||[])):[],fotos:(p0.fotos||[]).filter(f=>f.soort==='afgewerkt'?on('k'):on('f'))};
   if(!window.jspdf){toast('PDF-bibliotheek niet geladen. Controleer je verbinding.');return}
   const dl={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}};
   toast('Rapport maken…');
@@ -972,7 +1020,7 @@ async function reportPdf(pid){
   info.forEach(([k,v])=>{font(9,true);col(MUT);doc.text(t(k),M+5,iy);font(9.5);col(INK);doc.text(t(v).slice(0,95),M+38,iy);iy+=6.4});y+=ih+8;
   // Overzichtstabel
   const L=[...(p.vakken||[]),...(p.sigop||[]),...(p.boor||[])].sort((a,b)=>(a.tijd||0)-(b.tijd||0));
-  if(L.length){sec('Overzicht opdrachten');
+  if(L.length&&on('ov')){sec('Overzicht opdrachten');
     const cw=[9,42,62,CW-9-42-62],hdr=['#','Soort','Locatie / details','Status'];
     const row=(cells,bold,fill)=>{font(8.8,bold);const lines=cells.map((c,i)=>wrap(c,cw[i]-3));const h=Math.max(...lines.map(l=>l.length))*3.9+3.4;if(need(h)&&!bold)row(hdr,true,[240,242,238]);
       if(fill){doc.setFillColor(...fill);doc.rect(M,y,CW,h,'F')}let x=M;lines.forEach((l,i)=>{col(i===3&&!bold?(cells[3].startsWith('Gedaan')?OKC:OPC):bold?MUT:INK);font(8.8,bold||(i===3));doc.text(l,x+1.5,y+4.6);x+=cw[i]});doc.setDrawColor(...LINE);doc.setLineWidth(.2);doc.line(M,y+h,M+CW,y+h);y+=h};
@@ -1007,11 +1055,11 @@ async function reportPdf(pid){
 
 /* ============ WhatsApp ============ */
 function appLink(){try{return location.href.split('#')[0]}catch(e){return ''}}
-function waShare(id,afterFinish){
-  const p=proj(id);const txt=`✅ Project “${p.naam}” is klaar (${fmtD(p.klaarOp||Date.now())}).\nBekijk het in de Quinten-app: ${appLink()}#project-${p.id}`;
-  const num=(S.settings.wa||'').replace(/[^\d]/g,'');
+async function waShare(id,afterFinish){
+  const p=proj(id);const ctel=p.doorTel||await telOf(p.door),cn=p.doorNaam||'de aanmaker';const txt=`✅ Project “${p.naam}” is klaar (${fmtD(p.klaarOp||Date.now())}).\nBekijk het in de Q Service-app: ${appLink()}#project-${p.id}`;
+  const num=ctel||(S.settings.wa||'').replace(/[^\d]/g,'');
   const url=`https://wa.me/${num}?text=${encodeURIComponent(txt)}`;
-  modal(`<h3 style="margin-top:0">${afterFinish?'Project afgewerkt 🎉':'WhatsApp-melding'}</h3><label style="margin-top:0">Bericht</label><textarea readonly style="min-height:110px">${esc(txt)}</textarea>${num?'':'<p class="mut">Geen nummer ingesteld (⚙︎): je kiest in WhatsApp zelf de ontvanger.</p>'}<a class="btn wa big" style="margin-top:10px" target="_blank" rel="noopener" href="${url}">Verstuur via WhatsApp</a><button class="btn sec big" style="margin-top:8px" onclick="closeModal()">${afterFinish?'Overslaan':'Sluiten'}</button>`);
+  modal(`<h3 style="margin-top:0">${afterFinish?'Project afgewerkt 🎉':'WhatsApp-melding'}</h3><label style="margin-top:0">Bericht</label><textarea readonly style="min-height:110px">${esc(txt)}</textarea>${ctel?`<p class="mut">Naar <b>${esc(cn)}</b> (aanmaker van het project) · ${esc(fmtTel(ctel))}</p>`:num?'<p class="mut">De aanmaker heeft geen telefoonnummer. Het bericht gaat naar het nummer uit de instellingen.</p>':'<p class="mut">Geen telefoonnummer van de aanmaker bekend: je kiest in WhatsApp zelf de ontvanger.</p>'}<a class="btn wa big" style="margin-top:10px" target="_blank" rel="noopener" href="${url}">Verstuur via WhatsApp</a><button class="btn sec big" style="margin-top:8px" onclick="closeModal()">${afterFinish?'Overslaan':'Sluiten'}</button>`);
 }
 
 /* ============ Instellingen ============ */
@@ -1024,7 +1072,7 @@ async function checkConn(){
 }
 function settings(){
   const s=S.settings,B=isStaff();
-  modal(`<h3 style="margin-top:0">Instellingen</h3><div class="card" style="background:var(--or2)">👤 <b data-uid="${AUTH.id}">…</b><div class="mut">${roleName(AUTH.role)}</div><div class="mut" id="conn" style="margin-top:6px">Verbinding testen…</div></div>
+  modal(`<h3 style="margin-top:0">Instellingen</h3><div class="card" style="background:var(--or2)">👤 <b data-uid="${AUTH.id}">…</b><div class="mut">${roleName(AUTH.role)}</div><div class="row" style="margin-top:6px"><span class="mut col">📞 ${myTel()?esc(myTel()):'Geen telefoonnummer'}</span><button class="btn sec sm" onclick="editTel()">Wijzig</button></div>${wantsNotif()?`<div class="row" style="margin-top:6px"><span class="mut col">🔔 Meldingen: ${notifOk()?'aan':'uit'}</span>${notifOk()?'':'<button class="btn sec sm" onclick="askNotif()">Aanzetten</button>'}</div>`:''}<div class="mut" id="conn" style="margin-top:6px">Verbinding testen…</div></div>
   ${B?`<label>Startpunt route (naam)</label><input type="text" id="sn" value="${esc(s.startNaam)}">
   <label>Startadres</label><input type="text" id="sa" value="${esc(s.startAdres||'')}" placeholder="bv. Reukenstraat 20, 9500 Geraardsbergen">
   <label>Startcoördinaten (worden uit het adres gezocht)</label><input type="text" id="sc" value="${s.startLat}, ${s.startLng}">
@@ -1107,11 +1155,13 @@ function codeForm(){
   return `<div class="card"><button class="btn sec sm" style="margin-bottom:10px" onclick="LROLE=null;render()">‹ Terug</button>
   <h2 style="margin:0 0 4px">Inloggen als ${nm}</h2><p class="mut" style="margin:0 0 6px">Vul je naam en de toegangscode in.</p>
   <label>Naam</label><input type="text" id="cn" autocomplete="name" value="${esc(S.settings.lastNaam||'')}" placeholder="bv. Jan Peeters">
+  <label>Telefoonnummer <span style="font-weight:400">(voor WhatsApp)</span></label><input type="text" id="ct" inputmode="tel" autocomplete="tel" value="${esc(S.settings.lastTel||'')}" placeholder="bv. 0470 12 34 56">
   <label>Toegangscode</label><div class="row" style="gap:8px"><input type="password" id="cc" autocomplete="off" autocapitalize="off" placeholder="••••" style="letter-spacing:.3em;font-size:20px;flex:1" onkeydown="if(event.key==='Enter')codeGo()"><button class="btn sec sm" type="button" id="cs" onclick="const i=$('#cc');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁 Toon':'🙈 Verberg'">👁 Toon</button></div>
   <button class="btn big" style="margin-top:14px" id="cb" onclick="codeGo()">Inloggen</button></div>`;
 }
 async function codeGo(){
   const naam=($('#cn').value||'').trim(),code=($('#cc').value||'').trim();
+  const tel=(($('#ct')||{}).value||'').trim();
   if(!naam)return toast('Vul je naam in');if(!code)return toast('Vul de toegangscode in');
   const btn=$('#cb');btn.disabled=true;
   try{
@@ -1121,7 +1171,7 @@ async function codeGo(){
     if(error)throw error;
     if(res==='geblokkeerd'){toast('Te veel foute pogingen. Probeer over 10 minuten opnieuw.');btn.disabled=false;return}
     if(!['beheerder','werfleider','uitvoerder','medewerker'].includes(res)){toast('Onjuiste code');btn.disabled=false;$('#cc').value='';$('#cc').focus();return}
-    S.settings.lastNaam=naam;save();
+    S.settings.lastNaam=naam;if(tel)S.settings.lastTel=tel;save();if(tel)SB.rpc('set_my_tel',{t:normTel(tel)}).then(()=>{},()=>{});
     const got=res==='medewerker'?'werfleider':res;if(LROLE&&got!==LROLE)toast('Deze code hoort bij '+got+'. Je bent ingelogd als '+got+'.');LROLE=null;
     sessionUid=null;await startSession(session);
   }catch(e){toast(e&&e.message==='anon'?'Inloggen is nog niet ingeschakeld (Supabase: anonymous sign-ins).':'Inloggen mislukt. Controleer je verbinding.');const b=$('#cb');if(b)b.disabled=false}
@@ -1148,7 +1198,7 @@ function vBeheer(){
   `+`<div class="card"><b>🔑 Toegangscodes</b><div class="mut" style="margin:2px 0 8px">Wijzig hier de codes waarmee mensen inloggen. Wie al ingelogd is blijft binnen; de nieuwe code geldt voor de volgende keer.</div><div id="codes"><span class="mut">Laden…</span></div></div>
   <div class="mut" style="margin:0 2px 10px">Iedereen die met een toegangscode inlogt, verschijnt hier. Je kan hun rol wijzigen of de toegang intrekken (ze moeten dan opnieuw de code invullen).</div>`+
   (G.length?G.map(g=>{const m=g[0],me=g.some(x=>x.id===AUTH.id),others=g.filter(x=>x.id!==AUTH.id),ids=others.map(x=>x.id).join(','),rs=[...new Set(g.map(x=>x.role==='medewerker'?'werfleider':x.role))];
-    return `<div class="card"><div class="row"><div class="col"><b data-uid="${esc(m.id)}">…</b> ${rs.map(r=>`<span class="badge ${r==='beheerder'?'':'b'}">${roleName(r)}</span>`).join(' ')}<div class="mut">Laatst ingelogd ${fmt(m.aangevraagd||Date.now())}${g.length>1?` · ${g.length} keer ingelogd (toestellen of rollen)`:''}${me?' · jij':''}</div></div></div>${others.length?`<div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px">${['beheerder','werfleider','uitvoerder'].filter(x=>!(rs.length===1&&rs[0]===x)).map(x=>`<button class="btn sec sm col" onclick="setRoleG('${ids}','${x}')">Maak ${roleName(x).toLowerCase()}</button>`).join('')}<button class="btn danger sm" onclick="removeGroup('${ids}')">${me?'Andere aanmeldingen intrekken':'Intrekken'}</button></div>`:''}</div>`}).join(''):'<div class="empty">Nog niemand.</div>');
+    return `<div class="card"><div class="row"><div class="col"><b data-uid="${esc(m.id)}">…</b> ${rs.map(r=>`<span class="badge ${r==='beheerder'?'':'b'}">${roleName(r)}</span>`).join(' ')}${(()=>{const tl=(g.find(x=>x.tel)||{}).tel||'';return `<div class="row" style="margin:4px 0"><span class="mut col">📞 ${tl?esc(fmtTel(tl)):'geen nummer'}</span><button class="btn sec sm" onclick="editTelG('${g.map(x=>x.id).join(',')}','${esc(tl)}')">${tl?'Wijzig':'Toevoegen'}</button></div>`})()}<div class="mut">Laatst ingelogd ${fmt(m.aangevraagd||Date.now())}${g.length>1?` · ${g.length} keer ingelogd (toestellen of rollen)`:''}${me?' · jij':''}</div></div></div>${others.length?`<div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px">${['beheerder','werfleider','uitvoerder'].filter(x=>!(rs.length===1&&rs[0]===x)).map(x=>`<button class="btn sec sm col" onclick="setRoleG('${ids}','${x}')">Maak ${roleName(x).toLowerCase()}</button>`).join('')}<button class="btn danger sm" onclick="removeGroup('${ids}')">${me?'Andere aanmeldingen intrekken':'Intrekken'}</button></div>`:''}</div>`}).join(''):'<div class="empty">Nog niemand.</div>');
 }
 async function loadJSZip(){if(window.JSZip)return;await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';s.onload=ok;s.onerror=()=>no(new Error('JSZip laden mislukt'));document.head.appendChild(s)})}
 async function backup(){
