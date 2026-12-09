@@ -73,3 +73,6 @@ Voer `supabase/logboek.sql` uit. De database houdt zelf bij wie wanneer een proj
 - Nieuwe foto's gaan automatisch naar Supabase Storage. Bestaande foto's verplaats je met één knop onder Beheer, Gegevens.
 - Beheer, Gegevens, "Back-up downloaden" geeft een zip met alle gegevens (`gegevens.json`) en de foto's.
 - Verwijderde projecten gaan 30 dagen naar de prullenbak (Projecten, Prullenbak). Daarna worden ze automatisch gewist wanneer een uitvoerder de app opent.
+
+## WhatsApp-melding bij een nieuwe aanvraag
+Voer `supabase/whatsapp.sql` uit. Elke ontvanger activeert eenmalig CallMeBot (https://www.callmebot.com) voor zijn eigen nummer en krijgt een persoonlijke apikey. Voeg daarna per persoon een rij toe aan `notify_whatsapp` (zie onderaan het script) en test met `select public.test_whatsapp();`. De apikeys staan enkel in de database, nooit in de code of in de app.
