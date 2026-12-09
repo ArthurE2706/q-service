@@ -410,8 +410,13 @@ function tlistHtml(){
   const list=filtered();
   if(V.tview==='kaart')return mapHtml(list);
   if(!list.length)return `<div class="empty">${allTasks().length?'Geen opdrachten voor deze filters.':'🎉 Geen opdrachten.<br>Nieuwe aanvragen verschijnen hier meteen.'}</div>`;
-  return list.map(taskCard).join('');
+  const G=[];list.forEach(x=>{let g=G.find(y=>y.p.id===x.p.id);if(!g)G.push(g={p:x.p,l:[]});g.l.push(x)});
+  V.tOpen=V.tOpen||{};
+  return G.map(g=>{const o=V.q||G.length===1||V.tOpen[g.p.id],sp=g.l.filter(x=>x.v.spoed&&!x.v.gedaan).length,nd=g.l.filter(x=>!x.v.gedaan).length;
+    return `<div class="card" style="cursor:pointer;padding:12px 14px" onclick="toggleTP('${g.p.id}')"><div class="row"><div class="col"><b>${esc(g.p.naam)}</b><div class="mut" style="margin-top:2px">${nd} open${g.l.length>nd?` · ${g.l.length-nd} gedaan`:''}</div></div>${sp?`<span class="badge" style="background:#fde8e8;color:var(--rd)">🔥 ${sp} spoed</span>`:''}<span style="font-size:20px;margin-left:6px">${o?'⌄':'›'}</span></div></div>`
+    +(o?`<div style="margin-left:8px;padding-left:8px;border-left:3px solid var(--line,#ddd)">${g.l.map(taskCard).join('')}</div>`:'')}).join('');
 }
+function toggleTP(id){V.tOpen=V.tOpen||{};V.tOpen[id]=!V.tOpen[id];$('#tlist').innerHTML=tlistHtml();fillNames()}
 function filterChange(k,val){V[k]=val;V.route=null;render()}
 function vTodo(){
   const t=openTasks();
