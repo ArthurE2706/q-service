@@ -1081,9 +1081,9 @@ function vRoute(){
   const byP={};all.forEach(s=>(byP[s.p.id]=byP[s.p.id]||[]).push(s));
   // opdrachten in de buurt van de selectie
   const near=sel.length?all.filter(s=>!V.selT[s.v.id]&&sel.some(x=>hav(x,s)<=2)).slice(0,4):[];
-  const dk=V.depot===undefined?(V.depot=S.settings.lastDepot||''):V.depot;
-  let h=`<div class="card"><b>Start:</b> 📍 Huidige locatie<div class="mut">De route start altijd waar je nu bent.</div>
-  <label>Laatste stop</label><div class="chips" style="margin-bottom:0">${[['','Geen (laatste opdracht)'],...depots().map(d=>[d.k,'Depot '+d.naam])].map(([k,l])=>`<button class="chip ${dk===k?'on':''}" onclick="V.depot='${k}';S.settings.lastDepot='${k}';save();V.route=null;render()">${l}</button>`).join('')}</div>
+  if(V.depot===undefined)V.depot=depots().some(d=>d.k===S.settings.lastDepot)?S.settings.lastDepot:'ophasselt';const dk=V.depot;
+  let h=`<div class="card"><b>Start:</b> 📍 Huidige locatie<div class="mut">Je rijdt eerst naar de verste opdracht en werkt dan terug richting het depot.</div>
+  <label>Terug naar depot</label><div class="chips" style="margin-bottom:0">${[...depots().map(d=>[d.k,d.naam]),['','Geen depot']].map(([k,l])=>`<button class="chip ${dk===k?'on':''}" onclick="V.depot='${k}';S.settings.lastDepot='${k}';save();V.route=null;render()">${l}</button>`).join('')}</div>
   <div class="row" style="margin-top:8px"><div class="col"><label style="margin-top:0">Dag</label><input type="text" id="rd" value="${V.rdate}" onchange="V.rdate=this.value" placeholder="JJJJ-MM-DD" style="width:100%"></div><div class="col"><label style="margin-top:0">Min. per stop</label><input type="text" inputmode="numeric" value="${st.minPerStop||20}" onchange="S.settings.minPerStop=+this.value||20;save();V.route=null"></div></div></div>
   <div class="row" style="margin-bottom:6px"><h2 class="col" style="margin:6px 0">Welke opdrachten combineren?</h2><button class="btn sec sm" onclick="selAll(${sel.length===all.length&&all.length?'false':'true'})">${sel.length===all.length&&all.length?'Niets':'Alles'}</button></div>`;
   h+=all.length?Object.values(byP).map(list=>`<div class="card"><b>${esc(list[0].p.naam)}</b>`+list.map(s=>`<label class="row" style="margin:8px 0 0;color:var(--ink);font-size:15px"><input type="checkbox" style="width:24px;height:24px" ${V.selT[s.v.id]?'checked':''} onchange="selTask('${s.v.id}',this.checked)"><img class="thumb" style="width:40px;height:40px" src="${s.v.foto}"><span class="col">${s.v.spoed?'🔥 ':''}${esc(s.v.taak)}${s.v.voeg?' · '+esc(s.v.voeg):''}${s.v.lengte?' · '+esc(s.v.lengte)+' m':''} <span class="mut">${esc(s.v.nota||'')}</span></span></label>`).join('')+`</div>`).join(''):'<div class="empty">Geen open opdrachten met locatie.</div>';
@@ -1097,20 +1097,21 @@ function selAll(on){V.selT={};if(on)stopsAll().forEach(s=>V.selT[s.v.id]=true);V
 const plen=(o,from,end)=>{let t=0,c=from;o.forEach(s=>{t+=hav(c,s);c=s});if(end)t+=hav(c,end);return t};
 function nn(list,from){const rest=[...list],o=[];let c=from;while(rest.length){let bi=0,bd=1e9;rest.forEach((s,i)=>{const d=hav(c,s);if(d<bd){bd=d;bi=i}});c=rest.splice(bi,1)[0];o.push(c)}return o}
 function opt(list,from,end){const o=nn(list,from);let best=plen(o,from,end),imp=true,it=0;while(imp&&it++<60){imp=false;for(let i=0;i<o.length-1;i++)for(let j=i+1;j<o.length;j++){const n=[...o.slice(0,i),...o.slice(i,j+1).reverse(),...o.slice(j+1)];const l=plen(n,from,end);if(l<best-1e-6){o.splice(0,o.length,...n);best=l;imp=true}}}return o}
+function farBack(list,start,end){if(!list.length)return [];if(!end)return opt(list,start,null);const f=list.reduce((a,b)=>hav(b,end)>hav(a,end)?b:a);return [f,...opt(list.filter(x=>x!==f),f,end)]}
 function orderRoute(stops,start,end,spoedFirst){
-  if(!spoedFirst)return opt(stops,start,end);
+  if(!spoedFirst)return farBack(stops,start,end);
   const sp=stops.filter(s=>s.v.spoed),rest=stops.filter(s=>!s.v.spoed),a=opt(sp,start,null),from=a.length?a[a.length-1]:start;
-  return [...a,...opt(rest,from,end)];
+  return [...a,...farBack(rest,from,end)];
 }
-const DEPOTS=[{k:'zottegem',naam:'Zottegem',adres:'Zottegem'},{k:'ophasselt',naam:'Ophasselt',adres:'Reukenstraat 20, 9500 Geraardsbergen',lat:50.77,lng:3.96},{k:'ternat',naam:'Ternat',adres:'Ternat'}];
-function depots(){const o=S.settings.depots||{};return DEPOTS.map(d=>({...d,...(o[d.k]||{})}))}
-async function depotLoc(k){const d=depots().find(x=>x.k===k);if(!d)return null;if(d.lat!=null)return d;const c=await fwdGeo(d.adres);if(!c)return null;const o=S.settings.depots=S.settings.depots||{};o[k]={...(o[k]||{}),lat:c.lat,lng:c.lng};save();return {...d,lat:c.lat,lng:c.lng}}
+const DEPOTS=[{k:'ophasselt',naam:'DM Roadbuilding (Ophasselt)',adres:'Reukenstraat 20, 9500 Geraardsbergen',lat:50.77,lng:3.96},{k:'ternat',naam:'Webo Van Overstraeten (Ternat)',adres:'Heidestraat 76, 1742 Ternat'}];
+function depots(){const o=S.settings.depots||{};return DEPOTS.map(d=>{const x={...d,...(o[d.k]||{})};if(o[d.k]&&o[d.k].lat!=null&&o[d.k].geoAdres!==x.adres){x.lat=d.adres===x.adres?d.lat:undefined;x.lng=d.adres===x.adres?d.lng:undefined}return x})}
+async function depotLoc(k){const d=depots().find(x=>x.k===k);if(!d)return null;if(d.lat!=null)return d;const c=await fwdGeo(d.adres);if(!c)return null;const o=S.settings.depots=S.settings.depots||{};o[k]={...(o[k]||{}),lat:c.lat,lng:c.lng,geoAdres:d.adres};save();return {...d,lat:c.lat,lng:c.lng}}
 async function makeRoute(){
   const stops=stopsAll().filter(s=>V.selT[s.v.id]);
   if(!stops.length){toast('Vink eerst opdrachten aan');return}
   toast('Huidige locatie ophalen…');let here=await getLoc(),start;
   if(here)start={lat:here.lat,lng:here.lng,naam:'Huidige locatie'};else{start={lat:S.settings.startLat,lng:S.settings.startLng,adres:S.settings.startAdres,naam:S.settings.startNaam};toast('Huidige locatie niet beschikbaar. De route start bij '+S.settings.startNaam+'.')}
-  let end=null;if(V.depot){const d=await depotLoc(V.depot);if(d)end={lat:d.lat,lng:d.lng,adres:d.adres,naam:'Depot '+d.naam};else toast('Adres van het depot niet gevonden')}
+  let end=null;if(V.depot){const d=await depotLoc(V.depot);if(d)end={lat:d.lat,lng:d.lng,adres:d.adres,naam:d.naam};else toast('Adres van het depot niet gevonden')}
   if(V.spoedFirst===undefined)V.spoedFirst=true;
   const ord=orderRoute(stops,start,end,V.spoedFirst);
   V.route={ord,start,end,km:plen(ord,start,end)};if(V.tab==='route')render();
@@ -1280,7 +1281,7 @@ function settings(){
   <label>Startadres</label><input type="text" id="sa" value="${esc(s.startAdres||'')}" placeholder="bv. Reukenstraat 20, 9500 Geraardsbergen">
   <label>Startcoördinaten (worden uit het adres gezocht)</label><input type="text" id="sc" value="${s.startLat}, ${s.startLng}">
   <button class="btn sec sm" id="sg" style="margin-top:8px">📍 Gebruik mijn huidige locatie</button>
-  <label style="margin-top:16px"><b style="color:var(--ink)">Depots (laatste stop van de route)</b></label>${depots().map(d=>`<label>Depot ${esc(d.naam)}</label><input type="text" data-dep="${d.k}" value="${esc(d.adres)}" placeholder="Straat en huisnummer, gemeente">`).join('')}
+  <label style="margin-top:16px"><b style="color:var(--ink)">Depots (laatste stop van de route)</b></label>${depots().map(d=>`<label>${esc(d.naam)}</label><input type="text" data-dep="${d.k}" value="${esc(d.adres)}" placeholder="Straat en huisnummer, gemeente">`).join('')}
   <label>WhatsApp-nummer voor “project klaar” (met landcode, bv. 32470123456)</label><input type="text" id="sw" value="${esc(s.wa)}" inputmode="tel">
   <p class="mut">Typ het adres van het startpunt. Bij opslaan zoekt de app de coördinaten erbij voor de volgorde van de route. Google Maps start op het adres.</p>`:''}
   ${B&&!isBeheer()?'<button class="btn sec big" style="margin-bottom:10px" id="bkb" onclick="backup()">Back-up downloaden</button><div class="mut" id="bks" style="margin-bottom:10px"></div>':''}<button class="btn sec big" style="margin-bottom:10px" onclick="signOut()">Uitloggen</button>
