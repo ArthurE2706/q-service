@@ -342,7 +342,7 @@ async function sendRequest(){
   const len=String(DRAFT.lengte||'').replace(',','.').trim();
   if(len&&isNaN(+len)){toast('Lengte moet een getal zijn');return}
   let p=RAW.projects.find(x=>x.naam.toLowerCase()===naam.toLowerCase()&&x.status!=='klaar'&&!x.verwijderd);
-  if(!p){p={id:uid(),naam,soort:'voegvullen',datum:Date.now(),status:'open',door:AUTH.id};await putProj(p)}
+  if(!p){p={id:uid(),naam,datum:Date.now(),status:'open',door:AUTH.id};await putProj(p)}
   const g=DRAFT.gps;
   const v={id:uid(),pid:p.id,kind:'vak',foto:DRAFT.foto,taak:DRAFT.taak||'Voegvullen',lengte:DRAFT.taak==='Signalisatie'?null:(len||null),spoed:!!DRAFT.spoed,zagen:DRAFT.taak==='Signalisatie'?false:!!DRAFT.zagen,nota,lat:g.lat,lng:g.lng,adres:DRAFT.adres||null,gedaan:false,tijd:Date.now(),aangevraagd:Date.now(),door:AUTH.id};
   if(v.taak==='Signalisatie')v.actie=DRAFT.actie==='weghalen'?'weghalen':'plaatsen';
@@ -435,12 +435,12 @@ function doneVak(pid,vid){const p=proj(pid);updItem(vid,{gedaan:true,klaarOp:Dat
 
 /* ============ Projecten ============ */
 function trashList(){
-  return S.trash.length?S.trash.map(p=>{const dagen=Math.max(0,30-Math.floor((Date.now()-(p.verwijderdOp||0))/864e5));return `<div class="card"><div class="row"><div class="col"><b>${esc(p.naam)}</b> <span class="badge n">${esc(soortLbl(p))}</span><div class="mut">Verwijderd ${fmt(p.verwijderdOp||Date.now())}${p.verwijderdDoor?` door <span data-uid="${esc(p.verwijderdDoor)}">…</span>`:''} · ${p.samengevoegdMet?`samengevoegd in “${esc((RAW.projects.find(q=>q.id===p.samengevoegdMet)||{}).naam||'ander project')}”`:p.n+' foto’s/items'} · nog ${dagen} dagen</div></div></div><div class="row" style="margin-top:8px"><button class="btn ok sm col" onclick="restoreProject('${p.id}')">↩ Herstellen</button><button class="btn danger sm col" onclick="purgeAsk('${p.id}')">Definitief verwijderen</button></div></div>`}).join(''):'<div class="empty">De prullenbak is leeg.</div>';
+  return S.trash.length?S.trash.map(p=>{const dagen=Math.max(0,30-Math.floor((Date.now()-(p.verwijderdOp||0))/864e5));return `<div class="card"><div class="row"><div class="col"><b>${esc(p.naam)}</b><div class="mut">Verwijderd ${fmt(p.verwijderdOp||Date.now())}${p.verwijderdDoor?` door <span data-uid="${esc(p.verwijderdDoor)}">…</span>`:''} · ${p.samengevoegdMet?`samengevoegd in “${esc((RAW.projects.find(q=>q.id===p.samengevoegdMet)||{}).naam||'ander project')}”`:p.n+' foto’s/items'} · nog ${dagen} dagen</div></div></div><div class="row" style="margin-top:8px"><button class="btn ok sm col" onclick="restoreProject('${p.id}')">↩ Herstellen</button><button class="btn danger sm col" onclick="purgeAsk('${p.id}')">Definitief verwijderen</button></div></div>`}).join(''):'<div class="empty">De prullenbak is leeg.</div>';
 }
 function projList(){
   if((V.pf||'open')==='prullenbak')return trashList();
   const q=(V.pq||'').toLowerCase().trim(),f=V.pf||'open';
-  const l=[...S.projects].filter(p=>f==='alle'||(f==='klaar')===(p.status==='klaar')).filter(p=>!q||(p.naam+' '+soortLbl(p)).toLowerCase().includes(q)).sort((a,b)=>(b.datum||0)-(a.datum||0));
+  const l=[...S.projects].filter(p=>f==='alle'||(f==='klaar')===(p.status==='klaar')).filter(p=>!q||p.naam.toLowerCase().includes(q)).sort((a,b)=>(b.datum||0)-(a.datum||0));
   return l.length?l.map(pcard).join(''):`<div class="empty">${q?'Geen projecten gevonden voor “'+esc(V.pq)+'”.':f==='klaar'?'Nog geen afgewerkte projecten.':'Nog geen projecten.<br>Tik hierboven op “Nieuw project” om te starten.'}</div>`;
 }
 function setPF(f){V.pf=f;render()}
@@ -451,41 +451,40 @@ function vProjects(){
   <div class="chips" style="margin-top:12px">${[['open','Lopend',n-nk],['klaar','Afgewerkt',nk],['alle','Alle',n],...(isStaff()?[['prullenbak','Prullenbak',S.trash.length]]:[])].map(([k,l,c])=>`<button class="chip ${f===k?'on':''}" onclick="setPF('${k}')">${l} (${c})</button>`).join('')}</div>
   <div id="plist" style="margin-top:6px">${projList()}</div>`;
 }
-const SOORTEN=[['boring','Boorsessie'],['voegvullen','Voegvullen & zagen'],['signalisatie','Signalisatie'],['overig','Andere']];
-const pcls=p=>p.soort==='boring'?'k-boring':p.soort==='voegvullen'?'k-vak':'k-sig';
-const pbad=p=>p.soort==='boring'?'kb':p.soort==='voegvullen'?'kv':'ks';
+/* Een project is een lege bak: je voegt eraan toe wat nodig is. Een nieuwe soort bewerking later = hier één regel bij
+   (en een functie die de tab tekent, zoals pCores/pVakken/pSig). uitv:1 = ook zichtbaar voor de rol uitvoerder. */
+const nAfg=p=>(p.fotos||[]).filter(f=>f.soort==='afgewerkt').length;
+const WERK=[
+  {k:'a',naam:'Boringen',cls:'kb',n:p=>p.cores.length,html:p=>pCores(p)},
+  {k:'b',naam:'Betonvakken',cls:'kv',n:p=>p.vakken.length,html:p=>pVakken(p)},
+  {k:'s',naam:'Signalisatie',cls:'ks',n:p=>nSg(p),html:p=>pSig(p,'s'),uitv:1},
+  {k:'k',naam:'Afgewerkt werk',cls:'n',n:p=>nAfg(p),html:p=>pSig(p,'k'),uitv:1}
+];
 const vcls=v=>v.taak==='Signalisatie'?'k-sig':'k-vak';
 const noSaw=v=>v.taak==='Signalisatie'||v.zagen===false;
 const zaagBadge=v=>v.taak==='Signalisatie'?'':v.zagen===false?'<span class="badge n">Niet zagen</span> ':v.gezaagd?`<span class="badge g">${SAW} Gezaagd</span> `:`<span class="badge r">${SAW} Nog te zagen</span> `;
-const soortLbl=p=>p.soort==='overig'&&p.label?p.label:(SOORTEN.find(x=>x[0]===p.soort)||['','Project'])[1];
-const isFoto=p=>!['boring','voegvullen'].includes(p.soort);
 const nSg=p=>(p.fotos||[]).filter(f=>f.soort!=='afgewerkt').length+(p.sigop||[]).length;
 function pcard(p){const a=allV(p);const d=a.filter(v=>v.gedaan||!v.taak).length;const op=a.filter(v=>!v.gedaan&&v.taak).length;
-  return `<div class="card ${pcls(p)}" onclick="openProject('${p.id}')" style="cursor:pointer"><div class="row"><div class="col"><b>${esc(p.naam)}</b> <span class="badge ${pbad(p)}">${esc(soortLbl(p))}</span>${op?` <span class="badge">${op} open</span>`:''}<div class="mut">${fmtD(p.datum)} · ${isFoto(p)?(p.fotos||[]).length+' foto’s':(p.cores||[]).length+' kernen · '+(p.vakken||[]).length+' betonvakken'+(nSg(p)?' · '+nSg(p)+' signalisatie':'')+((p.fotos||[]).filter(f=>f.soort==='afgewerkt').length?' · '+(p.fotos||[]).filter(f=>f.soort==='afgewerkt').length+' afgewerkt':'')}</div></div><span style="font-size:22px;color:var(--mut)">›</span></div>${a.length?`<div class="bar" style="margin-top:8px"><i style="width:${d/a.length*100}%"></i></div>`:''}</div>`}
-function openProject(id){const p=proj(id);V.ptab=isUitv()||isFoto(p)?'s':p.soort==='voegvullen'?'b':'a';go('project',id)}
+  const bad=WERK.filter(w=>w.n(p)).map(w=>`<span class="badge ${w.cls}">${w.n(p)} ${w.naam.toLowerCase()}</span>`).join(' ');
+  return `<div class="card" onclick="openProject('${p.id}')" style="cursor:pointer"><div class="row"><div class="col"><b>${esc(p.naam)}</b>${op?` <span class="badge">${op} open</span>`:''}<div class="mut">${fmtD(p.datum)}</div><div style="margin-top:4px">${bad||'<span class="mut">Nog leeg</span>'}</div></div><span style="font-size:22px;color:var(--mut)">›</span></div>${a.length?`<div class="bar" style="margin-top:8px"><i style="width:${d/a.length*100}%"></i></div>`:''}</div>`}
+function openProject(id){const p=proj(id);const w=WERK.filter(x=>!isUitv()||x.uitv);V.ptab=(w.find(x=>x.n(p))||w.find(x=>x.k==='b')||w[0]).k;go('project',id)}
 function newProject(){
   modal(`<h3 style="margin-top:0">Nieuw project</h3><label>Naam / locatie</label><input type="text" id="pn" placeholder="bv. Dorpsstraat Ophasselt">
   <div class="chips" id="ns" style="margin-top:8px"><button class="chip" id="nb">📍 Straat waar ik sta</button></div>
-  <label>Soort project</label><div class="chips" id="ps">${SOORTEN.map(([k,l],i)=>`<button class="chip ${i?'':'on'}" data-s="${k}">${l}</button>`).join('')}</div>
-  <div id="lw" style="display:none"><label>Welk soort werk?</label><input type="text" id="pl" placeholder="bv. Kantstenen, Wegmarkering"></div>
+  <div class="mut" style="margin-top:10px">Daarna voeg je in het project toe wat nodig is: boringen, betonvakken (voegvullen, zagen), signalisatie en afgewerkt werk.</div>
   <button class="btn big" style="margin-top:14px" id="pc">Aanmaken</button>`);
-  let soort='boring';
   $('#nb').onclick=()=>nearStreets($('#ns'));
-  document.querySelectorAll('#ps .chip').forEach(c=>c.onclick=()=>{soort=c.dataset.s;document.querySelectorAll('#ps .chip').forEach(x=>x.classList.toggle('on',x===c));$('#lw').style.display=soort==='overig'?'':'none'});
-  $('#pc').onclick=async()=>{const naam=$('#pn').value.trim()||('Project '+new Date().toLocaleDateString('nl-BE'));const p={id:uid(),naam,soort,datum:Date.now(),status:'open',door:AUTH.id};if(soort==='overig')p.label=($('#pl').value||'').trim()||'Andere';closeModal();await putProj(p);openProject(p.id)};
+  $('#pc').onclick=async()=>{const naam=$('#pn').value.trim()||('Project '+new Date().toLocaleDateString('nl-BE'));const p={id:uid(),naam,datum:Date.now(),status:'open',door:AUTH.id};closeModal();await putProj(p);openProject(p.id)};
   setTimeout(()=>$('#pn')&&$('#pn').focus(),50);
 }
 function editProject(id){
-  const p=proj(id);if(!p)return;let soort=p.soort;
+  const p=proj(id);if(!p)return;
   modal(`<h3 style="margin-top:0">Project aanpassen</h3><label>Naam / locatie</label><input type="text" id="en" value="${esc(p.naam)}">
-  <label>Soort project</label><div class="chips" id="es">${SOORTEN.map(([k,l])=>`<button class="chip ${k===soort?'on':''}" data-s="${k}">${l}</button>`).join('')}</div>
-  <div id="el" style="display:${soort==='overig'?'':'none'}"><label>Welk soort werk?</label><input type="text" id="elb" value="${esc(p.label||'')}"></div>
   <label>Datum</label><input type="text" id="ed" value="${new Date(p.klaarOp||p.datum).toISOString().slice(0,10)}" placeholder="JJJJ-MM-DD">
   <button class="btn big" style="margin-top:14px" id="esv">Opslaan</button>
   <div class="row" style="margin-top:10px"><button class="btn sec col" id="ere">${p.status==='klaar'?'Heropenen':'Markeer als klaar'}</button><button class="btn danger col" id="edl">🗑 Verwijderen</button></div><button class="btn sec big" style="margin-top:10px" id="emg">Samenvoegen met ander project</button>`);
   $('#emg').onclick=()=>{closeModal();mergeProject(id)};
-  document.querySelectorAll('#es .chip').forEach(c=>c.onclick=()=>{soort=c.dataset.s;document.querySelectorAll('#es .chip').forEach(x=>x.classList.toggle('on',x===c));$('#el').style.display=soort==='overig'?'':'none'});
-  $('#esv').onclick=async()=>{const patch={naam:$('#en').value.trim()||p.naam,soort};if(soort==='overig')patch.label=($('#elb').value||'').trim()||'Andere';
+  $('#esv').onclick=async()=>{const patch={naam:$('#en').value.trim()||p.naam};
     const dt=new Date($('#ed').value+'T12:00');if(!isNaN(dt)){if(p.status==='klaar')patch.klaarOp=+dt;else patch.datum=+dt}
     closeModal();await updProj(id,patch);toast('Opgeslagen')};
   $('#ere').onclick=()=>{closeModal();if(p.status==='klaar')reopen(id);else updProj(id,{status:'klaar',klaarOp:Date.now()})};
@@ -496,7 +495,7 @@ function mergeProject(id){
   const p=proj(id);if(!p)return;const others=S.projects.filter(x=>x.id!==id);let target=null;
   if(!others.length){toast('Er is geen ander project om mee samen te voegen');return}
   modal(`<h3 style="margin-top:0">Samenvoegen</h3><p class="mut">Kies het <b>hoofdproject</b>. Alle foto’s en opdrachten van “${esc(p.naam)}” gaan naar dat project. “${esc(p.naam)}” gaat daarna naar de prullenbak.</p>
-  <div id="mlist" style="max-height:40vh;overflow:auto">${others.map(o=>`<button class="chip" style="display:block;width:100%;text-align:left;margin-bottom:6px" data-id="${o.id}">${esc(o.naam)} <span class="mut">· ${esc(soortLbl(o))} · ${(o.cores||[]).length+(o.vakken||[]).length+(o.fotos||[]).length} items</span></button>`).join('')}</div>
+  <div id="mlist" style="max-height:40vh;overflow:auto">${others.map(o=>`<button class="chip" style="display:block;width:100%;text-align:left;margin-bottom:6px" data-id="${o.id}">${esc(o.naam)} <span class="mut">· ${(o.cores||[]).length+(o.vakken||[]).length+(o.sigop||[]).length+(o.fotos||[]).length} items</span></button>`).join('')}</div>
   <div class="row" style="margin-top:12px"><button class="btn sec col" onclick="closeModal()">Annuleer</button><button class="btn col" id="mgo" disabled>Samenvoegen</button></div>`);
   document.querySelectorAll('#mlist .chip').forEach(c=>c.onclick=()=>{target=c.dataset.id;document.querySelectorAll('#mlist .chip').forEach(x=>x.classList.toggle('on',x===c));$('#mgo').disabled=false});
   $('#mgo').onclick=async()=>{const t=proj(target);if(!t)return;$('#mgo').disabled=true;
@@ -515,12 +514,12 @@ async function delProject(id){if(await ask('Project naar de prullenbak? Je kan h
 /* ============ Project detail ============ */
 function vProject(){
   const p=proj(V.pid);if(!p)return '<div class="empty">Project niet gevonden</div>';
-  const sig=isFoto(p),U=isUitv(),fs=p.fotos||[],nS=nSg(p),nK=fs.filter(f=>f.soort==='afgewerkt').length;
+  const U=isUitv(),W=WERK.filter(w=>!U||w.uitv);
   let h=U?`<div class="mut" style="margin-bottom:10px">${fmtD(p.datum)}${p.status==='klaar'?' · Afgewerkt':''}</div>`:`<div class="row" style="margin-bottom:10px"><span class="mut col">${fmtD(p.datum)}${p.status==='klaar'?' · <b style="color:var(--ok)">Afgewerkt</b>':''}</span>${p.status==='klaar'?`<button class="btn sec sm" onclick="reopen('${p.id}')">Heropenen</button>`:`<button class="btn ok sm" onclick="confirmFinish('${p.id}')">✔ Project klaar</button>`}</div>`;
-  if(U||sig){if(!['s','k'].includes(V.ptab))V.ptab='s'}
-  const tabs=U||sig?[['s','Signalisatie',nS],['k','Afgewerkt werk',nK]]:[['a','Boringen',p.cores.length],['b','Betonvakken',p.vakken.length],['s','Signalisatie',nS],['k','Afgewerkt werk',nK]];
-  h+=`<div class="tabs">${tabs.map(([k,l,n])=>`<button class="${V.ptab===k?'on':''}" onclick="V.ptab='${k}';render()">${l} (${n})</button>`).join('')}</div>`;
-  if(V.ptab==='s')h+=pSig(p,'s');else if(V.ptab==='k')h+=pSig(p,'k');else if(V.ptab==='b')h+=pVakken(p);else h+=pCores(p);
+  if(!W.some(w=>w.k===V.ptab))V.ptab=W[0].k;
+  h+=`<div class="tabs" style="flex-wrap:wrap">${W.map(w=>`<button class="${V.ptab===w.k?'on':''}" onclick="V.ptab='${w.k}';render()">${w.naam} (${w.n(p)})</button>`).join('')}</div>`;
+  if(!W.some(w=>w.n(p)))h+=`<div class="mut" style="margin:0 2px 10px">Een leeg project: kies hierboven wat je wil toevoegen.</div>`;
+  h+=W.find(w=>w.k===V.ptab).html(p);
   if(!U)h+=`<div class="acts" style="margin-top:24px"><button class="btn danger sm" onclick="delProject('${p.id}')">Project verwijderen</button> <button class="btn wa sm" onclick="waShare('${p.id}')">WhatsApp</button> <button class="btn sec sm" onclick="reportPdf('${p.id}')">📄 Rapport (PDF)</button> <button class="btn sec sm" onclick="editProject('${p.id}')">✎ Aanpassen</button> <button class="btn sec sm" onclick="mergeProject('${p.id}')">Samenvoegen</button></div>`;
   return h;
 }
@@ -680,7 +679,7 @@ function overRows(list,klaar){
   rows.sort((a,b)=>klaar?(b.p.klaarOp||0)-(a.p.klaarOp||0):(b.sp-a.sp)||(b.last-a.last));
   const T=rows.reduce((a,x)=>({o:a.o+x.open,z:a.z+x.zag,s:a.s+x.sp}),{o:0,z:0,s:0});
   return `<div class="card" style="background:var(--or2)"><b>Stand van zaken</b><div class="mut" style="color:var(--ink)">${list.length} project${list.length===1?'':'en'}${klaar?'':` · ${T.o} open opdrachten · ${T.z} nog te zagen${T.s?` · <b style="color:var(--rd)">${T.s} spoed</b>`:''}`}</div></div>`+
-  (rows.length?rows.map(x=>`<div class="card ${pcls(x.p)}"><div class="row"><div class="col"><b>${esc(x.p.naam)}</b> <span class="badge ${pbad(x.p)}">${esc(soortLbl(x.p))}</span> ${klaar?`<span class="badge g">✔ Klaar ${fmtD(x.p.klaarOp||x.p.datum)}</span>`:'<span class="badge">Lopend</span>'}<div class="mut">${x.line}</div></div></div>
+  (rows.length?rows.map(x=>`<div class="card"><div class="row"><div class="col"><b>${esc(x.p.naam)}</b> ${klaar?`<span class="badge g">✔ Klaar ${fmtD(x.p.klaarOp||x.p.datum)}</span>`:'<span class="badge">Lopend</span>'}<div class="mut">${x.line}</div></div></div>
     ${x.tot?`<div class="bar" style="margin-top:8px"><i style="width:${x.done/x.tot*100}%"></i></div><div class="mut" style="margin-top:4px">${x.done} van ${x.tot} opdrachten gedaan${x.zag?` · <b style="color:var(--rd)">${x.zag} nog te zagen</b>`:''}${x.sp?` · <b style="color:var(--rd)">${x.sp} spoed</b>`:''}</div>`:'<div class="mut" style="margin-top:6px">Geen opdrachten</div>'}
     <div class="mut" style="margin-top:2px">Laatste activiteit ${fmt(x.last)}</div></div>`).join(''):'<div class="empty">Geen projecten.</div>');
 }
@@ -714,7 +713,7 @@ async function reportPdf(pid){
   await Promise.all([...(p.cores||[]),...allV(p),...(p.fotos||[])].map(i=>fotoData(i.foto)));
   head();
   line(p.naam,20,true,9);y+=1;
-  line(`${soortLbl(p)} | ${fmtD(p.datum)} | ${p.status==='klaar'?'Afgewerkt '+fmtD(p.klaarOp||p.datum):'Lopend'}`,10,false,5);
+  line(`${fmtD(p.datum)} | ${p.status==='klaar'?'Afgewerkt '+fmtD(p.klaarOp||p.datum):'Lopend'}`,10,false,5);
   line(`${(p.cores||[]).length} boorkernen | ${(p.vakken||[]).length} betonvakken | ${(p.sigop||[]).length} signalisatie-opdrachten | ${(p.fotos||[]).length} foto's`,10,false,5);y+=4;
   const item=(it,title,rows)=>{
     const src=FD[it.foto]||it.foto;let ph=0,pw=62;try{const pr=doc.getImageProperties(src);ph=pw*pr.height/pr.width}catch(e){}
