@@ -188,7 +188,7 @@ function subscribeData(){
 let V={tab:'todo',pid:null,ptab:'a',selT:{},route:null,back:false};
 function go(tab,pid=null){V.tab=tab;V.pid=pid;if(pid)V.ptab=V.ptab||'a';render();scrollTo(0,0)}
 $('#back').onclick=()=>go('projects');
-$('#gear').onclick=settings;
+$('#gear').onclick=()=>{if(isBeheer())settings();else ask('Uitloggen?','Uitloggen').then(y=>{if(y)signOut()})};
 const proj=id=>S.projects.find(p=>p.id===id);
 const openTasks=()=>S.projects.flatMap(p=>(p.vakken||[]).filter(v=>!v.gedaan&&v.taak).map(v=>({p,v})));
 const doneP=()=>S.projects.filter(p=>p.status==='klaar');
@@ -206,6 +206,7 @@ function render(){
   $('#top').style.display=login?'none':'';$('#pagehead').style.display=login?'none':'';
   if(login){$('#main').innerHTML=vLogin();fillNames();return}
   const B=isBeheer(),W=isWerf();
+  $('#gear').textContent=B?'⚙︎ Instellingen':'⎋ Uitloggen';$('#gear').setAttribute('aria-label',B?'Instellingen':'Uitloggen');
   if(W&&!['projects','project','dash'].includes(V.tab))V.tab='projects';
   if(!B&&!W&&V.tab!=='aanvraag')V.tab='aanvraag';
   const n=openTasks().length,np=pendingN();
