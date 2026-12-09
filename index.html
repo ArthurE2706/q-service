@@ -321,7 +321,8 @@ function notify(title,body){toast(title+(body?': '+body:''));if(!notifOk())retur
 function notifCard(){if(!AUTH.role||!wantsNotif()||!('Notification' in window)||Notification.permission!=='default'||S.settings.notifAsked||V.tab!=='todo')return '';return `<div class="card" style="background:var(--or2)"><div class="row"><div class="col"><b>🔔 Meldingen aanzetten?</b><div class="mut">Krijg een melding als er een nieuwe opdracht bijkomt.</div></div></div><div class="row" style="margin-top:10px"><button class="btn col" onclick="askNotif()">Aanzetten</button><button class="btn sec col" onclick="S.settings.notifAsked=1;save();render()">Later</button></div></div>`}
 let SEEN=null;
 function checkNew(){const ids=new Set(RAW.items.map(i=>i.id));if(SEEN===null){SEEN=ids;return}
-  if(wantsNotif())RAW.items.filter(i=>!SEEN.has(i.id)&&i.kind==='vak'&&i.door!==AUTH.id).forEach(i=>{const pr=RAW.projects.find(x=>x.id===i.pid);notify('Nieuwe opdracht',`${i.taak||'Opdracht'}${i.taak==='Signalisatie'&&i.actie?' '+i.actie:''}${pr?' · '+pr.naam:''}${i.gepland?' · '+fmtDay(i.gepland):''}`)});
+  const N=wantsNotif()?RAW.items.filter(i=>!SEEN.has(i.id)&&i.kind==='vak'&&i.taak&&i.door!==AUTH.id&&Date.now()-(i.aangevraagd||i.tijd||0)<15*60000):[];
+  if(N.length>3)notify('Nieuwe opdrachten',N.length+' nieuwe opdrachten');else N.forEach(i=>{const pr=RAW.projects.find(x=>x.id===i.pid);notify('Nieuwe opdracht',`${i.taak||'Opdracht'}${i.taak==='Signalisatie'&&i.actie?' '+i.actie:''}${pr?' · '+pr.naam:''}${i.gepland?' · '+fmtDay(i.gepland):''}`)});
   SEEN=ids}
 async function storeFoto(d){if(!d||String(d).startsWith('data:image/svg')||!String(d).startsWith('data:')||!SB||!SB.storage)return d;try{return await uploadFoto(d)}catch(e){return d}}
 async function delFotoFiles(urls){const base=FOTO_BASE(),ps=urls.filter(u=>u&&String(u).startsWith(base)).map(u=>u.slice(base.length));if(ps.length&&SB&&SB.storage){try{await SB.storage.from('fotos').remove(ps)}catch(e){}}}
@@ -504,6 +505,7 @@ function filtered(){
   return allTasks().filter(({p,v})=>{
     if(V.st==='open'&&v.gedaan)return false;if(V.st==='gedaan'&&!v.gedaan)return false;
     if(V.spo&&!v.spoed)return false;
+    if(V.tw&&V.tw!=='alle'&&(ownerName(p).toLowerCase()||'?')!==V.tw)return false;
     const t=v.aangevraagd||v.tijd||0;
     if(V.dt==='today'&&t<t0)return false;if(V.dt==='week'&&t<now-7*864e5)return false;if(V.dt==='plan'&&v.gepland!==todayISO())return false;
     if(q&&!(p.naam+' '+(v.adres||'')+' '+(v.nota||'')+' '+(v.voeg||'')+' '+v.taak).toLowerCase().includes(q))return false;
@@ -581,6 +583,7 @@ function vTodo(){
   <div class="card"><input type="text" placeholder="🔍 Zoek op adres, straat, project of opmerking" value="${esc(V.q)}" oninput="V.q=this.value;$('#tlist').innerHTML=tlistHtml();fillNames()">
   <div class="row" style="margin-top:8px"><select onchange="filterChange('st',this.value)"><option value="open" ${V.st==='open'?'selected':''}>Open</option><option value="gedaan" ${V.st==='gedaan'?'selected':''}>Gedaan</option><option value="alle" ${V.st==='alle'?'selected':''}>Alle statussen</option></select>
   <select onchange="filterChange('dt',this.value)"><option value="all" ${V.dt==='all'?'selected':''}>Alle data</option><option value="today" ${V.dt==='today'?'selected':''}>Vandaag aangevraagd</option><option value="week" ${V.dt==='week'?'selected':''}>Laatste 7 dagen</option><option value="plan" ${V.dt==='plan'?'selected':''}>Gepland vandaag</option></select></div>
+  ${(()=>{const M={};allTasks().forEach(({p})=>{const n=ownerName(p),k=n.toLowerCase()||'?';M[k]=M[k]||{n:n||'Onbekend',c:0};if(!0)M[k].c++});const E=Object.entries(M).sort((a,b)=>a[1].n.localeCompare(b[1].n));const tw=V.tw||'alle';return E.length>1||tw!=='alle'?`<div class="row" style="margin-top:8px;align-items:center;gap:10px"><span class="mut" style="white-space:nowrap">Werfleider</span><select onchange="filterChange('tw',this.value)" style="flex:1"><option value="alle" ${tw==='alle'?'selected':''}>Alle werfleiders</option>${E.map(([k,o])=>`<option value="${esc(k)}" ${tw===k?'selected':''}>${esc(o.n)}</option>`).join('')}</select></div>`:''})()}
   <div class="chips" style="margin:8px 0 0"><button class="chip ${V.spo?'on':''}" onclick="filterChange('spo',${!V.spo})">🔥 Alleen spoed</button></div></div>
   <div id="tlist">${tlistHtml()}</div>`+
   (sel?`<div class="selbar"><button class="btn big" onclick="routeFromSel()">🧭 Combineer ${sel} opdracht${sel>1?'en':''} · beste route</button></div><div style="height:70px"></div>`:'');
@@ -593,17 +596,24 @@ function doneVak(pid,vid){const p=proj(pid);updItem(vid,{gedaan:true,klaarOp:Dat
 function trashList(){
   return S.trash.length?S.trash.map(p=>{const dagen=Math.max(0,30-Math.floor((Date.now()-(p.verwijderdOp||0))/864e5));return `<div class="card"><div class="row"><div class="col"><b>${esc(p.naam)}</b><div class="mut">Verwijderd ${fmt(p.verwijderdOp||Date.now())}${p.verwijderdDoor?` door <span data-uid="${esc(p.verwijderdDoor)}">…</span>`:''} · ${p.samengevoegdMet?`samengevoegd in “${esc((RAW.projects.find(q=>q.id===p.samengevoegdMet)||{}).naam||'ander project')}”`:p.n+' foto’s/items'} · nog ${dagen} dagen</div></div></div><div class="row" style="margin-top:8px"><button class="btn ok sm col" onclick="restoreProject('${p.id}')">↩ Herstellen</button><button class="btn danger sm col" onclick="purgeAsk('${p.id}')">Definitief verwijderen</button></div></div>`}).join(''):'<div class="empty">De prullenbak is leeg.</div>';
 }
+function ownerName(p){if(p.doorNaam)return p.doorNaam.trim();const m=(AUTH.members||[]).find(x=>x.id===p.door);if(m&&m.naam)return m.naam.trim();const i=RAW.items.find(x=>x.door===p.door&&x.doorNaam);return i?i.doorNaam.trim():''}
+const isMine=p=>p.door===AUTH.id||(!!myName()&&ownerName(p).toLowerCase()===myName().trim().toLowerCase());
+const puDef=()=>V.pu||(isUitv()?'alle':'mij');
+const byUser=l=>{const u=puDef();return u==='alle'?l:u==='mij'?l.filter(isMine):l.filter(p=>!isMine(p)&&(ownerName(p).toLowerCase()||'?')===u)};
+function userOpts(){const M={};S.projects.forEach(p=>{if(isMine(p))return;const n=ownerName(p),k=n.toLowerCase()||'?';M[k]=M[k]||{n:n||'Onbekend',c:0};M[k].c++});return Object.entries(M).sort((a,b)=>a[1].n.localeCompare(b[1].n))}
+function setPU(u){V.pu=u;render()}
 function projList(){
   if((V.pf||'open')==='prullenbak')return trashList();
   const q=(V.pq||'').toLowerCase().trim(),f=V.pf||'open';
-  const l=[...S.projects].filter(p=>f==='alle'||(f==='klaar')===(p.status==='klaar')).filter(p=>!q||p.naam.toLowerCase().includes(q)).sort((a,b)=>(b.datum||0)-(a.datum||0));
-  return l.length?l.map(pcard).join(''):`<div class="empty">${q?'Geen projecten gevonden voor “'+esc(V.pq)+'”.':f==='klaar'?'Nog geen afgewerkte projecten.':'Nog geen projecten.<br>Tik hierboven op “Nieuw project” om te starten.'}</div>`;
+  const l=byUser([...S.projects]).filter(p=>f==='alle'||(f==='klaar')===(p.status==='klaar')).filter(p=>!q||p.naam.toLowerCase().includes(q)).sort((a,b)=>(b.datum||0)-(a.datum||0));
+  return l.length?l.map(pcard).join(''):`<div class="empty">${puDef()==='mij'&&!q&&S.projects.length?'Je hebt hier nog geen eigen projecten.<br><a href="#" onclick="event.preventDefault();setPU(\'alle\')">Toon de projecten van iedereen</a>':q?'Geen projecten gevonden voor “'+esc(V.pq)+'”.':f==='klaar'?'Nog geen afgewerkte projecten.':'Nog geen projecten.<br>Tik hierboven op “Nieuw project” om te starten.'}</div>`;
 }
 function setPF(f){V.pf=f;render()}
 function vProjects(){
-  const n=S.projects.length,nk=S.projects.filter(p=>p.status==='klaar').length,f=V.pf||'open';
+  const PL=byUser(S.projects),n=PL.length,nk=PL.filter(p=>p.status==='klaar').length,f=V.pf||'open',u=puDef(),UO=userOpts();
   return `${isUitv()?'':`<button class="btn big" onclick="newProject()">＋ Nieuw project</button>`}
   ${n>4?`<input type="text" id="pq" placeholder="🔍 Zoek een project…" value="${esc(V.pq||'')}" style="margin-top:12px" oninput="V.pq=this.value;$('#plist').innerHTML=projList()">`:''}
+  <div class="row" style="margin-top:12px;align-items:center;gap:10px"><span class="mut" style="white-space:nowrap">Projecten van</span><select onchange="setPU(this.value)" style="flex:1;padding:10px 12px"><option value="mij" ${u==='mij'?'selected':''}>Mijzelf (${S.projects.filter(isMine).length})</option><option value="alle" ${u==='alle'?'selected':''}>Iedereen (${S.projects.length})</option>${UO.map(([k,o])=>`<option value="${esc(k)}" ${u===k?'selected':''}>${esc(o.n)} (${o.c})</option>`).join('')}</select></div>
   <div class="chips" style="margin-top:12px">${[['open','Lopend',n-nk],['klaar','Afgewerkt',nk],['alle','Alle',n],...(isStaff()?[['prullenbak','Prullenbak',S.trash.length]]:[])].map(([k,l,c])=>`<button class="chip ${f===k?'on':''}" onclick="setPF('${k}')">${l} (${c})</button>`).join('')}</div>
   <div id="plist" style="margin-top:6px">${projList()}</div>`;
 }
@@ -622,7 +632,7 @@ const zaagBadge=v=>v.taak==='Signalisatie'||v.taak==='Boren'?'':v.zagen===false?
 const nSg=p=>(p.fotos||[]).filter(f=>f.soort!=='afgewerkt').length+(p.sigop||[]).length;
 function pcard(p){const a=allV(p);const d=a.filter(v=>v.gedaan||!v.taak).length;const op=a.filter(v=>!v.gedaan&&v.taak).length;
   const bad=WERK.filter(w=>w.n(p)).map(w=>`<span class="badge ${w.cls}">${w.n(p)} ${w.naam.toLowerCase()}</span>`).join(' ');
-  return `<div class="card" onclick="openProject('${p.id}')" style="cursor:pointer"><div class="row"><div class="col"><b>${esc(p.naam)}</b>${p.spoed?' <span class="badge r">🔥 Spoed</span>':''}${op?` <span class="badge">${op} open</span>`:''}<div class="mut">${fmtD(p.datum)}</div><div style="margin-top:4px">${bad||'<span class="mut">Nog leeg</span>'}</div></div><span style="font-size:22px;color:var(--mut)">›</span></div>${a.length?`<div class="bar" style="margin-top:8px"><i style="width:${d/a.length*100}%"></i></div>`:''}</div>`}
+  return `<div class="card" onclick="openProject('${p.id}')" style="cursor:pointer"><div class="row"><div class="col"><b>${esc(p.naam)}</b>${p.spoed?' <span class="badge r">🔥 Spoed</span>':''}${op?` <span class="badge">${op} open</span>`:''}<div class="mut">${fmtD(p.datum)}${puDef()!=='mij'?' · '+(isMine(p)?'jij':esc(ownerName(p)||'onbekend')):''}</div><div style="margin-top:4px">${bad||'<span class="mut">Nog leeg</span>'}</div></div><span style="font-size:22px;color:var(--mut)">›</span></div>${a.length?`<div class="bar" style="margin-top:8px"><i style="width:${d/a.length*100}%"></i></div>`:''}</div>`}
 function confirmProject(){toast(navigator.onLine?'Project opgeslagen':'Opgeslagen op dit toestel; wordt verstuurd zodra je weer verbinding hebt');go('projects')}
 function openProject(id){const p=proj(id);const w=WERK.filter(x=>(!isUitv()||x.uitv)&&(!x.hide0||x.n(p)));V.ptab=(w.find(x=>x.n(p))||w.find(x=>x.k==='b')||w[0]).k;go('project',id)}
 let NP=null,npT=null,NPS=false;
