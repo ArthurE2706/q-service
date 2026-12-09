@@ -225,6 +225,13 @@ footer{color:#9aa29b}
 .card.d-oranje{border:1.5px solid #f6b26b!important;background:#fffaf3}
 .card.d-rood{border:1.5px solid #f08a8a!important;background:#fff6f6}
 input[type=date]{width:100%;font:inherit;padding:12px;border:1px solid #e3e6df;border-radius:14px;background:#f6f7f5;color:var(--ink)}
+
+/* Menu: horizontaal scrollen als het niet past */
+#nav{overflow-x:auto;overflow-y:hidden;scroll-behavior:smooth;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:#ffffff40 transparent}
+#nav::-webkit-scrollbar{display:block;height:4px}#nav::-webkit-scrollbar-thumb{background:#ffffff40;border-radius:4px}
+#nav button{flex:0 0 auto}
+@media(max-width:759px){#nav,#nav[style]{justify-content:flex-start}#nav button{flex:1 0 auto;min-width:68px;padding-left:8px;padding-right:8px}}
+@media(min-width:760px){#nav{flex:1 1 auto;min-width:0}.hright{flex:none}.brand{flex:none}}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -394,6 +401,7 @@ function render(){
   const NAV=(B?[['todo','✅','Opdrachten',n],['projects','📁','Projecten'],['route','🧭','Route'],['dash','📊','Dashboard'],['beheer','🔑','Beheer',np]]:(W?[['todo','✅','Opdrachten',n],['projects','📁','Projecten'],['route','🧭','Route'],['aanvraag','➕','Aanvragen'],['dash','📊','Dashboard']]:[['todo','✅','Opdrachten',n],['projects','📁','Projecten'],['route','🧭','Route']]));if(PL)NAV.splice(1,0,['planning','📅','Planning',myPlan(AUTH.id).filter(x=>x.d<=todayISO()&&!x.done).length]);
   $('#nav').innerHTML=NAV.map(([k,i,l,c])=>`<button class="${V.tab===k||(V.tab==='project'&&k==='projects')?'on':''}" onclick="go('${k}')"><span>${i}</span>${l}${c?`<i class="cnt">${c}</i>`:''}</button>`).join('');
   $('#back').style.display=V.tab==='project'?'':'none';
+  {const nv=$('#nav');if(!nv.dataset.w){nv.dataset.w=1;nv.addEventListener('wheel',e=>{if(nv.scrollWidth>nv.clientWidth&&Math.abs(e.deltaY)>Math.abs(e.deltaX)){nv.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false})}const on=nv.querySelector('button.on');if(on&&nv.scrollWidth>nv.clientWidth){const l=on.offsetLeft-nv.offsetLeft,r=l+on.offsetWidth;if(l<nv.scrollLeft||r>nv.scrollLeft+nv.clientWidth)nv.scrollLeft=Math.max(0,l-40)}}
   const p=V.tab==='project'?proj(V.pid):null;
   $('#title').textContent=p?p.naam:(TITLES[V.tab]||'');
   {let hl=$('#hello');if(!hl){hl=document.createElement('div');hl.id='hello';hl.className='hello';$('#pagehead').insertBefore(hl,$('#title'))}const hr=new Date().getHours(),nm=(myName()||'').split(' ')[0];hl.innerHTML=p?'':`${hr<12?'Goedemorgen':hr<18?'Goedemiddag':'Goedenavond'}${nm?', <b>'+esc(nm)+'</b>':''}${AUTH.role?' '+roleBadge(AUTH.role):''}`;hl.style.display=p?'none':''}
