@@ -209,6 +209,15 @@ footer{color:#9aa29b}
  .toast{bottom:calc(24px + env(safe-area-inset-bottom))}
  .selbar{bottom:calc(16px + env(safe-area-inset-bottom))}
 }
+
+/* Kleur per statuut */
+.badge.rb-beheerder{background:#0b0b0c;color:#b5f03a}
+.badge.rb-werfleider{background:#e7f0ff;color:#1c62d6}
+.badge.rb-uitvoerder{background:#fff0e6;color:#c2410c}
+.hello .badge{vertical-align:1px;margin-left:4px;font-size:11.5px}
+.btn.rbtn-werfleider{background:linear-gradient(180deg,#4f8bff,#2f6fed);color:#fff;box-shadow:0 8px 24px #2f6fed40,inset 0 1px 0 #ffffff55}
+.btn.rbtn-beheerder{background:#0b0b0c;color:#b5f03a;border:1px solid #b5f03a80}
+.btn.rbtn-uitvoerder{background:linear-gradient(180deg,#ff9a4d,#f2711c);color:#fff;box-shadow:0 8px 24px #f2711c40,inset 0 1px 0 #ffffff55}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -377,7 +386,7 @@ function render(){
   $('#back').style.display=V.tab==='project'?'':'none';
   const p=V.tab==='project'?proj(V.pid):null;
   $('#title').textContent=p?p.naam:(TITLES[V.tab]||'');
-  {let hl=$('#hello');if(!hl){hl=document.createElement('div');hl.id='hello';hl.className='hello';$('#pagehead').insertBefore(hl,$('#title'))}const hr=new Date().getHours(),nm=(myName()||'').split(' ')[0];hl.innerHTML=p?'':`${hr<12?'Goedemorgen':hr<18?'Goedemiddag':'Goedenavond'}${nm?', <b>'+esc(nm)+'</b>':''}`;hl.style.display=p?'none':''}
+  {let hl=$('#hello');if(!hl){hl=document.createElement('div');hl.id='hello';hl.className='hello';$('#pagehead').insertBefore(hl,$('#title'))}const hr=new Date().getHours(),nm=(myName()||'').split(' ')[0];hl.innerHTML=p?'':`${hr<12?'Goedemorgen':hr<18?'Goedemiddag':'Goedenavond'}${nm?', <b>'+esc(nm)+'</b>':''}${AUTH.role?' '+roleBadge(AUTH.role):''}`;hl.style.display=p?'none':''}
   document.body.classList.toggle('offl',!navigator.onLine);
   $('#main').innerHTML=notifCard()+tipCard()+({todo:vTodo,projects:vProjects,project:vProject,route:vRoute,dash:vDash,beheer:vBeheer,aanvraag:vAanvraag})[V.tab]();
   fillNames();fillMissingAdres();
@@ -632,7 +641,7 @@ const zaagBadge=v=>v.taak==='Signalisatie'||v.taak==='Boren'?'':v.zagen===false?
 const nSg=p=>(p.fotos||[]).filter(f=>f.soort!=='afgewerkt').length+(p.sigop||[]).length;
 function pcard(p){const a=allV(p);const d=a.filter(v=>v.gedaan||!v.taak).length;const op=a.filter(v=>!v.gedaan&&v.taak).length;
   const bad=WERK.filter(w=>w.n(p)).map(w=>`<span class="badge ${w.cls}">${w.n(p)} ${w.naam.toLowerCase()}</span>`).join(' ');
-  return `<div class="card" onclick="openProject('${p.id}')" style="cursor:pointer"><div class="row"><div class="col"><b>${esc(p.naam)}</b>${p.spoed?' <span class="badge r">🔥 Spoed</span>':''}${op?` <span class="badge">${op} open</span>`:''}<div class="mut">${fmtD(p.datum)}${puDef()!=='mij'?' · '+(isMine(p)?'jij':esc(ownerName(p)||'onbekend')):''}</div><div style="margin-top:4px">${bad||'<span class="mut">Nog leeg</span>'}</div></div><span style="font-size:22px;color:var(--mut)">›</span></div>${a.length?`<div class="bar" style="margin-top:8px"><i style="width:${d/a.length*100}%"></i></div>`:''}</div>`}
+  return `<div class="card" onclick="openProject('${p.id}')" style="cursor:pointer"><div class="row"><div class="col"><b>${esc(p.naam)}</b>${p.spoed?' <span class="badge r">🔥 Spoed</span>':''}${op?` <span class="badge">${op} open</span>`:''}<div class="mut">${fmtD(p.datum)}${p.status==='klaar'?' · afgewerkt'+doorKlaar(p):''}${puDef()!=='mij'?' · '+(isMine(p)?'jij':esc(ownerName(p)||'onbekend')):''}</div><div style="margin-top:4px">${bad||'<span class="mut">Nog leeg</span>'}</div></div><span style="font-size:22px;color:var(--mut)">›</span></div>${a.length?`<div class="bar" style="margin-top:8px"><i style="width:${d/a.length*100}%"></i></div>`:''}</div>`}
 function confirmProject(){toast(navigator.onLine?'Project opgeslagen':'Opgeslagen op dit toestel; wordt verstuurd zodra je weer verbinding hebt');go('projects')}
 function openProject(id){const p=proj(id);const w=WERK.filter(x=>(!isUitv()||x.uitv)&&(!x.hide0||x.n(p)));V.ptab=(w.find(x=>x.n(p))||w.find(x=>x.k==='b')||w[0]).k;go('project',id)}
 let NP=null,npT=null,NPS=false;
@@ -678,7 +687,7 @@ function editProject(id){
   $('#esv').onclick=async()=>{const patch={naam:$('#en').value.trim()||p.naam},sp=$('#es1').classList.contains('on');if(sp!==!!p.spoed){patch.spoed=sp;allV(p).filter(v=>!v.gedaan&&!!v.spoed!==sp).forEach(v=>updItem(v.id,{spoed:sp}))}
     const dt=new Date($('#ed').value+'T12:00');if(!isNaN(dt)){if(p.status==='klaar')patch.klaarOp=+dt;else patch.datum=+dt}
     closeModal();await updProj(id,patch);toast('Opgeslagen')};
-  $('#ere').onclick=()=>{closeModal();if(p.status==='klaar')reopen(id);else updProj(id,{status:'klaar',klaarOp:Date.now()})};
+  $('#ere').onclick=()=>{closeModal();if(p.status==='klaar')reopen(id);else updProj(id,{status:'klaar',klaarOp:Date.now(),klaarDoor:AUTH.id,klaarNaam:myName()})};
   $('#edl').onclick=async()=>{closeModal();if(await ask('Project naar de prullenbak? Je kan het 30 dagen terugzetten.','Naar prullenbak')){await trashProject(id);toast('In de prullenbak')}};
 }
 async function confirmFinish(id){if(await ask('Project als klaar markeren? Je kan het later heropenen.','Ja, klaar'))finish(id)}
@@ -694,7 +703,9 @@ function mergeProject(id){
     await updProj(id,{verwijderd:true,verwijderdOp:Date.now(),verwijderdDoor:AUTH.id,samengevoegdMet:target});
     closeModal();toast(`Samengevoegd in “${t.naam}”`);V.pf='open';go('project',target)};
 }
-function finish(id){updProj(id,{status:'klaar',klaarOp:Date.now()});closeModal();waShare(id,true);go('dash')}
+const klaarWie=p=>{if(p.klaarNaam)return p.klaarNaam;if(!p.klaarDoor)return '';if(p.klaarDoor===AUTH.id)return myName()||'jij';const m=(AUTH.members||[]).find(x=>x.id===p.klaarDoor);if(m&&m.naam)return m.naam;const i=RAW.items.find(x=>(x.door===p.klaarDoor&&x.doorNaam)||(x.klaarDoor===p.klaarDoor&&x.klaarNaam));return i?(i.door===p.klaarDoor?i.doorNaam:i.klaarNaam):''};
+const doorKlaar=p=>klaarWie(p)?' door '+esc(klaarWie(p)):'';
+function finish(id){updProj(id,{status:'klaar',klaarOp:Date.now(),klaarDoor:AUTH.id,klaarNaam:myName()});closeModal();waShare(id,true);go('dash')}
 function reopen(id){updProj(id,{status:'open'})}
 const trashProject=id=>updProj(id,{verwijderd:true,verwijderdOp:Date.now(),verwijderdDoor:AUTH.id});
 const restoreProject=id=>{updProj(id,{verwijderd:false});toast('Project hersteld')};
@@ -706,7 +717,7 @@ async function delProject(id){if(await ask('Project naar de prullenbak? Je kan h
 function vProject(){
   const p=proj(V.pid);if(!p)return '<div class="empty">Project niet gevonden</div>';
   const U=isUitv(),W=WERK.filter(w=>U?(w.uitv&&(!w.hide0||w.n(p))):w.n(p)>0);
-  let h=U?`<div class="mut" style="margin-bottom:10px">${fmtD(p.datum)}${p.status==='klaar'?' · Afgewerkt':''}</div>`:`<div class="row" style="margin-bottom:10px"><span class="mut col">${fmtD(p.datum)}${p.status==='klaar'?' · <b style="color:var(--ok)">Afgewerkt</b>':''}</span>${p.status==='klaar'?`<button class="btn sec sm" onclick="reopen('${p.id}')">Heropenen</button>`:`<button class="btn ok sm" onclick="confirmFinish('${p.id}')">✔ Project klaar</button>`}</div>`;
+  let h=U?`<div class="mut" style="margin-bottom:10px">${fmtD(p.datum)}${p.status==='klaar'?' · Afgewerkt'+doorKlaar(p):''}</div>`:`<div class="row" style="margin-bottom:10px"><span class="mut col">${fmtD(p.datum)}${p.status==='klaar'?` · <b style="color:var(--ok)">Afgewerkt${doorKlaar(p)}</b>`:''}</span>${p.status==='klaar'?`<button class="btn sec sm" onclick="reopen('${p.id}')">Heropenen</button>`:`<button class="btn ok sm" onclick="confirmFinish('${p.id}')">✔ Project klaar</button>`}</div>`;
   if(!U)h+=`<button class="btn big" style="margin-bottom:12px" onclick="addSheet('${p.id}')">＋ Toevoegen</button>`;
   if(!W.length){h+=`<div class="empty">Dit project is nog leeg.<br>Tik op Toevoegen om voegvullen, zagen, signalisatie of boren toe te voegen.</div>`}else{
   if(!W.some(w=>w.k===V.ptab))V.ptab=W[0].k;
@@ -980,7 +991,7 @@ function vDash0(){
   return h+[...d].sort((a,b)=>(b.klaarOp||0)-(a.klaarOp||0)).map(p=>{
     const items=[...(p.cores||[]).map(c=>({f:c.foto,c:`Kern ${c.nr} – ${c.type}`})),...allV(p).map(v=>({f:v.foto,c:`${v.taak==='Signalisatie'?'Signalisatie-opdracht':'Betonvak'} – ${v.taak||'geen taak'}${v.gedaan?' (gedaan)':''}`})),...(p.fotos||[]).map(x=>({f:x.foto,c:x.nota||'Signalisatie'}))];
     const comments=(p.fotos||[]).filter(x=>x.nota).map(x=>`<li>${esc(x.nota)}</li>`).join('');
-    return `<div class="card"><div class="row"><div class="col"><b>${esc(p.naam)}</b> <span class="badge g">✔ Klaar</span><div class="mut">${fmtD(p.klaarOp||p.datum)} · ${items.length} foto’s</div></div><button class="btn sec sm" onclick="reportPdf('${p.id}')">📄 PDF</button><button class="btn wa sm" onclick="waShare('${p.id}')">WhatsApp</button><button class="btn sec sm" onclick="editProject('${p.id}')" aria-label="Project aanpassen">⚙︎</button></div>
+    return `<div class="card"><div class="row"><div class="col"><b>${esc(p.naam)}</b> <span class="badge g">✔ Klaar</span><div class="mut">${fmtD(p.klaarOp||p.datum)}${doorKlaar(p)} · ${items.length} foto’s</div></div><button class="btn sec sm" onclick="reportPdf('${p.id}')">📄 PDF</button><button class="btn wa sm" onclick="waShare('${p.id}')">WhatsApp</button><button class="btn sec sm" onclick="editProject('${p.id}')" aria-label="Project aanpassen">⚙︎</button></div>
     <div class="grid" style="margin-top:10px">${items.slice(0,12).map(i=>`<img src="${i.f}" data-lb data-cap="${esc(i.c)}" loading="lazy">`).join('')}</div><div style="margin-top:6px"><a href="#" onclick="event.preventDefault();openProject('${p.id}')">${items.length>12?`Alle ${items.length} bekijken`:'Project openen'}</a></div>${comments?`<ul class="mut">${comments}</ul>`:''}</div>`}).join('');
 }
 
@@ -1026,7 +1037,7 @@ async function reportPdfGo(pid,sel){
   head();
   font(22,true);col(INK);const tl=doc.splitTextToSize(t(p.naam),CW);doc.text(tl,M,y+2);y+=tl.length*9+2;
   const open=allV(p).filter(v=>!v.gedaan).length,klaar=allV(p).filter(v=>v.gedaan).length;
-  const info=[['Adres',p.adres||p.naam],['Aangemaakt',fmtD(p.datum)+(who(p.door)?' door '+who(p.door):'')],['Status',p.status==='klaar'?'Afgewerkt op '+fmtD(p.klaarOp||p.datum):'Lopend'],['Opdrachten',`${open} open, ${klaar} gedaan`+(p.spoed?' - SPOED':'')],['Rapport',new Date().toLocaleString('nl-BE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})]];
+  const info=[['Adres',p.adres||p.naam],['Aangemaakt',fmtD(p.datum)+(who(p.door)?' door '+who(p.door):'')],['Status',p.status==='klaar'?'Afgewerkt op '+fmtD(p.klaarOp||p.datum)+((p.klaarNaam||who(p.klaarDoor))?' door '+(p.klaarNaam||who(p.klaarDoor)):''):'Lopend'],['Opdrachten',`${open} open, ${klaar} gedaan`+(p.spoed?' - SPOED':'')],['Rapport',new Date().toLocaleString('nl-BE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})]];
   doc.setFillColor(246,247,244);const ih=info.length*6.4+6;doc.roundedRect(M,y,CW,ih,2,2,'F');let iy=y+7;
   info.forEach(([k,v])=>{font(9,true);col(MUT);doc.text(t(k),M+5,iy);font(9.5);col(INK);doc.text(t(v).slice(0,95),M+38,iy);iy+=6.4});y+=ih+8;
   // Overzichtstabel
@@ -1083,7 +1094,7 @@ async function checkConn(){
 }
 function settings(){
   const s=S.settings,B=isStaff();
-  modal(`<h3 style="margin-top:0">Instellingen</h3><div class="card" style="background:var(--or2)">👤 <b data-uid="${AUTH.id}">…</b><div class="mut">${roleName(AUTH.role)}</div><div class="row" style="margin-top:6px"><span class="mut col">📞 ${myTel()?esc(myTel()):'Geen telefoonnummer'}</span><button class="btn sec sm" onclick="editTel()">Wijzig</button></div>${wantsNotif()?`<div class="row" style="margin-top:6px"><span class="mut col">🔔 Meldingen: ${notifOk()?'aan':'uit'}</span>${notifOk()?'':'<button class="btn sec sm" onclick="askNotif()">Aanzetten</button>'}</div>`:''}<div class="mut" id="conn" style="margin-top:6px">Verbinding testen…</div></div>
+  modal(`<h3 style="margin-top:0">Instellingen</h3><div class="card" style="background:var(--or2)">👤 <b data-uid="${AUTH.id}">…</b><div style="margin-top:4px">${roleBadge(AUTH.role)}</div><div class="row" style="margin-top:6px"><span class="mut col">📞 ${myTel()?esc(myTel()):'Geen telefoonnummer'}</span><button class="btn sec sm" onclick="editTel()">Wijzig</button></div>${wantsNotif()?`<div class="row" style="margin-top:6px"><span class="mut col">🔔 Meldingen: ${notifOk()?'aan':'uit'}</span>${notifOk()?'':'<button class="btn sec sm" onclick="askNotif()">Aanzetten</button>'}</div>`:''}<div class="mut" id="conn" style="margin-top:6px">Verbinding testen…</div></div>
   ${B?`<label>Startpunt route (naam)</label><input type="text" id="sn" value="${esc(s.startNaam)}">
   <label>Startadres</label><input type="text" id="sa" value="${esc(s.startAdres||'')}" placeholder="bv. Reukenstraat 20, 9500 Geraardsbergen">
   <label>Startcoördinaten (worden uit het adres gezocht)</label><input type="text" id="sc" value="${s.startLat}, ${s.startLng}">
@@ -1112,6 +1123,8 @@ const isUitv=()=>AUTH.role==='uitvoerder';
 const isStaff=()=>isBeheer()||isWerf();
 const isLid=()=>!!AUTH.role;
 const pendingN=()=>AUTH.members.filter(m=>m.status==='pending').length;
+const roleKey=r=>r==='beheerder'?'beheerder':(r==='werfleider'||r==='medewerker')?'werfleider':'uitvoerder';
+const roleBadge=r=>`<span class="badge rb-${roleKey(r)}">${roleName(r)}</span>`;
 const roleName=r=>r==='beheerder'?'Beheerder':(r==='werfleider'||r==='medewerker')?'Werfleider':'Uitvoerder';
 function computeAuth(){
   const me=AUTH.members.find(m=>m.id===AUTH.id);
@@ -1159,12 +1172,12 @@ let LROLE=null;
 const pickRole=r=>{LROLE=r;render();setTimeout(()=>{const i=$('#cn');if(i&&!i.value)i.focus();else{const c=$('#cc');c&&c.focus()}},50)};
 function codeForm(){
   if(!LROLE)return `<div class="card"><h2 style="margin:0 0 4px">Inloggen</h2><p class="mut" style="margin:0 0 12px">Kies hoe je inlogt.</p>
-  <button class="btn big" onclick="pickRole('werfleider')">Werfleider</button>
-  <button class="btn big" style="margin-top:10px" onclick="pickRole('uitvoerder')">Uitvoerder</button></div>
-  <div style="text-align:center;margin-top:18px"><button class="btn sec sm" onclick="pickRole('beheerder')">Beheerder</button></div>`;
+  <button class="btn big rbtn-werfleider" onclick="pickRole('werfleider')">Werfleider</button>
+  <button class="btn big rbtn-uitvoerder" style="margin-top:10px" onclick="pickRole('uitvoerder')">Uitvoerder</button></div>
+  <div style="text-align:center;margin-top:18px"><button class="btn sec sm rbtn-beheerder" onclick="pickRole('beheerder')">Beheerder</button></div>`;
   const nm={beheerder:'Beheerder',werfleider:'Werfleider',uitvoerder:'Uitvoerder'}[LROLE];
   return `<div class="card"><button class="btn sec sm" style="margin-bottom:10px" onclick="LROLE=null;render()">‹ Terug</button>
-  <h2 style="margin:0 0 4px">Inloggen als ${nm}</h2><p class="mut" style="margin:0 0 6px">Vul je naam en de toegangscode in.</p>
+  <h2 style="margin:0 0 4px">Inloggen als ${roleBadge(LROLE)}</h2><p class="mut" style="margin:0 0 6px">Vul je naam en de toegangscode in.</p>
   <label>Naam</label><input type="text" id="cn" autocomplete="name" value="${esc(S.settings.lastNaam||'')}" placeholder="bv. Jan Peeters">
   <label>Telefoonnummer <span style="font-weight:400">(voor WhatsApp)</span></label><input type="text" id="ct" inputmode="tel" autocomplete="tel" value="${esc(S.settings.lastTel||'')}" placeholder="bv. 0470 12 34 56">
   <label>Toegangscode</label><div class="row" style="gap:8px"><input type="password" id="cc" autocomplete="off" autocapitalize="off" placeholder="••••" style="letter-spacing:.3em;font-size:20px;flex:1" onkeydown="if(event.key==='Enter')codeGo()"><button class="btn sec sm" type="button" id="cs" onclick="const i=$('#cc');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁 Toon':'🙈 Verberg'">👁 Toon</button></div>
@@ -1209,7 +1222,7 @@ function vBeheer(){
   `+`<div class="card"><b>🔑 Toegangscodes</b><div class="mut" style="margin:2px 0 8px">Wijzig hier de codes waarmee mensen inloggen. Wie al ingelogd is blijft binnen; de nieuwe code geldt voor de volgende keer.</div><div id="codes"><span class="mut">Laden…</span></div></div>
   <div class="mut" style="margin:0 2px 10px">Iedereen die met een toegangscode inlogt, verschijnt hier. Je kan hun rol wijzigen of de toegang intrekken (ze moeten dan opnieuw de code invullen).</div>`+
   (G.length?G.map(g=>{const m=g[0],me=g.some(x=>x.id===AUTH.id),others=g.filter(x=>x.id!==AUTH.id),ids=others.map(x=>x.id).join(','),rs=[...new Set(g.map(x=>x.role==='medewerker'?'werfleider':x.role))];
-    return `<div class="card"><div class="row"><div class="col"><b data-uid="${esc(m.id)}">…</b> ${rs.map(r=>`<span class="badge ${r==='beheerder'?'':'b'}">${roleName(r)}</span>`).join(' ')}${(()=>{const tl=(g.find(x=>x.tel)||{}).tel||'';return `<div class="row" style="margin:4px 0"><span class="mut col">📞 ${tl?esc(fmtTel(tl)):'geen nummer'}</span><button class="btn sec sm" onclick="editTelG('${g.map(x=>x.id).join(',')}','${esc(tl)}')">${tl?'Wijzig':'Toevoegen'}</button></div>`})()}<div class="mut">Laatst ingelogd ${fmt(m.aangevraagd||Date.now())}${g.length>1?` · ${g.length} keer ingelogd (toestellen of rollen)`:''}${me?' · jij':''}</div></div></div>${others.length?`<div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px">${['beheerder','werfleider','uitvoerder'].filter(x=>!(rs.length===1&&rs[0]===x)).map(x=>`<button class="btn sec sm col" onclick="setRoleG('${ids}','${x}')">Maak ${roleName(x).toLowerCase()}</button>`).join('')}<button class="btn danger sm" onclick="removeGroup('${ids}')">${me?'Andere aanmeldingen intrekken':'Intrekken'}</button></div>`:''}</div>`}).join(''):'<div class="empty">Nog niemand.</div>');
+    return `<div class="card"><div class="row"><div class="col"><b data-uid="${esc(m.id)}">…</b> ${rs.map(roleBadge).join(' ')}${(()=>{const tl=(g.find(x=>x.tel)||{}).tel||'';return `<div class="row" style="margin:4px 0"><span class="mut col">📞 ${tl?esc(fmtTel(tl)):'geen nummer'}</span><button class="btn sec sm" onclick="editTelG('${g.map(x=>x.id).join(',')}','${esc(tl)}')">${tl?'Wijzig':'Toevoegen'}</button></div>`})()}<div class="mut">Laatst ingelogd ${fmt(m.aangevraagd||Date.now())}${g.length>1?` · ${g.length} keer ingelogd (toestellen of rollen)`:''}${me?' · jij':''}</div></div></div>${others.length?`<div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px">${['beheerder','werfleider','uitvoerder'].filter(x=>!(rs.length===1&&rs[0]===x)).map(x=>`<button class="btn sec sm col" onclick="setRoleG('${ids}','${x}')">Maak ${roleName(x).toLowerCase()}</button>`).join('')}<button class="btn danger sm" onclick="removeGroup('${ids}')">${me?'Andere aanmeldingen intrekken':'Intrekken'}</button></div>`:''}</div>`}).join(''):'<div class="empty">Nog niemand.</div>');
 }
 async function loadJSZip(){if(window.JSZip)return;await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';s.onload=ok;s.onerror=()=>no(new Error('JSZip laden mislukt'));document.head.appendChild(s)})}
 async function backup(){
@@ -1237,7 +1250,7 @@ async function loadCodes(){
   const box=$('#codes');if(!box)return;
   try{const {data,error}=await SB.rpc('list_codes');if(error)throw error;
     const by={};(data||[]).forEach(x=>by[x.role]=x.code);
-    box.innerHTML=[['beheerder','Beheerder'],['werfleider','Werfleider'],['uitvoerder','Uitvoerder']].map(([k,l])=>`<div class="row" style="margin-top:6px"><div class="col"><div class="mut">${l}</div><b style="font-size:18px;letter-spacing:1px">${esc(by[k]||'–')}</b></div><button class="btn sec sm" onclick="changeCode('${k}','${l}')">Wijzig</button></div>`).join('')}
+    box.innerHTML=[['beheerder','Beheerder'],['werfleider','Werfleider'],['uitvoerder','Uitvoerder']].map(([k,l])=>`<div class="row" style="margin-top:6px"><div class="col"><div>${roleBadge(k)}</div><b style="font-size:18px;letter-spacing:1px">${esc(by[k]||'–')}</b></div><button class="btn sec sm" onclick="changeCode('${k}','${l}')">Wijzig</button></div>`).join('')}
   catch(e){box.innerHTML='<span class="mut">Codes laden mislukt. Heb je het bijgewerkte codes.sql uitgevoerd in Supabase? ('+esc((e&&e.message)||'fout')+')</span>'}
 }
 function changeCode(role,label){
