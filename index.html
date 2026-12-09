@@ -551,7 +551,7 @@ async function sendRequest(){
 Object.assign(V,{q:'',st:'open',dt:'all',spo:false,tview:'lijst',pin:null});
 const allTasks=()=>S.projects.flatMap(p=>allV(p).filter(v=>v.taak).map(v=>({p,v})));
 const byUrgency=(a,b)=>(!!b.v.spoed-!!a.v.spoed)||((a.v.aangevraagd||a.v.tijd||0)-(b.v.aangevraagd||b.v.tijd||0));
-const isIngepland=v=>!!(v.gepland||v.genomen);
+const isIngepland=v=>!!v.genomen;
 function filtered(){
   const q=V.q.trim().toLowerCase(),now=Date.now(),t0=new Date().setHours(0,0,0,0);
   return allTasks().filter(({p,v})=>{
@@ -644,7 +644,7 @@ function neemRender(){const v=RAW.items.find(x=>x.id===NEEM.id),p=v&&proj(v.pid)
 function neemDag(d){NEEM.d=d;neemRender()}
 async function neemGo(){const d=/^\d{4}-\d{2}-\d{2}$/.test(NEEM.d)?NEEM.d:todayISO();closeModal();await updItem(NEEM.id,{genomen:AUTH.id,genomenNaam:myName(),genomenOp:Date.now(),gepland:d});toast('In je planning gezet voor '+fmtDay(d))}
 const isMijnGen=v=>!!v.genomen&&(v.genomen===AUTH.id||(!!myName()&&(v.genomenNaam||'').trim().toLowerCase()===myName().trim().toLowerCase()));
-async function geefTerug(id){const v=RAW.items.find(x=>x.id===id)||{},m=isMijnGen(v);if(await ask(m?'Deze opdracht uit je planning halen? Iemand anders kan ze dan nemen.':`Deze opdracht uit de planning van ${v.genomenNaam||'die persoon'} halen?`,'Uit planning'))updItem(id,{genomen:null,genomenNaam:null,genomenOp:null,toegewezenDoor:null,toegewezenNaam:null,volg:null}).then(()=>toast('Uit planning gehaald. De opdracht staat terug bij de open opdrachten.'))}
+async function geefTerug(id){const v=RAW.items.find(x=>x.id===id)||{},m=isMijnGen(v);if(await ask(m?'Deze opdracht uit je planning halen? Iemand anders kan ze dan nemen.':`Deze opdracht uit de planning van ${v.genomenNaam||'die persoon'} halen?`,'Uit planning'))updItem(id,{genomen:null,genomenNaam:null,genomenOp:null,toegewezenDoor:null,toegewezenNaam:null,volg:null,gepland:null}).then(()=>toast('Uit planning gehaald. De opdracht staat terug bij de open opdrachten, zonder datum.'))}
 /* Wie bekijken we: eigen planning, of (beheerder) die van iemand anders */
 /* Wie kan er ingepland worden: beheerder ziet alle leden, werfleider via member_roster() */
 let ROSTER=null,rosterAt=0;
@@ -952,7 +952,7 @@ function renderAS(){
   if(k==='ws')body=`<label>Wat moet er gebeuren?</label><div class="chips"><button class="chip ${AS.wa==='plaatsen'?'on':''}" onclick="AS.wa='plaatsen';renderAS()">Plaatsen</button><button class="chip ${AS.wa==='weghalen'?'on':''}" onclick="AS.wa='weghalen';renderAS()">Ophalen / weghalen</button></div>`;
   const tom=(()=>{const d=new Date(Date.now()+864e5);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();
   if(k==='bv')body=`<div class="mut" style="margin-top:10px">Een betonvak zonder opdracht: enkel een foto en de locatie, bv. om iets vast te leggen.</div>`;
-  const dag=k&&k!=='bv'?`<label>Wanneer uitvoeren?</label><div class="chips" style="align-items:center"><button class="chip ${AS.dag===todayISO()?'on':''}" onclick="AS.dag=todayISO();renderAS()">Vandaag</button><button class="chip ${AS.dag===tom?'on':''}" onclick="AS.dag='${tom}';renderAS()">Morgen</button><input type="date" id="asd" value="${AS.dag||''}" onchange="AS.dag=this.value;renderAS()" style="width:auto;flex:1;min-width:150px;padding:9px 12px"></div>`:'';
+  const dag=k&&k!=='bv'?`<label>Wanneer uitvoeren?</label><div class="chips" style="align-items:center"><button class="chip ${AS.dag===todayISO()?'on':''}" onclick="AS.dag=todayISO();renderAS()">Vandaag</button><button class="chip ${AS.dag===tom?'on':''}" onclick="AS.dag='${tom}';renderAS()">Morgen</button><button class="chip ${!AS.dag?'on':''}" onclick="AS.dag=null;renderAS()">Nog geen datum</button><input type="date" id="asd" value="${AS.dag||''}" onchange="AS.dag=this.value||null;renderAS()" style="width:auto;flex:1;min-width:150px;padding:9px 12px"></div>${AS.dag?'':'<div class="mut" style="margin-top:-4px">Je kan de datum later kiezen bij de opdracht of in de planning.</div>'}`:'';
   const lm=AS.adrMode?'adres':AS.useProj?'proj':'foto';
   const loc=k?`<label>Locatie</label><div class="chips"><button class="chip ${lm==='foto'?'on':''}" onclick="AS.useProj=false;AS.adrMode=false;renderAS()">${k==='bo'?'Waar ik sta':'Van de foto / waar ik sta'}</button><button class="chip ${lm==='proj'?'on':''}" onclick="AS.useProj=true;AS.adrMode=false;renderAS()">Locatie van project gebruiken</button><button class="chip ${lm==='adres'?'on':''}" onclick="AS.adrMode=true;AS.useProj=false;renderAS();setTimeout(()=>$('#aq')&&$('#aq').focus(),50)">📍 Adres zoeken</button></div>
   ${lm==='adres'?(AS.adr?`<div class="row" style="align-items:center;gap:8px"><div class="col" style="font-weight:600">📍 ${esc(AS.adr.adres)}</div><button class="btn sec sm" onclick="AS.adr=null;renderAS();setTimeout(()=>$('#aq')&&$('#aq').focus(),50)">Wijzig</button></div>`:`<input type="text" id="aq" placeholder="Straat en huisnummer, gemeente" value="${esc(AS.aq||'')}" autocomplete="off"><div id="asg" style="margin-top:6px"></div>`):''}`:'';
