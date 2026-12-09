@@ -331,3 +331,11 @@ create policy items_insert on public.items for insert to authenticated
 drop policy if exists items_delete on public.items;
 create policy items_delete on public.items for delete to authenticated
   using (public.is_leiding() or (public.is_staff() and data->>'kind' = 'plan' and data->>'door' = auth.uid()::text));
+
+-- ===================== planning2.sql =====================
+create or replace function public.member_roster() returns table(id text, naam text, role text)
+  language sql stable security definer set search_path = public as $$
+  select m.id, m.data->>'naam', m.data->>'role' from public.members m
+  where public.is_leiding() and coalesce(m.data->>'status','') in ('approved','uitgelogd') and coalesce(m.data->>'naam','') <> '' $$;
+revoke all on function public.member_roster() from public, anon;
+grant execute on function public.member_roster() to authenticated;

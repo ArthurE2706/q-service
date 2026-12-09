@@ -232,6 +232,9 @@ input[type=date]{width:100%;font:inherit;padding:12px;border:1px solid #e3e6df;b
 #nav button{flex:0 0 auto}
 @media(max-width:759px){#nav,#nav[style]{justify-content:flex-start}#nav button{flex:1 0 auto;min-width:68px;padding-left:8px;padding-right:8px}}
 @media(min-width:760px){#nav{flex:1 1 auto;min-width:0}.hright{flex:none}.brand{flex:none}}
+
+/* In een project: gedane opdrachten niet dof zolang het project niet klaar is */
+.pview:not(.pklaar) .card.done{opacity:1}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -341,9 +344,17 @@ const wantsNotif=()=>isUitv()||isBeheer();
 const notifOk=()=>'Notification' in window&&Notification.permission==='granted';
 async function askNotif(){if(!('Notification' in window)){toast('Dit toestel ondersteunt geen meldingen. Op iPhone: zet de app eerst op je beginscherm.');return}const r=await Notification.requestPermission();S.settings.notifAsked=1;save();toast(r==='granted'?'Meldingen staan aan':'Meldingen niet toegestaan. Je kan dit wijzigen in de instellingen van je browser.');render()}
 function notify(title,body){toast(title+(body?': '+body:''));if(!notifOk())return;try{const o={body,icon:'icon.svg',badge:'icon.svg',tag:'qs-'+Date.now()};if(SWR&&SWR.showNotification)SWR.showNotification(title,o);else new Notification(title,o)}catch(e){}}
-function notifCard(){if(!AUTH.role||!wantsNotif()||!('Notification' in window)||Notification.permission!=='default'||S.settings.notifAsked||V.tab!=='todo')return '';return `<div class="card" style="background:var(--or2)"><div class="row"><div class="col"><b>🔔 Meldingen aanzetten?</b><div class="mut">Krijg een melding als er een nieuwe opdracht bijkomt.</div></div></div><div class="row" style="margin-top:10px"><button class="btn col" onclick="askNotif()">Aanzetten</button><button class="btn sec col" onclick="S.settings.notifAsked=1;save();render()">Later</button></div></div>`}
+function notifCard(){if(!AUTH.role||!wantsNotif()||!('Notification' in window)||Notification.permission!=='default'||S.settings.notifAsked||(V.tab!=='todo'&&V.tab!=='home'))return '';return `<div class="card" style="background:var(--or2)"><div class="row"><div class="col"><b>🔔 Meldingen aanzetten?</b><div class="mut">Krijg een melding als er een nieuwe opdracht bijkomt.</div></div></div><div class="row" style="margin-top:10px"><button class="btn col" onclick="askNotif()">Aanzetten</button><button class="btn sec col" onclick="S.settings.notifAsked=1;save();render()">Later</button></div></div>`}
 let SEEN=null;
-function checkNew(){const ids=new Set(RAW.items.map(i=>i.id));if(SEEN===null){SEEN=ids;return}
+let MINE=null;
+function checkMine(){const me=(myName()||'').trim().toLowerCase(),isMe=(id,n)=>id===AUTH.id||(!!me&&(n||'').trim().toLowerCase()===me);
+  const cur=new Set(RAW.items.filter(i=>(i.kind==='vak'&&i.genomen&&isMe(i.genomen,i.genomenNaam))||(i.kind==='plan'&&i.voor&&isMe(i.voor,i.voorNaam))).map(i=>i.id));
+  if(MINE===null){MINE=cur;return}
+  const N=RAW.items.filter(i=>cur.has(i.id)&&!MINE.has(i.id)&&(i.kind==='plan'?i.door!==AUTH.id:i.toegewezenDoor&&i.toegewezenDoor!==AUTH.id));
+  N.slice(0,3).forEach(i=>{const pr=RAW.projects.find(x=>x.id===i.pid);notify('Nieuw in je planning',`${i.kind==='plan'?i.titel:(i.taak||'Opdracht')+(pr?' · '+pr.naam:'')}${(i.gepland||i.datum)?' · '+fmtDay(i.gepland||i.datum):''}`)});
+  if(N.length>3)notify('Nieuw in je planning',N.length+' nieuwe items');
+  MINE=cur}
+function checkNew(){checkMine();const ids=new Set(RAW.items.map(i=>i.id));if(SEEN===null){SEEN=ids;return}
   const N=wantsNotif()?RAW.items.filter(i=>!SEEN.has(i.id)&&i.kind==='vak'&&i.taak&&i.door!==AUTH.id&&Date.now()-(i.aangevraagd||i.tijd||0)<15*60000):[];
   if(N.length>3)notify('Nieuwe opdrachten',N.length+' nieuwe opdrachten');else N.forEach(i=>{const pr=RAW.projects.find(x=>x.id===i.pid);notify('Nieuwe opdracht',`${i.taak||'Opdracht'}${i.taak==='Signalisatie'&&i.actie?' '+i.actie:''}${pr?' · '+pr.naam:''}${i.gepland?' · '+fmtDay(i.gepland):''}`)});
   SEEN=ids}
@@ -359,7 +370,7 @@ function delDoc(path){return AUTH.db.doc(path).delete().catch(fail)}
 let unsubs=[],subKey=null,purgedOld=false;
 function softRender(){const a=document.activeElement;if(a&&/INPUT|TEXTAREA/.test(a.tagName)&&a.type!=='checkbox'&&$('#main').contains(a)){a.addEventListener('blur',()=>setTimeout(render,60),{once:true});return}render()}
 function subscribeData(){
-  if(subKey===AUTH.role)return;subKey=AUTH.role;SEEN=null;unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];
+  if(subKey===AUTH.role)return;subKey=AUTH.role;SEEN=null;MINE=null;unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];
   const upd=k=>snap=>{RAW[k]=snap.docs.map(d=>({...d.data(),id:d.id}));if(k==='items')checkNew();rebuild();softRender();if(k==='projects'&&isBeheer()&&!purgedOld){purgedOld=true;setTimeout(()=>S.trash.filter(p=>Date.now()-(p.verwijderdOp||0)>30*864e5).forEach(p=>purgeProject(p.id)),8000)}};
   const d=AUTH.db;
   unsubs.push(d.collection('projects').onSnapshot(upd('projects'),()=>{}));
@@ -380,8 +391,8 @@ const doneP=()=>S.projects.filter(p=>p.status==='klaar');
 
 const SAW=`<svg width="1.25em" height="1.25em" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" stroke="currentColor" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="round" style="vertical-align:-0.18em" aria-hidden="true"><path d="M20.00 12.00 L22.48 12.71 L19.28 15.31 L19.21 15.47 L21.13 17.18 L17.13 18.14 L16.99 18.25 L17.98 20.63 L13.95 19.76 L13.78 19.80 L13.64 22.37 L10.40 19.84 L10.22 19.80 L8.98 22.06 L7.15 18.36 L7.01 18.25 L4.92 19.75 L4.87 15.63 L4.79 15.47 L2.25 15.91 L4.00 12.18 L4.00 12.00 L1.52 11.29 L4.72 8.69 L4.79 8.53 L2.87 6.82 L6.87 5.86 L7.01 5.75 L6.02 3.37 L10.05 4.24 L10.22 4.20 L10.36 1.63 L13.60 4.16 L13.78 4.20 L15.02 1.94 L16.85 5.64 L16.99 5.75 L19.08 4.25 L19.13 8.37 L19.21 8.53 L21.75 8.09 L20.00 11.82Z"/><circle cx="12" cy="12" r="2.2"/></svg>`;
 const LOGO=w=>`<svg width="${w}" height="${w}" viewBox="0 0 100 100" fill="none" stroke="#b5f03a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M93 70V30Q93 8 70 8H30Q8 8 8 30V70Q8 92 30 92H72Q88 92 80 80L50 48"/></svg>`;
-const TITLES={planning:'Planning',todo:'Opdrachten',projects:'Projecten',route:'Routeplanner',dash:'Dashboard',beheer:'Beheer',aanvraag:'Voegvulling aanvragen'};
-const TIPS={beheerder:'Je ziet alles. Onder Beheer wijzig je de inlogcodes en de rollen, onder Instellingen het startadres. Verwijderde projecten staan 30 dagen in de prullenbak.',werfleider:'Je ziet alles en maakt projecten en aanvragen aan. Onder Aanvragen vraag je voegvulling of signalisatie aan. Codes en instellingen zijn enkel voor de beheerder.',uitvoerder:'Onder Opdrachten zie je wat er te doen is, onder Route de beste volgorde. In een project kan je foto’s van signalisatie en afgewerkt werk toevoegen.'};
+const TITLES={home:'Dashboard',planning:'Planning',todo:'Opdrachten',projects:'Projecten',route:'Routeplanner',dash:'Dashboard',beheer:'Beheer',aanvraag:'Voegvulling aanvragen'};
+const TIPS={beheerder:'Je ziet alles. Onder Beheer wijzig je de inlogcodes en de rollen, onder Instellingen het startadres. Verwijderde projecten staan 30 dagen in de prullenbak.',werfleider:'Je ziet alles en maakt projecten en aanvragen aan. Onder Aanvragen vraag je voegvulling of signalisatie aan. Codes en instellingen zijn enkel voor de beheerder.',uitvoerder:'Op je Dashboard zie je wat er voor jou is ingepland (kies zelf de volgorde met ▲ ▼) en daaronder alle opdrachten. In een project kan je foto’s van signalisatie en afgewerkt werk toevoegen.'};
 function tipCard(){const d=S.settings.tipsDone||{};if(!AUTH.role||d[AUTH.role]||V.tab==='project')return '';return `<div class="card" style="background:var(--or2)"><div class="row"><div class="col"><b>👋 Even uitleg</b><div class="mut" style="color:var(--ink)">${TIPS[AUTH.role]||''}</div></div><button class="btn sec sm" onclick="S.settings.tipsDone={...(S.settings.tipsDone||{}),['${AUTH.role}']:1};save();render()">Begrepen</button></div></div>`}
 addEventListener('online',()=>render());addEventListener('offline',()=>render());
 function goHome(){if(AUTH.state==='ok')go(isWerf()?'projects':'todo')}
@@ -395,10 +406,11 @@ function render(){
   $('#gear').textContent='⚙︎ Instellingen';$('#gear').setAttribute('aria-label','Instellingen');
   const PL=hasPlan();
   const okTabs0=B?['todo','projects','project','route','dash','beheer']:W?['todo','projects','project','route','dash','aanvraag']:['todo','projects','project','route'];
-  const okTabs=PL?okTabs0.concat('planning'):okTabs0;
-  if(!okTabs.includes(V.tab))V.tab=W?'projects':'todo';
+  const U0=isUitv();let okTabs=PL&&!U0?okTabs0.concat('planning'):okTabs0;if(U0)okTabs=okTabs.concat('home');
+  if(U0&&V.tab==='todo')V.tab='home';
+  if(!okTabs.includes(V.tab))V.tab=W?'projects':U0?'home':'todo';
   const n=openTasks().length,np=pendingN();
-  const NAV=(B?[['todo','✅','Opdrachten',n],['projects','📁','Projecten'],['route','🧭','Route'],['dash','📊','Dashboard'],['beheer','🔑','Beheer',np]]:(W?[['todo','✅','Opdrachten',n],['projects','📁','Projecten'],['route','🧭','Route'],['aanvraag','➕','Aanvragen'],['dash','📊','Dashboard']]:[['todo','✅','Opdrachten',n],['projects','📁','Projecten'],['route','🧭','Route']]));if(PL)NAV.splice(1,0,['planning','📅','Planning',myPlan(AUTH.id).filter(x=>x.d<=todayISO()&&!x.done).length]);
+  const NAV=(B?[['todo','✅','Opdrachten',n],['projects','📁','Projecten'],['route','🧭','Route'],['dash','📊','Dashboard'],['beheer','🔑','Beheer',np]]:(W?[['todo','✅','Opdrachten',n],['projects','📁','Projecten'],['route','🧭','Route'],['aanvraag','➕','Aanvragen'],['dash','📊','Dashboard']]:[['todo','✅','Opdrachten',n],['projects','📁','Projecten'],['route','🧭','Route']]));if(PL&&!U0)NAV.splice(1,0,['planning','📅','Planning',myPlan(true).filter(x=>x.d&&x.d<=todayISO()&&!x.done).length]);if(U0)NAV.splice(0,1,['home','📊','Dashboard',myPlan(true).filter(x=>x.d&&x.d<=todayISO()&&!x.done).length||n]);
   $('#nav').innerHTML=NAV.map(([k,i,l,c])=>`<button class="${V.tab===k||(V.tab==='project'&&k==='projects')?'on':''}" onclick="go('${k}')"><span>${i}</span>${l}${c?`<i class="cnt">${c}</i>`:''}</button>`).join('');
   $('#back').style.display=V.tab==='project'?'':'none';
   {const nv=$('#nav');if(!nv.dataset.w){nv.dataset.w=1;nv.addEventListener('wheel',e=>{if(nv.scrollWidth>nv.clientWidth&&Math.abs(e.deltaY)>Math.abs(e.deltaX)){nv.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false})}const on=nv.querySelector('button.on');if(on&&nv.scrollWidth>nv.clientWidth){const l=on.offsetLeft-nv.offsetLeft,r=l+on.offsetWidth;if(l<nv.scrollLeft||r>nv.scrollLeft+nv.clientWidth)nv.scrollLeft=Math.max(0,l-40)}}
@@ -406,7 +418,7 @@ function render(){
   $('#title').textContent=p?p.naam:(TITLES[V.tab]||'');
   {let hl=$('#hello');if(!hl){hl=document.createElement('div');hl.id='hello';hl.className='hello';$('#pagehead').insertBefore(hl,$('#title'))}const hr=new Date().getHours(),nm=(myName()||'').split(' ')[0];hl.innerHTML=p?'':`${hr<12?'Goedemorgen':hr<18?'Goedemiddag':'Goedenavond'}${nm?', <b>'+esc(nm)+'</b>':''}${AUTH.role?' '+roleBadge(AUTH.role):''}`;hl.style.display=p?'none':''}
   document.body.classList.toggle('offl',!navigator.onLine);
-  $('#main').innerHTML=notifCard()+tipCard()+({planning:vPlanning,todo:vTodo,projects:vProjects,project:vProject,route:vRoute,dash:vDash,beheer:vBeheer,aanvraag:vAanvraag})[V.tab]();
+  $('#main').innerHTML=notifCard()+tipCard()+({home:vHome,planning:vPlanning,todo:vTodo,projects:vProjects,project:vProject,route:vRoute,dash:vDash,beheer:vBeheer,aanvraag:vAanvraag})[V.tab]();
   fillNames();fillMissingAdres();
 }
 
@@ -551,7 +563,7 @@ function taskCard({p,v}){
     ${v.lat!=null&&!v.gedaan?`<input type="checkbox" style="width:26px;height:26px;flex:none" ${V.selT[v.id]?'checked':''} onchange="selTask('${v.id}',this.checked)" aria-label="Selecteer voor route">`:''}
     ${v.taak==='Boren'?'':`<img class="thumb" src="${v.foto}" data-lb data-cap="${esc(p.naam)}">`}
     <div class="col"><b>${esc(p.naam)}</b><div style="margin:2px 0">${taskBadges(v)}${noSaw(v)&&v.taak!=='Signalisatie'&&v.taak!=='Boren'?' <span class="badge n">Niet zagen</span>':zaagBadge(v)}${v.gedaan?' <span class="badge g">✔ Gedaan</span>':''}${v.genomen?` <span class="badge rb-werfleider">👤 ${v.genomen===AUTH.id?'Jij':esc(v.genomenNaam||'genomen')}</span>`:''}</div>${adresHtml(v)}<div class="mut">${esc(v.nota||'')} ${fmt(v.aangevraagd||v.tijd)}${v.door?` · <span data-uid="${esc(v.door)}">…</span>`:''}</div>${v.lat==null?'<div class="mut">📍 geen locatie</div>':''}</div></div>
-    ${planLink(v)}${!v.gedaan&&hasPlan()?(v.genomen===AUTH.id?`<button class="btn sec sm" style="margin-top:10px;width:100%" onclick="geefTerug('${v.id}')">↩ Uit mijn planning halen</button>`:!v.genomen?`<button class="btn sm" style="margin-top:10px;width:100%" onclick="neemOp('${v.id}')">📅 Opdracht nemen (in mijn planning)</button>`:''):''}${v.taak==='Boren'?boorBody(p,v):''}
+    ${planLink(v)}${!v.gedaan&&(hasPlan()||isStaff())?`<div class="row" style="margin-top:10px">${v.genomen===AUTH.id?`<button class="btn sec sm col" onclick="geefTerug('${v.id}')">↩ Uit mijn planning</button>`:!v.genomen&&hasPlan()?`<button class="btn sm col" onclick="neemOp('${v.id}')">📅 ${isStaff()?'Zelf nemen':'Opdracht nemen'}</button>`:''}${isStaff()?`<button class="btn sec sm col" onclick="toewijzen('${v.id}')">👤 ${v.genomen?'Andere persoon':'Toewijzen'}</button>`:''}</div>`:''}${v.taak==='Boren'?boorBody(p,v):''}
     ${!v.gedaan&&v.taak!=='Boren'&&String(v.foto||'').startsWith('data:image/svg')?`<button class="btn sec sm" style="margin-top:10px;width:100%" onclick="addFotoTo('${v.id}')">📷 Foto toevoegen</button>`:''}
     ${!v.gedaan&&!isUitv()?`<div class="row" style="margin-top:10px;align-items:center"><span class="mut">Uitvoeren op</span><input type="date" value="${v.gepland||''}" onchange="setDag('${v.id}',this.value)" style="flex:1;padding:8px 10px"></div>`:''}
     <div class="row" style="margin-top:10px">${mapsPin(v)?`<a class="btn sec sm col" target="_blank" rel="noopener" href="${mapsPin(v)}">📍 Maps</a>`:`<button class="btn sec sm col" onclick="setLoc('${v.id}')">📍 Locatie</button>`}<button class="btn sec sm" onclick="history_('${v.id}')">🕘</button></div>${v.gedaan?`<div class="row" style="margin-top:8px"><button class="btn sec col" onclick="recallVak('${p.id}','${v.id}')">↩ Terugzetten naar open</button></div>`:`<div class="row" style="margin-top:8px">${noSaw(v)?'':`<button class="btn ${v.gezaagd?'sec':'ok'} col" style="white-space:nowrap" onclick="zaagVak('${v.id}',${v.gezaagd?'false':'true'})">${SAW} ${v.gezaagd?'Niet gezaagd':(v.zaagType==='breed'?'Breed gezaagd':v.zaagType==='krimp'?'Krimp gezaagd':'Gezaagd')}</button>`}<button class="btn ok col" onclick="doneVak('${p.id}','${v.id}')">✔ Gedaan</button></div>`}<div class="row" style="margin-top:8px"><button class="btn sec sm col" onclick="addSig('${p.id}',false,true,'${v.id}')">🏁 Afgewerkt werk${(p.fotos||[]).filter(f=>f.bron===v.id).length?' ('+(p.fotos||[]).filter(f=>f.bron===v.id).length+')':''}</button><button class="btn sec sm" onclick="addSig('${p.id}',true,true,'${v.id}')" aria-label="Afgewerkt werk uit galerij">🖼</button></div></div>`;
@@ -571,31 +583,72 @@ function neemDag(d){NEEM.d=d;neemRender()}
 async function neemGo(){const d=/^\d{4}-\d{2}-\d{2}$/.test(NEEM.d)?NEEM.d:todayISO();closeModal();await updItem(NEEM.id,{genomen:AUTH.id,genomenNaam:myName(),genomenOp:Date.now(),gepland:d});toast('In je planning gezet voor '+fmtDay(d))}
 async function geefTerug(id){if(await ask('Deze opdracht uit je planning halen? Iemand anders kan ze dan nemen.','Uit planning'))updItem(id,{genomen:null,genomenNaam:null,genomenOp:null})}
 /* Wie bekijken we: eigen planning, of (beheerder) die van iemand anders */
-function planWho(){const k=V.plw||'mij';if(k==='mij')return {ids:[AUTH.id],naam:(myName()||'').toLowerCase()};const ids=(AUTH.members||[]).filter(m=>(m.naam||'').trim().toLowerCase()===k).map(m=>m.id);return {ids,naam:k}}
+/* Wie kan er ingepland worden: beheerder ziet alle leden, werfleider via member_roster() */
+let ROSTER=null,rosterAt=0;
+async function loadRoster(){if(!SB||!isStaff()||Date.now()-rosterAt<30000)return;rosterAt=Date.now();try{const {data,error}=await SB.rpc('member_roster');if(!error&&data){ROSTER=data;softRender()}}catch(e){}}
+function roster(){const src=isBeheer()?(AUTH.members||[]).filter(m=>m.status==='approved'||m.status==='uitgelogd').map(m=>({id:m.id,naam:m.naam,role:m.role})):(ROSTER||[]);if(!isBeheer())setTimeout(loadRoster,0);
+  const G={};src.forEach(m=>{const k=(m.naam||'').trim().toLowerCase();if(!k)return;const g=G[k]=G[k]||{k,naam:m.naam.trim(),ids:[],role:m.role};g.ids.push(m.id);if(m.role==='uitvoerder')g.role='uitvoerder'});
+  const me=(myName()||'').trim().toLowerCase();return Object.values(G).filter(g=>g.k!==me).sort((a,b)=>(a.role==='uitvoerder'?0:1)-(b.role==='uitvoerder'?0:1)||a.naam.localeCompare(b.naam))}
+function planWho(){const k=V.plw||'mij';if(k==='mij')return {ids:[AUTH.id],naam:(myName()||'').trim().toLowerCase()};const g=roster().find(x=>x.k===k);return {ids:g?g.ids:[],naam:k,disp:g?g.naam:k}}
+const volgSort=(a,b)=>(a.d||'9999').localeCompare(b.d||'9999')||((a.i.volg??1e9)-(b.i.volg??1e9))||String(a.i.uur||'99').localeCompare(String(b.i.uur||'99'))||((a.i.tijd||0)-(b.i.tijd||0));
 function myPlan(own){const w=own?{ids:[AUTH.id],naam:(myName()||'').trim().toLowerCase()}:planWho(),mine=(id,n)=>w.ids.includes(id)||(!!w.naam&&(n||'').trim().toLowerCase()===w.naam);const L=[];
   RAW.items.forEach(i=>{if(i.kind==='plan'){if(mine(i.voor||i.door,i.voorNaam||i.doorNaam))L.push({t:'p',i,d:i.datum||'',done:!!i.gedaan})}
     else if(i.kind==='vak'&&i.genomen&&mine(i.genomen,i.genomenNaam)){const p=proj(i.pid);if(p)L.push({t:'o',i,p,d:i.gepland||'',done:!!i.gedaan})}});
-  return L.sort((a,b)=>(a.d||'9999').localeCompare(b.d||'9999')||String(a.i.uur||'99').localeCompare(String(b.i.uur||'99')))}
+  return L.sort(volgSort)}
+/* Volgorde van een dag wijzigen */
+let ORD={};
+function planMoveUp(key,idx,dir){const L=ORD[key];if(!L)return;const j=idx+dir;if(j<0||j>=L.length)return;const a=[...L];[a[idx],a[j]]=[a[j],a[idx]];a.forEach((id,n)=>{const it=RAW.items.find(x=>x.id===id);if(it&&it.volg!==n+1){it.volg=n+1;updItem(id,{volg:n+1})}});rebuild();render()}
+function dayList(l,key,canOrder){ORD[key]=l.map(x=>x.i.id);return l.map((x,n)=>planCard(x,canOrder&&l.length>1?{key,n,len:l.length}:null)).join('')}
+function personSelect(){if(!isStaff())return '';const R=roster();if(!R.length)return '';const k=V.plw||'mij';
+  return `<div class="row" style="align-items:center;gap:10px;margin-bottom:12px"><span class="mut" style="white-space:nowrap">Planning van</span><select onchange="V.plw=this.value;render()" style="flex:1"><option value="mij" ${k==='mij'?'selected':''}>Mijzelf</option>${R.map(g=>`<option value="${esc(g.k)}" ${k===g.k?'selected':''}>${esc(g.naam)}${g.role==='uitvoerder'?' (uitvoerder)':g.role==='werfleider'||g.role==='medewerker'?' (werfleider)':''}</option>`).join('')}</select></div>`}
 function vPlanning(){
-  const L=myPlan(),t=todayISO(),B=isBeheer();
-  let h='';
-  if(B){const G={};(AUTH.members||[]).filter(m=>m.status==='approved'&&m.id!==AUTH.id&&(m.planning||m.role==='beheerder')).forEach(m=>{const k=(m.naam||'').trim().toLowerCase();if(k&&k!==(myName()||'').trim().toLowerCase())G[k]=m.naam.trim()});
-    const E=Object.entries(G).sort((a,b)=>a[1].localeCompare(b[1]));if(E.length)h+=`<div class="row" style="align-items:center;gap:10px;margin-bottom:12px"><span class="mut" style="white-space:nowrap">Planning van</span><select onchange="V.plw=this.value;render()" style="flex:1">${[['mij','Mijzelf'],...E].map(([k,n])=>`<option value="${esc(k)}" ${(V.plw||'mij')===k?'selected':''}>${esc(n)}</option>`).join('')}</select></div>`}
-  h+=`<button class="btn big" onclick="planAdd()">＋ Toevoegen aan planning</button><div class="mut" style="margin:8px 2px 4px">Neem een opdracht bij Opdrachten met “Opdracht nemen”, of voeg hier zelf iets toe.</div>`;
+  const L=myPlan(),t=todayISO(),other=(V.plw||'mij')!=='mij',w=planWho();
+  let h=personSelect();
+  h+=`<div class="row" style="gap:8px"><button class="btn big col" onclick="planAdd()">＋ Toevoegen</button>${isStaff()?`<button class="btn sec big col" onclick="assignPick()">👤 Opdracht toewijzen</button>`:''}</div><div class="mut" style="margin:8px 2px 4px">${other?`Wat je hier toevoegt of toewijst, komt in de planning van ${esc(w.disp||'')}.`:'Neem een opdracht bij Opdrachten met “Opdracht nemen”, of voeg hier zelf iets toe.'}</div>`;
   const open=L.filter(x=>!x.done||x.d===t),late=open.filter(x=>x.d&&x.d<t&&!x.done),G=[];
-  if(late.length)G.push(['Te laat',late,'r']);
-  [...new Set(open.filter(x=>x.d&&x.d>=t).map(x=>x.d))].forEach(d=>G.push([d===t?'Vandaag · '+fmtDay(d):d===isoPlus(1)?'Morgen · '+fmtDay(d):fmtDay(d),open.filter(x=>x.d===d),d===t?'r':d<=isoPlus(2)?'d-or':'g']));
-  const nd=open.filter(x=>!x.d);if(nd.length)G.push(['Zonder datum',nd,'n']);
-  if(!G.length)return h+'<div class="empty">Je planning is leeg.</div>';
-  return h+G.map(([tl,l,c])=>`<h2 style="margin-top:18px"><span class="badge ${c}" style="font-size:13px">${tl}</span> <span class="mut">${l.length}</span></h2>`+l.map(planCard).join('')).join('');
+  if(late.length)G.push(['Te laat',late,'r','late']);
+  [...new Set(open.filter(x=>x.d&&x.d>=t).map(x=>x.d))].forEach(d=>G.push([d===t?'Vandaag · '+fmtDay(d):d===isoPlus(1)?'Morgen · '+fmtDay(d):fmtDay(d),open.filter(x=>x.d===d),d===t?'r':d<=isoPlus(2)?'d-or':'g',d]));
+  const nd=open.filter(x=>!x.d);if(nd.length)G.push(['Zonder datum',nd,'n','nd']);
+  if(!G.length)return h+`<div class="empty">${other?'Deze planning is leeg.':'Je planning is leeg.'}</div>`;
+  return h+G.map(([tl,l,c,key])=>`<h2 style="margin-top:18px"><span class="badge ${c}" style="font-size:13px">${tl}</span> <span class="mut">${l.length}</span></h2>`+dayList(l,key,true)).join('');
 }
-function planCard(x){const i=x.i;
-  if(x.t==='o'){const p=x.p;return `<div class="card ${vcls(i)} ${i.gedaan?'done':''}"><div class="row"><div class="col"><b>${esc(p.naam)}</b><div style="margin:2px 0">${taskBadges(i)}</div>${adresHtml(i)}${i.nota?`<div class="mut">${esc(i.nota)}</div>`:''}</div></div>
-    <div class="row" style="margin-top:10px">${mapsPin(i)?`<a class="btn sec sm col" target="_blank" rel="noopener" href="${mapsPin(i)}">📍 Maps</a>`:''}<button class="btn sec sm col" onclick="V.q='';V.tOpen={['${p.id}']:true};go('todo')">Open opdracht</button></div>
+function ordBtns(o){return o?`<div style="display:flex;flex-direction:column;gap:4px;margin-left:6px"><button class="btn sec sm" style="padding:4px 10px" ${o.n===0?'disabled':''} onclick="planMoveUp('${o.key}',${o.n},-1)" aria-label="Hoger">▲</button><button class="btn sec sm" style="padding:4px 10px" ${o.n===o.len-1?'disabled':''} onclick="planMoveUp('${o.key}',${o.n},1)" aria-label="Lager">▼</button></div>`:''}
+function planCard(x,o){const i=x.i,num=o?`<div class="num" style="margin-right:4px">${o.n+1}</div>`:'';
+  const door=i.toegewezenDoor&&i.toegewezenDoor!==AUTH.id?`<div class="mut">Ingepland door <span data-uid="${esc(i.toegewezenDoor)}">${esc(i.toegewezenNaam||'…')}</span></div>`:'';
+  if(x.t==='o'){const p=x.p;return `<div class="card ${vcls(i)} ${i.gedaan?'done':''} ${dayCls(i)}"><div class="row" style="align-items:flex-start">${num}<div class="col"><b>${esc(p.naam)}</b><div style="margin:2px 0">${taskBadges(i)}</div>${adresHtml(i)}${i.nota?`<div class="mut">${esc(i.nota)}</div>`:''}${door}${planLink(i)}</div>${ordBtns(o)}</div>
+    <div class="row" style="margin-top:10px">${mapsPin(i)?`<a class="btn sec sm col" target="_blank" rel="noopener" href="${mapsPin(i)}">📍 Maps</a>`:''}<button class="btn sec sm col" onclick="V.q='';V.tOpen={['${p.id}']:true};go(isUitv()?'home':'todo')">Open opdracht</button></div>
     <div class="row" style="margin-top:8px">${i.gedaan?'<span class="badge g">✔ Gedaan</span>':`<button class="btn sec sm" onclick="planMove('${i.id}','o')">📅 Verzetten</button><button class="btn ok sm col" onclick="doneVak('${p.id}','${i.id}')">✔ Gedaan</button>`}</div></div>`}
-  const p=i.pid?proj(i.pid):null;
-  return `<div class="card ${i.gedaan?'done':''}" style="border-left:4px solid #1c62d6"><div class="row"><div class="col"><b>${i.uur?esc(i.uur)+' · ':''}${esc(i.titel||'')}</b>${p?`<div class="mut">📁 <a href="#" onclick="event.preventDefault();openProject('${p.id}')">${esc(p.naam)}</a></div>`:''}${i.nota?`<div class="mut" style="color:var(--ink)">${esc(i.nota)}</div>`:''}${i.voor&&i.voor!==i.door?`<div class="mut">Toegevoegd door <span data-uid="${esc(i.door)}">…</span></div>`:''}</div></div>
-    <div class="row" style="margin-top:10px">${i.gedaan?`<button class="btn sec sm col" onclick="updItem('${i.id}',{gedaan:false})">↩ Terug open</button>`:`<button class="btn sec sm" onclick="planMove('${i.id}','p')">📅 Verzetten</button><button class="btn ok sm col" onclick="updItem('${i.id}',{gedaan:true,klaarOp:Date.now()})">✔ Klaar</button>`}<button class="btn danger sm" onclick="planDel('${i.id}')">🗑</button></div></div>`}
+  const p=i.pid?proj(i.pid):null,canDel=i.door===AUTH.id||isStaff();
+  return `<div class="card ${i.gedaan?'done':''}" style="border-left:4px solid #1c62d6"><div class="row" style="align-items:flex-start">${num}<div class="col"><b>${i.uur?esc(i.uur)+' · ':''}${esc(i.titel||'')}</b>${p?`<div class="mut">📁 <a href="#" onclick="event.preventDefault();openProject('${p.id}')">${esc(p.naam)}</a></div>`:''}${i.nota?`<div class="mut" style="color:var(--ink)">${esc(i.nota)}</div>`:''}${i.voor&&i.voor!==i.door?`<div class="mut">Ingepland door <span data-uid="${esc(i.door)}">${esc(i.doorNaam||'…')}</span></div>`:''}</div>${ordBtns(o)}</div>
+    <div class="row" style="margin-top:10px">${i.gedaan?`<button class="btn sec sm col" onclick="updItem('${i.id}',{gedaan:false})">↩ Terug open</button>`:`<button class="btn sec sm" onclick="planMove('${i.id}','p')">📅 Verzetten</button><button class="btn ok sm col" onclick="updItem('${i.id}',{gedaan:true,klaarOp:Date.now()})">✔ Klaar</button>`}${canDel?`<button class="btn danger sm" onclick="planDel('${i.id}')">🗑</button>`:''}</div></div>`}
+/* Opdracht toewijzen aan iemand (werfleider/beheerder) */
+let ASG=null;
+function toewijzen(id){const v=RAW.items.find(x=>x.id===id);if(!v)return;const g=V.plw&&V.plw!=='mij'?V.plw:(roster().find(x=>x.role==='uitvoerder')||{}).k||'';ASG={id,k:g,d:v.gepland||todayISO()};asgRender()}
+function asgRender(){const v=RAW.items.find(x=>x.id===ASG.id),p=v&&proj(v.pid),R=roster();
+  modal(`<h3 style="margin-top:0">Opdracht toewijzen</h3><div class="mut">${esc(v.taak||'')}${v.actie?' '+esc(v.actie):''} · ${esc(p?p.naam:'')}</div>
+  <label>Aan wie?</label>${R.length?`<div class="chips">${R.map(g=>`<button class="chip ${ASG.k===g.k?'on':''}" onclick="ASG.k='${esc(g.k)}';asgRender()">${esc(g.naam)}</button>`).join('')}</div>`:'<div class="mut">Nog geen gebruikers gevonden. (Heb je planning2.sql uitgevoerd?)</div>'}
+  <label>Wanneer?</label>${dagChips(ASG.d,'asgDag')}
+  <div class="row" style="margin-top:16px"><button class="btn sec col" onclick="closeModal()">Annuleer</button><button class="btn col" onclick="asgGo()" ${ASG.k?'':'disabled'}>Toewijzen</button></div>`)}
+function asgDag(d){ASG.d=d;asgRender()}
+async function asgGo(){const g=roster().find(x=>x.k===ASG.k);if(!g)return;const d=/^\d{4}-\d{2}-\d{2}$/.test(ASG.d)?ASG.d:todayISO();closeModal();
+  await updItem(ASG.id,{genomen:g.ids[g.ids.length-1],genomenNaam:g.naam,genomenOp:Date.now(),gepland:d,toegewezenDoor:AUTH.id,toegewezenNaam:myName(),volg:null});toast(`Toegewezen aan ${g.naam} voor ${fmtDay(d)}`)}
+function assignPick(){const L=openTasks().filter(x=>!x.v.genomen).sort((a,b)=>String(a.v.gepland||'9999').localeCompare(String(b.v.gepland||'9999')));
+  modal(`<h3 style="margin-top:0">Welke opdracht?</h3>${L.length?`<div style="max-height:60vh;overflow:auto">${L.map(({p,v})=>`<button class="btn sec" style="width:100%;justify-content:flex-start;text-align:left;margin-bottom:6px;flex-wrap:wrap;gap:6px" onclick="toewijzen('${v.id}')"><b>${esc(p.naam)}</b> ${taskBadges(v)}</button>`).join('')}</div>`:'<div class="empty">Geen open opdrachten die nog niet ingepland zijn.</div>'}<button class="btn sec big" style="margin-top:10px" onclick="closeModal()">Sluiten</button>`)}
+/* Dashboard van de uitvoerder: planning van de dag + alle opdrachten */
+function vHome(){
+  const d=V.hd||todayISO(),t=todayISO(),L=myPlan(true),day=L.filter(x=>x.d===d),late=d===t?L.filter(x=>x.d&&x.d<t&&!x.done):[];
+  const tom=isoPlus(1);
+  let h=`<div class="chips" style="align-items:center"><button class="chip ${d===t?'on':''}" onclick="V.hd='${t}';render()">Vandaag</button><button class="chip ${d===tom?'on':''}" onclick="V.hd='${tom}';render()">Morgen</button><input type="date" value="${d}" onchange="V.hd=this.value||'${t}';render()" style="width:auto;flex:1;min-width:150px;padding:9px 12px"></div>`;
+  h+=`<h2 style="margin-top:6px">Mijn planning · ${d===t?'vandaag':d===tom?'morgen':fmtDay(d)}</h2>`;
+  if(late.length)h+=`<div class="mut" style="margin:0 2px 6px;color:var(--rd);font-weight:700">Nog niet gedaan van vroeger</div>`+dayList(late,'hl',false);
+  const open=day.filter(x=>!x.done),done=day.filter(x=>x.done);
+  if(!day.length&&!late.length)h+=`<div class="empty" style="padding:18px 10px">Niets ingepland${d===t?' voor vandaag':''}.</div>`;
+  else{if(open.length>1)h+=`<div class="mut" style="margin:0 2px 8px">Kies zelf de volgorde met ▲ ▼.</div>`;h+=dayList(open,'h'+d,true)+done.map(x=>planCard(x,null)).join('');
+    const stops=[...late,...open].map(x=>x.i).filter(i=>i.lat!=null);
+    if(stops.length){const q=s=>s.adres||`${s.lat},${s.lng}`,last=stops[stops.length-1];h+=`<a class="btn big" style="margin-top:4px" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(q(last))}${stops.length>1?'&waypoints='+encodeURIComponent(stops.slice(0,-1).slice(0,9).map(q).join('|')):''}&travelmode=driving">🧭 Route in deze volgorde (${stops.length})</a>`}}
+  if(hasPlan())h+=`<button class="btn sec big" style="margin-top:10px" onclick="planAdd()">＋ Zelf iets toevoegen</button>`;
+  return h+`<h2 style="margin-top:28px">Alle opdrachten</h2>`+vTodo();
+}
 let PMV=null;
 function planMove(id,t){const i=RAW.items.find(x=>x.id===id);PMV={id,t,d:(t==='o'?i.gepland:i.datum)||todayISO()};pmRender()}
 function pmRender(){modal(`<h3 style="margin-top:0">Verzetten naar</h3>${dagChips(PMV.d,'pmDag')}<div class="row" style="margin-top:16px"><button class="btn sec col" onclick="closeModal()">Annuleer</button><button class="btn col" onclick="pmGo()">Opslaan</button></div>`)}
@@ -604,9 +657,9 @@ function pmGo(){const d=/^\d{4}-\d{2}-\d{2}$/.test(PMV.d)?PMV.d:null;closeModal(
 async function planDel(id){if(await ask('Dit uit je planning verwijderen?','Verwijderen'))delDoc('items/'+id)}
 let PA=null;
 function planAdd(){PA={d:todayISO()};paRender()}
-function paRender(){const w=planWho(),other=(V.plw||'mij')!=='mij';
+function paRender(){const other=V.tab==='planning'&&(V.plw||'mij')!=='mij',w=other?planWho():{};
   const keep=k=>{const e=$('#'+k);return e?e.value:(PA[k]||'')};['pat','pau','pap','pan'].forEach(k=>PA[k]=keep(k));
-  modal(`<h3 style="margin-top:0">Toevoegen aan planning${other?' van '+esc(((AUTH.members||[]).find(m=>w.ids.includes(m.id))||{}).naam||''):''}</h3>
+  modal(`<h3 style="margin-top:0">Toevoegen aan planning${other?' van '+esc(w.disp||''):''}</h3>
   <label>Wat?</label><input type="text" id="pat" value="${esc(PA.pat||'')}" placeholder="bv. Machine ophalen in Ninove">
   <label>Wanneer?</label>${dagChips(PA.d,'paDag')}
   <label>Uur <span style="font-weight:400">(niet verplicht)</span></label><input type="time" id="pau" value="${esc(PA.pau||'')}" style="width:100%;font:inherit;padding:12px;border:1px solid #e3e6df;border-radius:14px;background:#f6f7f5">
@@ -615,7 +668,7 @@ function paRender(){const w=planWho(),other=(V.plw||'mij')!=='mij';
   <div class="row" style="margin-top:14px"><button class="btn sec col" onclick="closeModal()">Annuleer</button><button class="btn col" onclick="paGo()">Toevoegen</button></div>`);
   setTimeout(()=>{const e=$('#pat');if(e&&!e.value)e.focus()},50)}
 function paDag(d){PA.d=d;paRender()}
-async function paGo(){const ti=$('#pat').value.trim();if(!ti)return toast('Vul in wat er moet gebeuren');const w=planWho(),other=(V.plw||'mij')!=='mij',vm=other?(AUTH.members||[]).find(m=>w.ids.includes(m.id)):null;
+async function paGo(){const ti=$('#pat').value.trim();if(!ti)return toast('Vul in wat er moet gebeuren');const other=V.tab==='planning'&&(V.plw||'mij')!=='mij',w=other?planWho():null,vm=w&&w.ids.length?{id:w.ids[w.ids.length-1],naam:w.disp}:null;
   const it={id:uid(),kind:'plan',titel:ti,datum:/^\d{4}-\d{2}-\d{2}$/.test(PA.d||'')?PA.d:null,uur:$('#pau').value||null,pid:$('#pap').value||null,nota:$('#pan').value.trim(),gedaan:false,tijd:Date.now(),door:AUTH.id};
   if(vm){it.voor=vm.id;it.voorNaam=vm.naam||''}
   closeModal();await putItem(it);toast('Toegevoegd aan de planning')}
@@ -806,6 +859,7 @@ function vProject(){
   if(U&&!W.some(w=>w.n(p)))h+=`<div class="mut" style="margin:0 2px 10px">Nog niets toegevoegd.</div>`;
   h+=W.find(w=>w.k===V.ptab).html(p)}
   h+=`<button class="btn big" style="margin-top:20px" onclick="confirmProject()">✔ Bevestigen</button>`;
+  h=`<div class="pview ${p.status==='klaar'?'pklaar':''}">`+h+'</div>';
   if(!U)h+=`<div class="acts" style="margin-top:24px"><button class="btn danger sm" onclick="delProject('${p.id}')">Project verwijderen</button> <button class="btn wa sm" onclick="waShare('${p.id}')">WhatsApp</button> <button class="btn sec sm" onclick="reportPdf('${p.id}')">📄 Rapport (PDF)</button> <button class="btn sec sm" onclick="editProject('${p.id}')">✎ Aanpassen</button> <button class="btn sec sm" onclick="mergeProject('${p.id}')">Samenvoegen</button></div>`;
   return h;
 }
@@ -1251,7 +1305,7 @@ const isWerf=()=>AUTH.role==='werfleider';
 const isUitv=()=>AUTH.role==='uitvoerder';
 const isStaff=()=>isBeheer()||isWerf();
 let planRpc=null,planRpcAt=0;
-const hasPlan=()=>{if(!AUTH.role)return false;if(isBeheer())return true;const me=(AUTH.members||[]).find(m=>m.id===AUTH.id);if(me&&me.planning)return true;return !!planRpc};
+const hasPlan=()=>{if(!AUTH.role)return false;if(isBeheer()||isWerf())return true;const me=(AUTH.members||[]).find(m=>m.id===AUTH.id);if(me&&me.planning)return true;return !!planRpc};
 async function checkPlan(){if(!SB||!AUTH.id||Date.now()-planRpcAt<20000)return;planRpcAt=Date.now();try{const {data,error}=await SB.rpc('has_planning');if(!error){const b=!!data;if(b!==!!planRpc){planRpc=b;softRender()}}}catch(e){}}
 const isLid=()=>!!AUTH.role;
 const pendingN=()=>AUTH.members.filter(m=>m.status==='pending').length;
