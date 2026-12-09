@@ -542,11 +542,13 @@ async function sendRequest(){
 Object.assign(V,{q:'',st:'open',dt:'all',spo:false,tview:'lijst',pin:null});
 const allTasks=()=>S.projects.flatMap(p=>allV(p).filter(v=>v.taak).map(v=>({p,v})));
 const byUrgency=(a,b)=>(!!b.v.spoed-!!a.v.spoed)||((a.v.aangevraagd||a.v.tijd||0)-(b.v.aangevraagd||b.v.tijd||0));
+const isIngepland=v=>!!(v.gepland||v.genomen);
 function filtered(){
   const q=V.q.trim().toLowerCase(),now=Date.now(),t0=new Date().setHours(0,0,0,0);
   return allTasks().filter(({p,v})=>{
     if(V.st==='open'&&v.gedaan)return false;if(V.st==='gedaan'&&!v.gedaan)return false;
     if(V.spo&&!v.spoed)return false;
+    if(V.ip==='niet'&&isIngepland(v))return false;if(V.ip==='wel'&&!isIngepland(v))return false;
     if(V.tw&&V.tw!=='alle'&&(ownerName(p).toLowerCase()||'?')!==V.tw)return false;
     const t=v.aangevraagd||v.tijd||0;
     if(V.dt==='today'&&t<t0)return false;if(V.dt==='week'&&t<now-7*864e5)return false;if(V.dt==='plan'&&v.gepland!==todayISO())return false;
@@ -782,6 +784,7 @@ function vTodo(){
   <div class="card"><input type="text" placeholder="🔍 Zoek op adres, straat, project of opmerking" value="${esc(V.q)}" oninput="V.q=this.value;$('#tlist').innerHTML=tlistHtml();fillNames()">
   <div class="row" style="margin-top:8px"><select onchange="filterChange('st',this.value)"><option value="open" ${V.st==='open'?'selected':''}>Open</option><option value="gedaan" ${V.st==='gedaan'?'selected':''}>Gedaan</option><option value="alle" ${V.st==='alle'?'selected':''}>Alle statussen</option></select>
   <select onchange="filterChange('dt',this.value)"><option value="all" ${V.dt==='all'?'selected':''}>Alle data</option><option value="today" ${V.dt==='today'?'selected':''}>Vandaag aangevraagd</option><option value="week" ${V.dt==='week'?'selected':''}>Laatste 7 dagen</option><option value="plan" ${V.dt==='plan'?'selected':''}>Gepland vandaag</option></select></div>
+  <div class="tabs" style="margin:8px 0 0">${[['','Alles'],['niet','Niet ingepland'],['wel','Ingepland']].map(([k,l])=>`<button class="${(V.ip||'')===k?'on':''}" onclick="filterChange('ip','${k}')">${l} (${allTasks().filter(({v})=>(V.st==='alle'||(V.st==='gedaan')===!!v.gedaan)&&(!k||(k==='wel')===isIngepland(v))).length})</button>`).join('')}</div>
   ${(()=>{const M={};allTasks().forEach(({p})=>{const n=ownerName(p),k=n.toLowerCase()||'?';M[k]=M[k]||{n:n||'Onbekend',c:0};if(!0)M[k].c++});const E=Object.entries(M).sort((a,b)=>a[1].n.localeCompare(b[1].n));const tw=V.tw||'alle';return E.length>1||tw!=='alle'?`<div class="row" style="margin-top:8px;align-items:center;gap:10px"><span class="mut" style="white-space:nowrap">Werfleider</span><select onchange="filterChange('tw',this.value)" style="flex:1"><option value="alle" ${tw==='alle'?'selected':''}>Alle werfleiders</option>${E.map(([k,o])=>`<option value="${esc(k)}" ${tw===k?'selected':''}>${esc(o.n)}</option>`).join('')}</select></div>`:''})()}
   <div class="chips" style="margin:8px 0 0"><button class="chip ${sortAfst()?'on':''}" onclick="filterChange('ts','afst')">📍 Dichtstbij eerst</button><button class="chip ${sortAfst()?'':'on'}" onclick="filterChange('ts','urg')">🕘 Oudste / spoed eerst</button><button class="chip ${V.spo?'on':''}" onclick="filterChange('spo',${!V.spo})">🔥 Alleen spoed</button></div>${sortAfst()&&V.hereFail&&!V.here?'<div class="mut" style="margin-top:6px">Locatie niet beschikbaar: zet locatie aan om op afstand te sorteren.</div>':''}</div>
   <div id="tlist">${tlistHtml()}</div>`+
