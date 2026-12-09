@@ -3,7 +3,7 @@
 -- Enkel de uitvoerder beheert leden en codes en ziet in de app de opdrachten, route en instellingen.
 
 alter table public.access_codes drop constraint if exists access_codes_role_check;
-alter table public.access_codes add constraint access_codes_role_check check (role in ('beheerder','werfleider','medewerker'));
+alter table public.access_codes add constraint access_codes_role_check check (role in ('beheerder','werfleider','uitvoerder','medewerker'));
 
 -- is_staff = elk goedgekeurd lid (alle rollen). is_leiding = uitvoerder of werfleider (zien het logboek).
 create or replace function public.is_staff() returns boolean
