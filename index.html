@@ -158,6 +158,43 @@ footer{color:#5d665f}
  .selbar{bottom:calc(88px + env(safe-area-inset-bottom))}
 }
 @media(min-width:760px){#nav button{border-radius:999px;border-bottom:0;padding:8px 14px}#nav button.on{background:#b5f03a1f}}
+
+/* ===== Licht thema (witte achtergrond) ===== */
+:root{--bg:#ffffff;--card:#fff;--ink:#0f1412;--mut:#6b746d;--line:#e8ebe6;--or2:#eefad2;--orink:#2f5200;--ok:#1f9d55;--rd:#e5484d;--glass:#fff}
+html{background:#fff}
+body{background:#fff;color:var(--ink)}
+.hello b{color:var(--ink)}
+.card{background:#fff;border:1px solid #edf0eb;box-shadow:0 8px 24px #0f14120f,0 1px 2px #0f14120a}
+.btn.sec{background:#fff;color:var(--ink);border:1px solid #e3e6df}
+.btn.danger{background:#fff;color:#c92a2a;border:1px solid #f3c6c6}
+.chip{background:#f4f6f2;color:var(--ink);border:1px solid #e6e9e3}
+.chip.on{background:#0b0b0c;border-color:#0b0b0c;color:var(--or)}
+input[type=text],input[type=password],input[type=number],input[type=time],input[type=search],textarea,select{background:#f6f7f5;color:var(--ink);border:1px solid #e3e6df}
+input::placeholder,textarea::placeholder{color:#9aa29b}
+input[type=text]:focus,input[type=password]:focus,textarea:focus,select:focus{border-color:#0b0b0c;box-shadow:0 0 0 3px #b5f03a66;background:#fff}
+select option{background:#fff;color:var(--ink)}
+input[type=checkbox]{accent-color:#2f5200}
+.thumb,.grid img{background:#e9ece7}
+.badge{background:#eefad2;color:#2f5200}
+.badge.g{background:#e3f5ea;color:#1f9d55}.badge.b,.badge.kb{background:#e7f0ff;color:#1c62d6}.badge.r{background:#fde8e8;color:#c92a2a}
+.badge.kv{background:#fff0e6;color:#c2410c}.badge.ks{background:#f1e9ff;color:#6d28d9}.badge.n{background:#eee;color:#666}
+.tabs{background:#f1f3ef;border:0}
+.tabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px #0f141222}
+.stat div{background:#fff;border:1px solid #edf0eb;box-shadow:0 8px 24px #0f14120f}
+.stat div:first-child{background:radial-gradient(120% 140% at 0% 0%,#d8ff7a 0,#a6e22e 55%,#86c21a 100%);box-shadow:0 14px 30px #b5f03a55}
+.bar{background:#eceee8}
+.modal{background:#0f141266}
+.modal .box{background:#fff;color:var(--ink);border:0;box-shadow:0 -10px 40px #0003}
+.offl #main::before{background:#fde8e8;color:#8a1c1c}
+.toast{background:#0b0b0c;color:var(--or);border:0}
+a{color:#2f6f00}
+.num{background:#0b0b0c;color:var(--or)}
+footer{color:#9aa29b}
+.hbtn.light{background:#f4f6f2;color:var(--ink);border-color:#e6e9e3}
+.card [style*="background:var(--or2)"],.card[style*="background:var(--or2)"]{background:#f6fce9!important}
+@media(max-width:759px){#nav{background:#0b0b0cf0;border-color:#0b0b0c;box-shadow:0 14px 34px #0f141240}#nav .cnt{box-shadow:0 0 0 2px #0b0b0c}}
+#top,#top[style]{background:#0b0b0c!important}
+@media(min-width:760px){#nav button.on{background:#b5f03a26}}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -485,7 +522,7 @@ function tlistHtml(){
   V.tOpen=V.tOpen||{};
   const hint=V.st==='open'&&allTasks().some(x=>x.v.gedaan)?`<div class="mut" style="text-align:center;margin:14px 0 4px">Per ongeluk op Gedaan getikt? <a href="#" onclick="event.preventDefault();filterChange('st','gedaan')">Bekijk de gedane opdrachten</a> en zet ze terug.</div>`:'';
   return G.map(g=>{const o=V.q||G.length===1||V.tOpen[g.p.id],sp=g.l.filter(x=>x.v.spoed&&!x.v.gedaan).length,nd=g.l.filter(x=>!x.v.gedaan).length;
-    return `<div class="card" style="cursor:pointer;padding:12px 14px" onclick="toggleTP('${g.p.id}')"><div class="row"><div class="col"><b>${esc(g.p.naam)}</b><div class="mut" style="margin-top:2px">${nd} open${g.l.length>nd?` · ${g.l.length-nd} gedaan`:''}</div></div>${sp?`<span class="badge" style="background:#ff6b6b22;color:#ff9a9a">🔥 ${sp} spoed</span>`:''}<span style="font-size:20px;margin-left:6px">${o?'⌄':'›'}</span></div></div>`
+    return `<div class="card" style="cursor:pointer;padding:12px 14px" onclick="toggleTP('${g.p.id}')"><div class="row"><div class="col"><b>${esc(g.p.naam)}</b><div class="mut" style="margin-top:2px">${nd} open${g.l.length>nd?` · ${g.l.length-nd} gedaan`:''}</div></div>${sp?`<span class="badge" style="background:#fde8e8;color:#c92a2a">🔥 ${sp} spoed</span>`:''}<span style="font-size:20px;margin-left:6px">${o?'⌄':'›'}</span></div></div>`
     +(o?`<div style="margin-left:8px;padding-left:8px;border-left:3px solid var(--line,#ddd)">${g.l.map(taskCard).join('')}</div>`:'')}).join('')+hint;
 }
 function toggleTP(id){V.tOpen=V.tOpen||{};V.tOpen[id]=!V.tOpen[id];$('#tlist').innerHTML=tlistHtml();fillNames()}
