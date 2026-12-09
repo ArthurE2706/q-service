@@ -64,3 +64,6 @@ Op het gratis Hobby-plan worden deployments van een privé-repository enkel gebo
 
 ## Werfleider (3e rol)
 Voer `supabase/werfleider.sql` uit in de SQL Editor. De werfleider ziet en bewerkt alle projecten en foto's (ook foto's uit de galerij toevoegen), maar heeft geen opdrachten, route of beheer. Stel de code in via Beheer, Toegangscodes.
+
+## Logboek
+Voer `supabase/logboek.sql` uit. De database houdt zelf bij wie wanneer een project aanmaakt of verwijdert (niet aan te passen vanuit de app). Zichtbaar onderaan het Dashboard voor uitvoerder en werfleider.

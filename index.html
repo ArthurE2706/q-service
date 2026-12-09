@@ -594,7 +594,16 @@ function routeHtml(r){
 }
 
 /* ============ Dashboard ============ */
-function vDash(){
+function vDash(){return vDash0()+logSection()}
+function logSection(){setTimeout(loadLog,0);return `<h2 style="margin-top:28px">📜 Logboek projecten</h2><div class="mut" style="margin:-6px 2px 8px">Elk aangemaakt en verwijderd project, met wie en wanneer.</div><div id="plog"><span class="mut">Laden…</span></div>`}
+async function loadLog(){
+  const box=$('#plog');if(!box)return;
+  try{const {data,error}=await SB.from('project_log').select('*').order('at',{ascending:false}).limit(200);if(error)throw error;
+    if(!$('#plog'))return;
+    $('#plog').innerHTML=(data||[]).length?data.map(x=>{const del=x.actie==='verwijderd';return `<div class="card" style="padding:10px 14px"><div class="row"><span style="font-size:20px">${del?'🗑':'➕'}</span><div class="col"><b>${esc(x.naam||'(zonder naam)')}</b> <span class="badge ${del?'r':'g'}">${del?'Verwijderd':'Aangemaakt'}</span>${x.soort?` <span class="badge b">${esc(({boring:'Boorsessie',voegvullen:'Voegvullen',signalisatie:'Signalisatie',overig:'Andere'})[x.soort]||x.soort)}</span>`:''}<div class="mut">${fmt(Date.parse(x.at))} · ${esc(x.door_naam||'onbekend')}</div></div></div></div>`}).join(''):'<div class="empty">Nog niets in het logboek.</div>'}
+  catch(e){box.innerHTML='<span class="mut">Logboek laden mislukt. Heb je <code>supabase/logboek.sql</code> uitgevoerd? ('+esc((e&&e.message)||'fout')+')</span>'}
+}
+function vDash0(){
   const d=doneP();const photos=d.reduce((a,p)=>a+(p.cores||[]).length+(p.vakken||[]).length+(p.fotos||[]).length,0);
   let h=`<div class="stat"><div><b>${d.length}</b>Afgewerkt</div><div><b>${S.projects.length-d.length}</b>Lopend</div><div><b>${photos}</b>Foto’s</div></div><h2 style="margin-top:6px">Afgewerkte projecten</h2>`;
   if(!d.length)return h+'<div class="empty">Nog geen afgewerkte projecten.</div>';
