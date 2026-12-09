@@ -485,13 +485,16 @@ let NP=null,npT=null,NPS=false;
 async function addrSearch(q){
   await gslot();
   const mk=j=>j.map(x=>{const a=x.address||{},st=a.road||a.pedestrian||a.footway||a.path||a.cycleway||a.neighbourhood||'',nr=a.house_number||'',town=a.village||a.town||a.city||a.municipality||'',pc=a.postcode||'';
-    const nm=[[st,nr].filter(Boolean).join(' '),[pc,town].filter(Boolean).join(' ')].filter(Boolean).join(', ')||(x.display_name||'').split(',').slice(0,3).join(',');return{nm,lat:+(+x.lat).toFixed(6),lng:+(+x.lon).toFixed(6)}});
-  try{for(const cc of ['&countrycodes=be','']){const r=await fetch(`${NOM}/search?format=jsonv2&limit=5&addressdetails=1&accept-language=nl${cc}&q=${encodeURIComponent(q)}`);if(!r.ok)continue;const j=await r.json();if(j.length)return mk(j)}}catch(e){}
+    const nm=[[st,nr].filter(Boolean).join(' '),[pc,town].filter(Boolean).join(' ')].filter(Boolean).join(', ')||(x.display_name||'').split(',').slice(0,3).join(',');return{nm,st,nr,pc,town,lat:+(+x.lat).toFixed(6),lng:+(+x.lon).toFixed(6)}});
+  const go=async qq=>{for(const cc of ['&countrycodes=be','']){const r=await fetch(`${NOM}/search?format=jsonv2&limit=5&addressdetails=1&accept-language=nl${cc}&q=${encodeURIComponent(qq)}`);if(!r.ok)continue;const j=await r.json();if(j.length)return mk(j)}return []};
+  try{let r=await go(q);if(r.length)return r;
+    const m=q.match(/^(.*?)\s+(\d+\s?[a-zA-Z]?(?:[-\/]\d+)?)\b(.*)$/);
+    if(m){await gslot();r=await go((m[1]+' '+m[3]).trim());return r.map(x=>({...x,nr:m[2].replace(/\s/g,'')}))}}catch(e){}
   return [];
 }
 function newProject(){
   NP=null;NPS=false;
-  modal(`<h3 style="margin-top:0">Nieuw project</h3><label>Adres of straat</label><input type="text" id="pn" placeholder="Zoek een adres, bv. Dorpsstraat 12 Ophasselt" autocomplete="off" autocorrect="off" enterkeyhint="search">
+  modal(`<h3 style="margin-top:0">Nieuw project</h3><label>Straat en huisnummer</label><div class="row" style="gap:8px"><input type="text" id="pn" placeholder="Straat en gemeente, bv. Dorpsstraat Ophasselt" autocomplete="off" autocorrect="off" enterkeyhint="search" style="flex:1"><input type="text" id="phn" placeholder="Nr." autocomplete="off" style="width:84px;flex:none" aria-label="Huisnummer"></div>
   <div id="asug" style="margin-top:6px"></div>
   <div class="chips" id="ns" style="margin-top:8px"><button class="chip" id="nb">📍 Straat waar ik sta</button></div>
   <label>Spoed?</label><div class="chips"><button class="chip" id="nsp0" onclick="NPS=false;this.classList.add('on');$('#nsp1').classList.remove('on')">Nee</button><button class="chip" id="nsp1" onclick="NPS=true;this.classList.add('on');$('#nsp0').classList.remove('on')">🔥 Ja, spoed</button></div>
@@ -502,8 +505,12 @@ function newProject(){
   $('#pn').oninput=()=>{NP=null;clearTimeout(npT);const q=$('#pn').value.trim();if(q.length<3){box.innerHTML='';return}
     npT=setTimeout(async()=>{box.innerHTML='<div class="mut" style="padding:6px 2px">Adres zoeken…</div>';const r=await addrSearch(q);if(!$('#asug')||$('#pn').value.trim()!==q)return;
       box.innerHTML=r.length?r.map((x,i)=>`<button class="btn sec" style="width:100%;justify-content:flex-start;text-align:left;margin-bottom:6px;font-weight:600" data-i="${i}">📍 ${esc(x.nm)}</button>`).join(''):'<div class="mut" style="padding:6px 2px">Geen adres gevonden. Je kan de naam ook zelf typen.</div>';
-      box.querySelectorAll('[data-i]').forEach(bt=>bt.onclick=()=>{const x=r[+bt.dataset.i];$('#pn').value=x.nm;NP={lat:x.lat,lng:x.lng,adres:x.nm};box.innerHTML=''})},700)};
-  $('#pc').onclick=async()=>{const naam=$('#pn').value.trim()||('Project '+new Date().toLocaleDateString('nl-BE'));const p={id:uid(),naam,datum:Date.now(),status:'open',door:AUTH.id,doorNaam:myName(),spoed:!!NPS};if(NP){p.lat=NP.lat;p.lng=NP.lng;p.adres=NP.adres}closeModal();await putProj(p);openProject(p.id)};
+      box.querySelectorAll('[data-i]').forEach(bt=>bt.onclick=()=>{const x=r[+bt.dataset.i];if(x.nr)$('#phn').value=x.nr;$('#pn').value=[x.st,[x.pc,x.town].filter(Boolean).join(' ')].filter(Boolean).join(', ')||x.nm;NP={...x};box.innerHTML='';if(!x.nr)$('#phn').focus()})},700)};
+  $('#pc').onclick=async()=>{const nr=($('#phn').value||'').trim();let naam=$('#pn').value.trim();
+    if(NP&&NP.st){naam=[[NP.st,nr].filter(Boolean).join(' '),[NP.pc,NP.town].filter(Boolean).join(' ')].filter(Boolean).join(', ');NP.adres=naam}
+    else if(nr&&naam){const k=naam.indexOf(',');naam=k>0?naam.slice(0,k)+' '+nr+naam.slice(k):naam+' '+nr}
+    naam=naam||('Project '+new Date().toLocaleDateString('nl-BE'));const p={id:uid(),naam,datum:Date.now(),status:'open',door:AUTH.id,doorNaam:myName(),spoed:!!NPS};if(NP){p.lat=NP.lat;p.lng=NP.lng;p.adres=NP.adres}closeModal();await putProj(p);openProject(p.id);
+    if(nr&&(!NP||NP.nr!==nr)){fwdGeo(naam).then(c=>{if(c)updProj(p.id,{lat:c.lat,lng:c.lng,adres:naam})})}};
   $('#nsp0').classList.add('on');setTimeout(()=>$('#pn')&&$('#pn').focus(),50);
 }
 function editProject(id){
