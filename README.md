@@ -76,3 +76,10 @@ Voer `supabase/logboek.sql` uit. De database houdt zelf bij wie wanneer een proj
 
 ## WhatsApp-melding bij een nieuwe aanvraag
 Voer `supabase/whatsapp.sql` uit. Elke ontvanger activeert eenmalig CallMeBot (https://www.callmebot.com) voor zijn eigen nummer en krijgt een persoonlijke apikey. Voeg daarna per persoon een rij toe aan `notify_whatsapp` (zie onderaan het script) en test met `select public.test_whatsapp();`. De apikeys staan enkel in de database, nooit in de code of in de app.
+
+## Rollen (één app, drie inlogcodes)
+Voer `supabase/rollen.sql` uit ALS LAATSTE (en opnieuw na elk ander script). De beheerder stelt de codes in onder Beheer, Toegangscodes.
+- **Beheerder**: alles, plus inlogcodes, rollen en instellingen.
+- **Werfleider**: alles zien, projecten en aanvragen aanmaken, bewerken en verwijderen.
+- **Uitvoerder**: opdrachten en route zien, afvinken, foto's van signalisatie en afgewerkt werk toevoegen in projecten. Geen projecten of aanvragen aanmaken, niets verwijderen.
+De oude betonploeg-code wordt werfleider.
