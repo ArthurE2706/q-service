@@ -181,7 +181,8 @@ async function uploadFoto(d){
   const {error}=await SB.storage.from('fotos').upload(path,blob,{contentType:'image/jpeg',cacheControl:'31536000'});
   if(error)throw error;return FOTO_BASE()+path;
 }
-async function storeFoto(d){if(!d||!String(d).startsWith('data:')||!SB||!SB.storage)return d;try{return await uploadFoto(d)}catch(e){return d}}
+const NOFOTO='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="#e3e6df"/><text x="48" y="54" font-family="sans-serif" font-size="13" text-anchor="middle" fill="#667068">Geen foto</text></svg>');
+async function storeFoto(d){if(!d||String(d).startsWith('data:image/svg')||!String(d).startsWith('data:')||!SB||!SB.storage)return d;try{return await uploadFoto(d)}catch(e){return d}}
 async function delFotoFiles(urls){const base=FOTO_BASE(),ps=urls.filter(u=>u&&String(u).startsWith(base)).map(u=>u.slice(base.length));if(ps.length&&SB&&SB.storage){try{await SB.storage.from('fotos').remove(ps)}catch(e){}}}
 const FD={};
 async function fotoData(u){if(!u||String(u).startsWith('data:'))return u;if(FD[u])return FD[u];try{const b=await (await fetch(u)).blob();return FD[u]=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)})}catch(e){return u}}
@@ -563,8 +564,9 @@ function pVakken(p){
   return (`
   `)+`<label style="margin-top:12px">Moet dit betonvak gezaagd worden?</label><div class="chips"><button class="chip ${S.settings.lastZagen==='nee'?'on':''}" onclick="S.settings.lastZagen='nee';save();render()">Niet zagen</button><button class="chip ${S.settings.lastZagen!=='nee'&&S.settings.lastZaagType!=='breed'?'on':''}" onclick="S.settings.lastZagen='ja';S.settings.lastZaagType='normaal';save();render()">${SAW} Normaal zagen</button><button class="chip ${S.settings.lastZagen!=='nee'&&S.settings.lastZaagType==='breed'?'on':''}" onclick="S.settings.lastZagen='ja';S.settings.lastZaagType='breed';save();render()">${SAW} Breed zagen</button></div>
   ${W?'':`<label style="margin-top:12px">Moet er signalisatie weg?</label><div class="chips"><button class="chip ${S.settings.lastSigWeg==='ja'?'on':''}" onclick="S.settings.lastSigWeg='ja';save();render()">Ja, weghalen</button><button class="chip ${S.settings.lastSigWeg==='ja'?'':'on'}" onclick="S.settings.lastSigWeg='nee';save();render()">Nee</button></div>`}
-  <button class="btn big" style="margin-top:12px" onclick="addVak('${p.id}')">📷 Foto betonvak + locatie</button>${galBtn('addVak',p.id)}
-  <div class="mut" style="margin:6px 2px 12px">${W?'Locatie en tijdstip worden automatisch bij de foto bewaard.':'Na de foto kan je meteen Google Maps openen. De taak komt bij de opdrachten.'}</div>`+
+  ${W?'':`<button class="btn big" style="margin-top:12px" onclick="addVakZonder('${p.id}')">Bevestig betonvak</button><div class="mut" style="margin:6px 2px 12px">Zonder foto: de locatie van het project of van waar je nu staat wordt gebruikt.</div>`}
+  <button class="btn ${W?'':'sec '}big" style="margin-top:${W?12:0}px" onclick="addVak('${p.id}')">📷 Foto</button>${galBtn('addVak',p.id)}
+  <div class="mut" style="margin:6px 2px 12px">${W?'Locatie en tijdstip worden automatisch bij de foto bewaard.':'Met een foto wordt de locatie van de foto bewaard. Het betonvak komt bij de opdrachten.'}</div>`+
   (p.vakken.length?p.vakken.map(v=>`<div class="card ${vcls(v)} ${v.gedaan?'done':''}"><div class="row"><img class="thumb" src="${v.foto}" data-lb data-cap="${esc(v.taak)}"><div class="col">${v.gedaan?'<span class="badge g">✔ Gedaan</span> ':''}${zaagBadge(v)}${v.taak==='Signalisatie'||v.gezaagd?'':`<a href="#" class="mut" onclick="event.preventDefault();setZagen('${v.id}',${v.zagen===false})">${v.zagen===false?'wel zagen':'niet zagen'}</a> ${v.zagen===false?'':`<a href="#" class="mut" onclick="event.preventDefault();setZaagType('${v.id}','${v.zaagType==='breed'?'normaal':'breed'}')">${v.zaagType==='breed'?'normaal zagen':'breed zagen'}</a> `}`}${v.taak?taskBadges(v):'<span class="badge">Geen taak</span>'}${adresHtml(v)}<div class="mut">${fmt(v.tijd)}${v.door?` · <span data-uid="${esc(v.door)}">…</span>`:''}</div></div></div>${noteBox(v)}
   <div class="row" style="margin-top:8px">${mapsPin(v)?`<a class="btn sec sm col" target="_blank" rel="noopener" href="${mapsPin(v)}">📍 Maps</a>`:`<button class="btn sec sm col" onclick="setLoc('${v.id}')">📍 Locatie invullen</button>`}${W?'':v.gedaan?`<button class="btn sec sm col" onclick="undoVak('${p.id}','${v.id}')">Ongedaan</button>`:v.taak?`<button class="btn ok sm col" onclick="doneVak('${p.id}','${v.id}')">✔ Gedaan</button>`:`<button class="btn sm col" onclick="requestTaak('${v.id}','Voegvullen')">Voegvulling aanvragen</button>`}<button class="btn danger sm" onclick="delItem('${v.id}')">🗑</button></div></div>`).join(''):'<div class="empty">Nog geen betonvakken.</div>');
 }
@@ -583,6 +585,12 @@ function requestTaak(vid,taak){
   $('#rq').onclick=()=>{const len=$('#rl').value.replace(',','.').trim();if(len&&isNaN(+len))return toast('Lengte moet een getal zijn');S.settings.lastVoeg=$('#rv').value;save();updItem(vid,{taak,voeg:$('#rv').value,lengte:len||null,spoed:$('#rs').checked,nota:$('#rn').value.trim(),aangevraagd:Date.now(),gedaan:false});if(proj(v.pid)&&proj(v.pid).status==='klaar')updProj(v.pid,{status:'open'});closeModal();toast('Aanvraag staat bij de opdrachten')};
 }
 const wegGevraagd=t=>t!=='Signalisatie'&&!isUitv()&&S.settings.lastSigWeg==='ja';
+async function addVakZonder(pid){
+  const t='Voegvullen',p=proj(pid);let g=p&&p.lat!=null?{lat:p.lat,lng:p.lng,adres:p.adres||p.naam}:await ensureLoc(null);if(g==='cancel')return;
+  const v={id:uid(),pid,kind:'vak',foto:NOFOTO,taak:t,nota:'',lat:g?g.lat:null,lng:g?g.lng:null,adres:g?g.adres||null:null,gedaan:false,zagen:S.settings.lastZagen!=='nee',zaagType:S.settings.lastZagen==='nee'?null:(S.settings.lastZaagType||'normaal'),tijd:Date.now(),aangevraagd:Date.now(),door:AUTH.id};
+  await putItem(v);fillAdres(v);if(wegGevraagd(t)){const w=sigWegItem(v);await putItem(w);fillAdres(w)}
+  toast('Betonvak bewaard, staat bij de opdrachten');
+}
 async function addVak(pid,gal,ov){
   const t=ov||(isUitv()?'':'Voegvullen');
   if(gal){const fs=await takePhoto(true,true);if(!fs)return;let fb=null;if(fs.some(f=>!f.gps)){fb=await ensureLoc(null);if(fb==='cancel')return}
