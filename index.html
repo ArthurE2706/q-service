@@ -922,6 +922,7 @@ function vProject(){
   const p=proj(V.pid);if(!p)return '<div class="empty">Project niet gevonden</div>';
   const U=isUitv(),W=WERK.filter(w=>U?(w.uitv&&(!w.hide0||w.n(p))):w.n(p)>0);
   let h=U?`<div class="mut" style="margin-bottom:10px">${fmtD(p.datum)}${p.status==='klaar'?' · Afgewerkt'+doorKlaar(p):''}</div>`:`<div class="row" style="margin-bottom:10px"><span class="mut col">${fmtD(p.datum)}${p.status==='klaar'?` · <b style="color:var(--ok)">Afgewerkt${doorKlaar(p)}</b>`:''}</span>${p.status==='klaar'?`<button class="btn sec sm" onclick="reopen('${p.id}')">Heropenen</button>`:`<button class="btn ok sm" onclick="confirmFinish('${p.id}')">✔ Project klaar</button>`}</div>`;
+  if(!U)h=`<div class="acts" style="display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px"><button class="btn sec sm" onclick="editProject('${p.id}')">✎ Aanpassen</button><button class="btn sec sm" onclick="reportPdf('${p.id}')">📄 Rapport (PDF)</button><button class="btn wa sm" onclick="waShare('${p.id}')">WhatsApp</button><button class="btn sec sm" onclick="mergeProject('${p.id}')">Samenvoegen</button><button class="btn danger sm" onclick="delProject('${p.id}')">🗑 Verwijderen</button></div>`+h;
   if(isStaff())h+=kostCard(p);
   if(!U)h+=`<button class="btn big" style="margin-bottom:12px" onclick="addSheet('${p.id}')">＋ Toevoegen</button>`;
   if(!W.length){h+=`<div class="empty">Dit project is nog leeg.<br>Tik op Toevoegen om voegvullen, zagen, signalisatie of boren toe te voegen.</div>`}else{
@@ -931,7 +932,6 @@ function vProject(){
   h+=W.find(w=>w.k===V.ptab).html(p)}
   h+=`<button class="btn big" style="margin-top:20px" onclick="confirmProject()">✔ Bevestigen</button>`;
   h=`<div class="pview ${p.status==='klaar'?'pklaar':''}">`+h+'</div>';
-  if(!U)h+=`<div class="acts" style="margin-top:24px"><button class="btn danger sm" onclick="delProject('${p.id}')">Project verwijderen</button> <button class="btn wa sm" onclick="waShare('${p.id}')">WhatsApp</button> <button class="btn sec sm" onclick="reportPdf('${p.id}')">📄 Rapport (PDF)</button> <button class="btn sec sm" onclick="editProject('${p.id}')">✎ Aanpassen</button> <button class="btn sec sm" onclick="mergeProject('${p.id}')">Samenvoegen</button></div>`;
   return h;
 }
 const TYPES=['Greppel','Schraalbeton','Rijke beton','Zandcement','Asfalt (KWS)'];
