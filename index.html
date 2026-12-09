@@ -1146,6 +1146,18 @@ function sigNote(id,v){clearTimeout(noteT[id]);noteT[id]=setTimeout(()=>updItem(
 const stopsAll=()=>openTasks().filter(x=>x.v.lat!=null).map(({p,v})=>({p,v,lat:v.lat,lng:v.lng}));
 const DETOUR=1.3;
 const driveMin=km=>km*DETOUR/(S.settings.speed||50)*60;
+/* Route van de planning van een dag */
+function rpList(){const d=V.rpd||todayISO(),own=!isStaff()||(V.plw||'mij')==='mij';return myPlan(own).filter(x=>x.d===d&&!x.done)}
+function rpBest(){const L=rpList().filter(x=>x.t==='o'&&x.i.lat!=null);if(!L.length)return toast('Geen opdrachten met locatie in deze planning');V.selT={};L.forEach(x=>V.selT[x.i.id]=true);V.rdate=V.rpd||todayISO();V.route=null;render();makeRoute()}
+function rpCard(){if(!hasPlan()&&!isUitv())return '';const d=V.rpd||todayISO(),t=todayISO(),tom=isoPlus(1),L=rpList(),O=L.filter(x=>x.t==='o'),loc=O.filter(x=>x.i.lat!=null||x.i.adres),zonder=O.length-loc.length,P=L.length-O.length;
+  const dep=depots().find(x=>x.k===V.depot),q=i=>i.adres||`${i.lat},${i.lng}`;
+  let url='';if(loc.length){const pts=loc.map(x=>q(x.i)),dest=dep?dep.adres:pts[pts.length-1],wp=dep?pts:pts.slice(0,-1);url=`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}${wp.length?'&waypoints='+encodeURIComponent(wp.slice(0,9).join('|')):''}&travelmode=driving`}
+  return `<div class="card" style="border:2px solid var(--acc,#b5f03a)"><b>📅 Route van de planning</b>
+  ${isStaff()?`<div style="margin-top:8px">${personSelect()}</div>`:''}
+  <div class="chips" style="align-items:center;margin-top:8px"><button class="chip ${d===t?'on':''}" onclick="V.rpd='${t}';V.route=null;render()">Vandaag</button><button class="chip ${d===tom?'on':''}" onclick="V.rpd='${tom}';V.route=null;render()">Morgen</button><input type="date" value="${d}" onchange="V.rpd=this.value||'${t}';V.route=null;render()" style="width:auto;flex:1;min-width:140px;padding:9px 12px"></div>
+  ${O.length?`<div style="margin:4px 0 8px">${O.map((x,n)=>`<div class="row" style="margin-top:6px;align-items:flex-start"><div class="num" style="flex:none">${n+1}</div><div class="col"><b>${esc(x.p.naam)}</b> <span class="mut">${esc(x.i.taak||'')}</span><div class="mut">${x.i.adres?esc(x.i.adres):x.i.lat!=null?'Locatie op kaart':'<span style="color:var(--rd)">Geen locatie</span>'}</div></div></div>`).join('')}</div>`:`<div class="mut" style="margin:6px 0">Geen open opdrachten in de planning van ${d===t?'vandaag':fmtDay(d)}.</div>`}
+  ${zonder?`<div class="mut" style="color:var(--rd)">${zonder} opdracht${zonder>1?'en':''} zonder locatie, die ${zonder>1?'zitten':'zit'} niet in de route.</div>`:''}${P?`<div class="mut">${P} eigen item${P>1?'s':''} (zonder adres) niet in de route.</div>`:''}
+  ${loc.length?`<div class="row" style="gap:8px;margin-top:10px"><a class="btn big col" target="_blank" rel="noopener" href="${url}">🧭 In volgorde van planning</a></div><button class="btn sec big" style="margin-top:8px" onclick="rpBest()">Beste volgorde berekenen</button><div class="mut" style="margin-top:6px">Start vanaf je huidige locatie${dep?', eindigt bij depot '+esc(dep.naam):''}.</div>`:''}</div>`}
 function vRoute(){
   const st=S.settings,all=stopsAll().sort(byUrgency),sel=all.filter(s=>V.selT[s.v.id]);
   if(!V.rdate)V.rdate=todayISO();
@@ -1154,7 +1166,7 @@ function vRoute(){
   // opdrachten in de buurt van de selectie
   const near=sel.length?all.filter(s=>!V.selT[s.v.id]&&sel.some(x=>hav(x,s)<=2)).slice(0,4):[];
   if(V.depot===undefined)V.depot=depots().some(d=>d.k===S.settings.lastDepot)?S.settings.lastDepot:'ophasselt';const dk=V.depot;
-  let h=`<div class="card"><b>Start:</b> 📍 Huidige locatie<div class="mut">Je rijdt eerst naar de verste opdracht en werkt dan terug richting het depot.</div>
+  let h=rpCard()+`<div class="card"><b>Start:</b> 📍 Huidige locatie<div class="mut">Je rijdt eerst naar de verste opdracht en werkt dan terug richting het depot.</div>
   <label>Terug naar depot</label><div class="chips" style="margin-bottom:0">${[...depots().map(d=>[d.k,d.naam]),['','Geen depot']].map(([k,l])=>`<button class="chip ${dk===k?'on':''}" onclick="V.depot='${k}';S.settings.lastDepot='${k}';save();V.route=null;render()">${l}</button>`).join('')}</div>
   <div class="row" style="margin-top:8px"><div class="col"><label style="margin-top:0">Dag</label><input type="text" id="rd" value="${V.rdate}" onchange="V.rdate=this.value" placeholder="JJJJ-MM-DD" style="width:100%"></div><div class="col"><label style="margin-top:0">Min. per stop</label><input type="text" inputmode="numeric" value="${st.minPerStop||20}" onchange="S.settings.minPerStop=+this.value||20;save();V.route=null"></div></div></div>
   <div class="row" style="margin-bottom:6px"><h2 class="col" style="margin:6px 0">Welke opdrachten combineren?</h2><button class="btn sec sm" onclick="selAll(${sel.length===all.length&&all.length?'false':'true'})">${sel.length===all.length&&all.length?'Niets':'Alles'}</button></div>`;
