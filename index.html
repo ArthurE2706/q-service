@@ -92,6 +92,8 @@ a{color:#2f6f00}
 .lg{text-align:center;margin:8vh 0 26px}
 .lg .sv{color:#fff;font-weight:700;letter-spacing:.42em;margin-right:-.42em;margin-top:14px;font-size:15px}
 .lg .tag{color:#9aa49d;font-size:14px;margin-top:10px}
+.ic{display:inline-flex;align-items:center;vertical-align:-0.16em;line-height:0}.ic svg{width:1.1em;height:1.1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#nav button span .ic svg{width:22px;height:22px;stroke-width:1.8}#nav button span{filter:none}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -1074,6 +1076,56 @@ function hardRefresh(){const r=$('#refr');if(r)r.style.transform='rotate(360deg)
   addEventListener('touchstart',e=>{y0=(window.scrollY<=0&&!$('#overlay').innerHTML&&e.touches.length===1)?e.touches[0].clientY:null;pulled=0},{passive:true});
   addEventListener('touchmove',e=>{if(y0==null)return;pulled=e.touches[0].clientY-y0;if(window.scrollY>0){y0=null;pulled=0}const d=Math.max(0,Math.min(pulled,130));ind.style.transform=`translate(-50%,${d>20?Math.min(d-40,60):-60}px)`;ind.textContent=pulled>110?'↻ Loslaten om te vernieuwen':'↓ Trek verder om te vernieuwen'},{passive:true});
   addEventListener('touchend',()=>{if(y0!=null&&pulled>110)hardRefresh();ind.style.transform='translate(-50%,-60px)';y0=null;pulled=0},{passive:true});
+})();
+
+/* Strakke lijn-iconen in plaats van emoji */
+(function(){
+  const P={
+    cam:'<path d="M14.5 4h-5L7.5 6.5H4a2 2 0 0 0-2 2V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8.5a2 2 0 0 0-2-2h-3.5z"/><circle cx="12" cy="13" r="3.5"/>',
+    img:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
+    pin:'<path d="M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>',
+    trash:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
+    clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    check:'<path d="M20 6 9 17l-5-5"/>',
+    ccheck:'<circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
+    folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    route:'<circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5"/>',
+    chart:'<path d="M3 3v18h18"/><path d="M8 17v-5M13 17V8M18 17v-8"/>',
+    key:'<circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.3-9.3M16 7l3 3M14 9l2 2"/>',
+    plus:'<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+    flame:'<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3.3.3 1.5 1.3 2.8 2.5 2.8z"/>',
+    file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/>',
+    pencil:'<path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/>',
+    gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+    flag:'<path d="M4 22V4M4 4h12l-2 4 2 4H4"/>',
+    eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    eyeoff:'<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/>',
+    bulb:'<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>',
+    bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+    cal:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+    alert:'<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/>',
+    map:'<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>',
+    list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+    user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    x:'<path d="M18 6 6 18M6 6l12 12"/>',
+    down:'<path d="m6 9 6 6 6-6"/>',
+    logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>'
+  };
+  const M={'📷':'cam','📸':'cam','🖼':'img','📍':'pin','🗑':'trash','🕘':'clock','🕒':'clock','✔':'check','✓':'check','✅':'ccheck','📁':'folder','🧭':'route','📊':'chart','🔑':'key','➕':'plus','🔥':'flame','📄':'file','✎':'pencil','📝':'pencil','⚙':'gear','🏁':'flag','👁':'eye','🙈':'eyeoff','💡':'bulb','🔔':'bell','📅':'cal','⚠':'alert','🗺':'map','☰':'list','👤':'user','❌':'x','⌄':'down','⎋':'logout'};
+  const RE=/([\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2300}-\u{23FF}\u{2630}])[\u{FE0E}\u{FE0F}]?|[\u{FE0E}\u{FE0F}\u{200D}]/gu;
+  const svg=k=>`<span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24">${P[k]}</svg></span>`;
+  const escH=x=>x.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  let busy=false,raf=0;
+  function run(){busy=true;
+    document.querySelectorAll('#top,#pagehead,#main,#overlay,.toast').forEach(root=>{
+      const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),todo=[];let n;
+      while(n=w.nextNode()){const pe=n.parentElement;if(!pe||pe.closest('textarea,script,style,svg,input,select,option'))continue;RE.lastIndex=0;if(RE.test(n.nodeValue))todo.push(n)}
+      todo.forEach(n=>{const v=n.nodeValue;let h='',last=0;v.replace(RE,(m,ch,off)=>{h+=escH(v.slice(last,off));if(ch&&M[ch])h+=svg(M[ch]);last=off+m.length;return m});h+=escH(v.slice(last));
+        h=h.replace(/^\s+(?=<span class="ic")/,'');const sp=document.createElement('span');sp.innerHTML=h;n.replaceWith(...sp.childNodes)});
+      root.querySelectorAll('[placeholder]').forEach(e=>{const p=e.getAttribute('placeholder');RE.lastIndex=0;if(RE.test(p))e.setAttribute('placeholder',p.replace(RE,'').trim())});
+    });busy=false}
+  new MutationObserver(()=>{if(busy)return;cancelAnimationFrame(raf);raf=requestAnimationFrame(run)}).observe(document.body,{childList:true,subtree:true,characterData:true});
+  run();
 })();
 </script>
 </body>
