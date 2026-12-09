@@ -375,7 +375,7 @@ function taskCard({p,v}){
     ${v.lat!=null&&!v.gedaan?`<input type="checkbox" style="width:26px;height:26px;flex:none" ${V.selT[v.id]?'checked':''} onchange="selTask('${v.id}',this.checked)" aria-label="Selecteer voor route">`:''}
     <img class="thumb" src="${v.foto}" data-lb data-cap="${esc(p.naam)}">
     <div class="col"><b>${esc(p.naam)}</b><div style="margin:2px 0">${taskBadges(v)}${noSaw(v)&&v.taak!=='Signalisatie'?' <span class="badge n">Niet zagen</span>':zaagBadge(v)}${v.gedaan?' <span class="badge g">✔ Gedaan</span>':''}</div>${adresHtml(v)}<div class="mut">${esc(v.nota||'')} ${fmt(v.aangevraagd||v.tijd)}${v.door?` · <span data-uid="${esc(v.door)}">…</span>`:''}</div>${v.lat==null?'<div class="mut">📍 geen locatie</div>':''}</div></div>
-    <div class="row" style="margin-top:10px">${mapsPin(v)?`<a class="btn sec sm col" target="_blank" rel="noopener" href="${mapsPin(v)}">📍 Maps</a>`:`<button class="btn sec sm col" onclick="setLoc('${v.id}')">📍 Locatie</button>`}<button class="btn sec sm" onclick="history_('${v.id}')">🕘</button>${v.gedaan||isUitv()?'':`<button class="btn sm col" onclick="toggleSpoed('${v.id}',${!v.spoed})">${v.spoed?'Geen spoed':'🔥 Spoed'}</button>`}</div>${v.gedaan?'':`<div class="row" style="margin-top:8px">${noSaw(v)?'':`<button class="btn ${v.gezaagd?'sec':'ok'} col" style="white-space:nowrap" onclick="zaagVak('${v.id}',${v.gezaagd?'false':'true'})">${SAW} ${v.gezaagd?'Niet gezaagd':'Gezaagd'}</button>`}<button class="btn ok col" onclick="doneVak('${p.id}','${v.id}')">✔ Gedaan</button></div>`}</div>`;
+    <div class="row" style="margin-top:10px">${mapsPin(v)?`<a class="btn sec sm col" target="_blank" rel="noopener" href="${mapsPin(v)}">📍 Maps</a>`:`<button class="btn sec sm col" onclick="setLoc('${v.id}')">📍 Locatie</button>`}<button class="btn sec sm" onclick="history_('${v.id}')">🕘</button>${v.gedaan||isUitv()?'':`<button class="btn sm col" onclick="toggleSpoed('${v.id}',${!v.spoed})">${v.spoed?'Geen spoed':'🔥 Spoed'}</button>`}</div>${v.gedaan?'':`<div class="row" style="margin-top:8px">${noSaw(v)?'':`<button class="btn ${v.gezaagd?'sec':'ok'} col" style="white-space:nowrap" onclick="zaagVak('${v.id}',${v.gezaagd?'false':'true'})">${SAW} ${v.gezaagd?'Niet gezaagd':'Gezaagd'}</button>`}<button class="btn ok col" onclick="doneVak('${p.id}','${v.id}')">✔ Gedaan</button></div>`}<div class="row" style="margin-top:8px"><button class="btn sec sm col" onclick="addSig('${p.id}',false,true,'${v.id}')">🏁 Afgewerkt werk${(p.fotos||[]).filter(f=>f.bron===v.id).length?' ('+(p.fotos||[]).filter(f=>f.bron===v.id).length+')':''}</button><button class="btn sec sm" onclick="addSig('${p.id}',true,true,'${v.id}')" aria-label="Afgewerkt werk uit galerij">🖼</button></div></div>`;
 }
 function toggleSpoed(id,on){updItem(id,{spoed:on})}
 function history_(id){
@@ -463,7 +463,7 @@ const WERK=[
   {k:'a',naam:'Boringen',cls:'kb',n:p=>p.cores.length,html:p=>pCores(p)},
   {k:'b',naam:'Betonvakken',cls:'kv',n:p=>p.vakken.length,html:p=>pVakken(p)},
   {k:'s',naam:'Signalisatie',cls:'ks',n:p=>nSg(p),html:p=>pSig(p,'s'),uitv:1},
-  {k:'k',naam:'Afgewerkt werk',cls:'n',n:p=>nAfg(p),html:p=>pSig(p,'k'),uitv:1}
+  {k:'k',naam:'Afgewerkt werk',cls:'n',n:p=>nAfg(p),html:p=>pSig(p,'k'),uitv:1,hide0:1}
 ];
 const vcls=v=>v.taak==='Signalisatie'?'k-sig':'k-vak';
 const noSaw=v=>v.taak==='Signalisatie'||v.zagen===false;
@@ -472,7 +472,7 @@ const nSg=p=>(p.fotos||[]).filter(f=>f.soort!=='afgewerkt').length+(p.sigop||[])
 function pcard(p){const a=allV(p);const d=a.filter(v=>v.gedaan||!v.taak).length;const op=a.filter(v=>!v.gedaan&&v.taak).length;
   const bad=WERK.filter(w=>w.n(p)).map(w=>`<span class="badge ${w.cls}">${w.n(p)} ${w.naam.toLowerCase()}</span>`).join(' ');
   return `<div class="card" onclick="openProject('${p.id}')" style="cursor:pointer"><div class="row"><div class="col"><b>${esc(p.naam)}</b>${op?` <span class="badge">${op} open</span>`:''}<div class="mut">${fmtD(p.datum)}</div><div style="margin-top:4px">${bad||'<span class="mut">Nog leeg</span>'}</div></div><span style="font-size:22px;color:var(--mut)">›</span></div>${a.length?`<div class="bar" style="margin-top:8px"><i style="width:${d/a.length*100}%"></i></div>`:''}</div>`}
-function openProject(id){const p=proj(id);const w=WERK.filter(x=>!isUitv()||x.uitv);V.ptab=(w.find(x=>x.n(p))||w.find(x=>x.k==='b')||w[0]).k;go('project',id)}
+function openProject(id){const p=proj(id);const w=WERK.filter(x=>(!isUitv()||x.uitv)&&(!x.hide0||x.n(p)));V.ptab=(w.find(x=>x.n(p))||w.find(x=>x.k==='b')||w[0]).k;go('project',id)}
 function newProject(){
   modal(`<h3 style="margin-top:0">Nieuw project</h3><label>Naam / locatie</label><input type="text" id="pn" placeholder="bv. Dorpsstraat Ophasselt">
   <div class="chips" id="ns" style="margin-top:8px"><button class="chip" id="nb">📍 Straat waar ik sta</button></div>
@@ -519,7 +519,7 @@ async function delProject(id){if(await ask('Project naar de prullenbak? Je kan h
 /* ============ Project detail ============ */
 function vProject(){
   const p=proj(V.pid);if(!p)return '<div class="empty">Project niet gevonden</div>';
-  const U=isUitv(),W=WERK.filter(w=>!U||w.uitv);
+  const U=isUitv(),W=WERK.filter(w=>(!U||w.uitv)&&(!w.hide0||w.n(p)));
   let h=U?`<div class="mut" style="margin-bottom:10px">${fmtD(p.datum)}${p.status==='klaar'?' · Afgewerkt':''}</div>`:`<div class="row" style="margin-bottom:10px"><span class="mut col">${fmtD(p.datum)}${p.status==='klaar'?' · <b style="color:var(--ok)">Afgewerkt</b>':''}</span>${p.status==='klaar'?`<button class="btn sec sm" onclick="reopen('${p.id}')">Heropenen</button>`:`<button class="btn ok sm" onclick="confirmFinish('${p.id}')">✔ Project klaar</button>`}</div>`;
   if(!W.some(w=>w.k===V.ptab))V.ptab=W[0].k;
   h+=`<div class="tabs" style="flex-wrap:wrap">${W.map(w=>`<button class="${V.ptab===w.k?'on':''}" onclick="V.ptab='${w.k}';render()">${w.naam} (${w.n(p)})</button>`).join('')}</div>`;
@@ -596,10 +596,10 @@ function sigOpdrHtml(p){
 function pSig(p,k='s'){
  const afg=k==='k',list=(p.fotos||[]).filter(f=>afg?f.soort==='afgewerkt':f.soort!=='afgewerkt'),U=isUitv();
   const ops=afg?'':sigOpdrHtml(p);
-  return ops+`<h2 style="margin-top:18px">${afg?'Foto’s afgewerkt werk':'Foto’s signalisatie'}</h2><button class="btn big" onclick="addSig('${p.id}',false,${afg})">📷 ${afg?'Foto afgewerkt werk':'Foto’s signalisatie'} toevoegen</button>${galBtn('addSig',p.id,afg)}<div style="height:12px"></div>`+
+  return ops+(afg?`<div class="mut" style="margin:0 2px 10px">Resultaten voeg je toe bij Opdrachten, op de taak zelf.</div>`:`<h2 style="margin-top:18px">Foto’s signalisatie</h2><button class="btn big" onclick="addSig('${p.id}',false,false)">📷 Foto’s signalisatie toevoegen</button>${galBtn('addSig',p.id,false)}<div style="height:12px"></div>`)+
   (list.length?list.map(f=>`<div class="card k-sig"><img src="${f.foto}" data-lb style="width:100%;border-radius:10px;max-height:320px;object-fit:cover"><label>Commentaar</label><textarea oninput="sigNote('${f.id}',this.value)" placeholder="Opmerking bij deze foto…">${esc(f.nota)}</textarea><div class="row" style="margin-top:8px"><span class="mut col">${fmt(f.tijd)}${f.door?` · <span data-uid="${esc(f.door)}">…</span>`:''}${f.lat!=null?` · <a target="_blank" rel="noopener" href="${mapsPin(f)}">📍 Maps</a>`:''}</span>${U?'':`<button class="btn danger sm" onclick="delItem('${f.id}')">🗑</button>`}</div></div>`).join(''):'<div class="empty">Nog geen foto’s.</div>');
 }
-async function addSig(pid,gal,afg){const fs=await takePhoto(true,gal);if(!fs)return;let fb=null;if(fs.some(f=>!f.gps)){fb=await ensureLoc(null);if(fb==='cancel')return}for(const f of fs){const g=f.gps||fb;const it={id:uid(),pid,kind:'sig',foto:f.d,nota:'',lat:g?g.lat:null,lng:g?g.lng:null,adres:g?g.adres||null:null,tijd:f.tijd||Date.now(),door:AUTH.id};if(afg)it.soort='afgewerkt';await putItem(it)}fillMissingAdres()}
+async function addSig(pid,gal,afg,bron){const fs=await takePhoto(true,gal);if(!fs)return;let fb=null;if(fs.some(f=>!f.gps)){fb=await ensureLoc(null);if(fb==='cancel')return}for(const f of fs){const g=f.gps||fb;const it={id:uid(),pid,kind:'sig',foto:f.d,nota:'',lat:g?g.lat:null,lng:g?g.lng:null,adres:g?g.adres||null:null,tijd:f.tijd||Date.now(),door:AUTH.id};if(afg){it.soort='afgewerkt';if(bron)it.bron=bron}await putItem(it)}fillMissingAdres()}
 const noteT={};
 const noteBox=x=>`<label style="margin-top:8px">Commentaar</label><textarea oninput="sigNote('${x.id}',this.value)" placeholder="Opmerking bij dit werk…">${esc(x.nota||'')}</textarea>`;
 function sigNote(id,v){clearTimeout(noteT[id]);noteT[id]=setTimeout(()=>updItem(id,{nota:v}),600)}
