@@ -723,7 +723,8 @@ function renderAS(){
   if(k==='zg')body=`<label>Hoe moet er gezaagd worden?</label><div class="chips"><button class="chip ${AS.zt!=='breed'?'on':''}" onclick="AS.zt='normaal';renderAS()">Normaal zagen</button><button class="chip ${AS.zt==='breed'?'on':''}" onclick="AS.zt='breed';renderAS()">Breed zagen</button></div>`;
   if(k==='ws')body=`<label>Wat moet er gebeuren?</label><div class="chips"><button class="chip ${AS.wa==='plaatsen'?'on':''}" onclick="AS.wa='plaatsen';renderAS()">Plaatsen</button><button class="chip ${AS.wa==='weghalen'?'on':''}" onclick="AS.wa='weghalen';renderAS()">Ophalen / weghalen</button></div>`;
   const tom=(()=>{const d=new Date(Date.now()+864e5);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();
-  const dag=k?`<label>Wanneer uitvoeren?</label><div class="chips" style="align-items:center"><button class="chip ${AS.dag===todayISO()?'on':''}" onclick="AS.dag=todayISO();renderAS()">Vandaag</button><button class="chip ${AS.dag===tom?'on':''}" onclick="AS.dag='${tom}';renderAS()">Morgen</button><input type="date" id="asd" value="${AS.dag||''}" onchange="AS.dag=this.value;renderAS()" style="width:auto;flex:1;min-width:150px;padding:9px 12px"></div>`:'';
+  if(k==='bv')body=`<div class="mut" style="margin-top:10px">Een betonvak zonder opdracht: enkel een foto en de locatie, bv. om iets vast te leggen.</div>`;
+  const dag=k&&k!=='bv'?`<label>Wanneer uitvoeren?</label><div class="chips" style="align-items:center"><button class="chip ${AS.dag===todayISO()?'on':''}" onclick="AS.dag=todayISO();renderAS()">Vandaag</button><button class="chip ${AS.dag===tom?'on':''}" onclick="AS.dag='${tom}';renderAS()">Morgen</button><input type="date" id="asd" value="${AS.dag||''}" onchange="AS.dag=this.value;renderAS()" style="width:auto;flex:1;min-width:150px;padding:9px 12px"></div>`:'';
   const loc=k?`<label>Locatie</label><div class="chips"><button class="chip ${AS.useProj?'':'on'}" onclick="AS.useProj=false;renderAS()">${k==='bo'?'Waar ik sta':'Van de foto / waar ik sta'}</button><button class="chip ${AS.useProj?'on':''}" onclick="AS.useProj=true;renderAS()">Locatie van project gebruiken</button></div>`:'';
   const foto=k&&k!=='bo'?(k==='ws'?`<button class="btn big" style="margin-top:14px" onclick="doAS(false,false,true)">📄 Plan uploaden</button><button class="btn sec big" style="margin-top:8px" onclick="doAS(false,false)">📷 Foto toevoegen</button>`:`<button class="btn big" style="margin-top:14px" onclick="doAS(false,false)">📷 Foto toevoegen</button>`)+`
     <div style="text-align:center;margin-top:8px"><button class="btn sec sm" onclick="doAS(true,false)">🖼 Foto uit galerij</button></div>
@@ -731,7 +732,7 @@ function renderAS(){
   modal(`<h3 style="margin-top:0">Toevoegen aan ${esc(p?p.naam:'project')}</h3>
   <label style="margin-top:0">Wat wil je toevoegen?</label>
   <div class="chips">${ASOPT.map(([x,l])=>`<button class="chip ${k===x?'on':''}" onclick="asPick('${x}')">${l}</button>`).join('')}</div>
-  <div class="mut" style="margin-top:2px">Elke keuze wordt een aparte opdracht in dit project.</div>
+  <div class="row" style="margin-top:2px;align-items:center"><div class="mut col">Elke keuze wordt een aparte opdracht in dit project.</div><button class="btn sec sm ${k==='bv'?'on':''}" style="${k==='bv'?'background:#0b0b0c;color:var(--or);border-color:#0b0b0c;':''}padding:6px 10px;font-size:13px" onclick="asPick('bv')">＋ Betonvak</button></div>
   ${body}${dag}${loc}${foto}
   <button class="btn sec big" style="margin-top:8px" onclick="closeModal()">Annuleer</button>`);
 }
@@ -755,11 +756,12 @@ async function doAS(gal,nofoto,plan){
   const k=st.k;
   for(const f of fs){
     const g=(st.useProj&&pl)?pl:(f.gps||fb),foto=await storeFoto(f.d);
-    const base={id:uid(),pid:st.pid,foto,nota:'',lat:g?g.lat:null,lng:g?g.lng:null,adres:g?g.adres||null:null,tijd:f.tijd||Date.now(),door:AUTH.id,kind:'vak',gedaan:false,aangevraagd:Date.now(),spoed:!!(p&&p.spoed),gepland:/^\d{4}-\d{2}-\d{2}$/.test(st.dag||'')?st.dag:null};
+    const base={id:uid(),pid:st.pid,foto,nota:'',lat:g?g.lat:null,lng:g?g.lng:null,adres:g?g.adres||null:null,tijd:f.tijd||Date.now(),door:AUTH.id,kind:'vak',gedaan:false,aangevraagd:Date.now(),spoed:!!(p&&p.spoed),gepland:st.k!=='bv'&&/^\d{4}-\d{2}-\d{2}$/.test(st.dag||'')?st.dag:null};
     if(planUrl){base.plan=planUrl;base.planNaam=planNaam}
     let it;
     if(k==='vg')it={...base,taak:'Voegvullen',zagen:st.zagen!=='nee',zaagType:st.zagen==='nee'?null:st.zagen};
     else if(k==='zg')it={...base,taak:'Zagen',zagen:true,zaagType:st.zt};
+    else if(k==='bv')it={...base,taak:null,zagen:false};
     else if(k==='ws')it={...base,taak:'Signalisatie',actie:st.wa==='weghalen'?'weghalen':'plaatsen',zagen:false};
     else it={...base,taak:'Boren',foto:NOFOTO,zagen:false};
     await putItem(it);fillAdres(it);
@@ -810,7 +812,7 @@ const coreLocBtn=c=>c.foto2?'':`<div class="row" style="margin-top:6px"><button 
 function pVakken(p){
   const W=isUitv();
   return ''+
-  (p.vakken.length?p.vakken.map(v=>`<div class="card ${vcls(v)} ${v.gedaan?'done':''}"><div class="row"><img class="thumb" src="${v.foto}" data-lb data-cap="${esc(v.taak)}"><div class="col">${v.gedaan?'<span class="badge g">✔ Gedaan</span> ':''}${zaagBadge(v)}${v.taak==='Signalisatie'||v.gezaagd?'':`<a href="#" class="mut" onclick="event.preventDefault();setZagen('${v.id}',${v.zagen===false})">${v.zagen===false?'wel zagen':'niet zagen'}</a> ${v.zagen===false?'':`<a href="#" class="mut" onclick="event.preventDefault();setZaagType('${v.id}','${v.zaagType==='breed'?'normaal':'breed'}')">${v.zaagType==='breed'?'normaal zagen':'breed zagen'}</a> `}`}${v.taak?taskBadges(v):'<span class="badge">Geen taak</span>'}${adresHtml(v)}<div class="mut">${fmt(v.tijd)}${v.door?` · <span data-uid="${esc(v.door)}">…</span>`:''}</div></div></div>${noteBox(v)}
+  (p.vakken.length?p.vakken.map(v=>`<div class="card ${vcls(v)} ${v.gedaan?'done':''}"><div class="row"><img class="thumb" src="${v.foto}" data-lb data-cap="${esc(v.taak)}"><div class="col">${v.gedaan?'<span class="badge g">✔ Gedaan</span> ':''}${v.taak?zaagBadge(v):''}${!v.taak||v.taak==='Signalisatie'||v.gezaagd?'':`<a href="#" class="mut" onclick="event.preventDefault();setZagen('${v.id}',${v.zagen===false})">${v.zagen===false?'wel zagen':'niet zagen'}</a> ${v.zagen===false?'':`<a href="#" class="mut" onclick="event.preventDefault();setZaagType('${v.id}','${v.zaagType==='breed'?'normaal':'breed'}')">${v.zaagType==='breed'?'normaal zagen':'breed zagen'}</a> `}`}${v.taak?taskBadges(v):'<span class="badge kv">Betonvak</span>'}${adresHtml(v)}<div class="mut">${fmt(v.tijd)}${v.door?` · <span data-uid="${esc(v.door)}">…</span>`:''}</div></div></div>${noteBox(v)}
   <div class="row" style="margin-top:8px">${mapsPin(v)?`<a class="btn sec sm col" target="_blank" rel="noopener" href="${mapsPin(v)}">📍 Maps</a>`:`<button class="btn sec sm col" onclick="setLoc('${v.id}')">📍 Locatie invullen</button>`}${W?'':v.gedaan?`<button class="btn sec sm col" onclick="undoVak('${p.id}','${v.id}')">Ongedaan</button>`:v.taak?`<button class="btn ok sm col" onclick="doneVak('${p.id}','${v.id}')">✔ Gedaan</button>`:`<button class="btn sm col" onclick="requestTaak('${v.id}','Voegvullen')">Voegvulling aanvragen</button>`}<button class="btn danger sm" onclick="delItem('${v.id}')">🗑</button></div></div>`).join(''):'<div class="empty">Nog geen betonvakken.</div>');
 }
 function setZaagType(id,t){updItem(id,{zaagType:t,zagen:true});toast(t==='breed'?'Dit betonvak moet breed gezaagd worden':'Dit betonvak wordt normaal gezaagd')}
