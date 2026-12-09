@@ -816,35 +816,66 @@ async function reportPdf(pid){
   if(!window.jspdf){toast('PDF-bibliotheek niet geladen. Controleer je verbinding.');return}
   const dl={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}};
   toast('Rapport maken…');
-  const names={};try{const ids=[...new Set([...(p.cores||[]),...allV(p),...(p.fotos||[])].flatMap(i=>[i.door,i.klaarDoor]).filter(Boolean))];if(ids.length&&AUTH.user){const ps=await AUTH.user.profiles(ids);ids.forEach(i=>names[i]=(ps[i]&&ps[i].name)||'')}}catch(e){}
-  const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),W=210,M=14,BOT=282;let y=0;
-  const t=x=>String(x??'').replace(/[^\x20-\x7E -ÿ]/g,'');
-  const head=()=>{doc.setFillColor(11,11,12);doc.rect(0,0,W,16,'F');doc.setTextColor(181,240,58);doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('Q SERVICE',M,10.5);doc.setTextColor(255,255,255);doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text('Projectrapport',W-M,10.5,{align:'right'});doc.setTextColor(15,20,18);y=26};
-  const need=h=>{if(y+h>BOT){doc.addPage();head()}};
-  const line=(txt,size=10,bold=false,gap=5)=>{doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);const ls=doc.splitTextToSize(t(txt),W-2*M);need(ls.length*gap);doc.text(ls,M,y);y+=ls.length*gap};
-  await Promise.all([...(p.cores||[]),...allV(p),...(p.fotos||[])].flatMap(i=>[i.foto,i.foto2].filter(Boolean)).map(u=>fotoData(u)));
+  const all=[...(p.cores||[]),...allV(p),...(p.fotos||[])];
+  const names={};try{const ids=[...new Set(all.flatMap(i=>[i.door,i.klaarDoor]).concat([p.door]).filter(Boolean))];if(ids.length&&AUTH.user){const ps=await AUTH.user.profiles(ids);ids.forEach(i=>names[i]=(ps[i]&&ps[i].name)||'')}}catch(e){}
+  await Promise.all(all.flatMap(i=>[i.foto,i.foto2].filter(u=>u&&!String(u).startsWith('data:image/svg'))).map(u=>fotoData(u)));
+  const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),W=210,M=15,CW=W-2*M,BOT=280;let y=0;
+  const INK=[20,24,22],MUT=[110,118,112],LINE=[222,226,220],ACC=[181,240,58],OKC=[31,140,80],OPC=[200,110,20];
+  const t=x=>String(x??'').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,'-').replace(/[^\x20-\x7E\xA0-\xFF]/g,'');
+  const col=c=>doc.setTextColor(...c);
+  const font=(sz,b)=>{doc.setFont('helvetica',b?'bold':'normal');doc.setFontSize(sz)};
+  const head=()=>{doc.setFillColor(11,11,12);doc.rect(0,0,W,18,'F');doc.setDrawColor(...ACC);doc.setLineWidth(1.2);doc.roundedRect(M,4.5,9,9,2.2,2.2,'S');doc.line(M+4.5,9,M+8,12.6);
+    col(ACC);font(11,true);doc.text('Q SERVICE',M+13,11.2);col([255,255,255]);font(9);doc.text(t('Werfrapport · '+p.naam).slice(0,70),W-M,11.2,{align:'right'});col(INK);y=28};
+  const need=h=>{if(y+h>BOT){doc.addPage();head();return true}return false};
+  const wrap=(s,w)=>String(s??'').split('\n').flatMap(l=>doc.splitTextToSize(t(l),w));
+  const txt=(s,x,yy,w,sz=9.5,b=false,c=INK)=>{font(sz,b);col(c);const ls=wrap(s,w);doc.text(ls,x,yy);return ls.length*sz*0.42};
+  const okImg=u=>{if(!u||String(u).startsWith('data:image/svg'))return false;try{doc.getImageProperties(FD[u]||u);return true}catch(e){return false}};
+  const img=(u,x,yy,w,maxh)=>{if(!u||String(u).startsWith('data:image/svg'))return 0;const src=FD[u]||u;try{const pr=doc.getImageProperties(src);let h=w*pr.height/pr.width,ww=w;if(h>maxh){ww=w*maxh/h;h=maxh}doc.addImage(src,pr.fileType||'JPEG',x,yy,ww,h);doc.setDrawColor(...LINE);doc.setLineWidth(.2);doc.rect(x,yy,ww,h);return h}catch(e){return 0}};
+  const who=id=>names[id]||'';
+  const adr=i=>i.adres||(i.lat!=null?`${(+i.lat).toFixed(5)}, ${(+i.lng).toFixed(5)}`:'');
+  const status=v=>v.gedaan?'Gedaan'+(v.klaarOp?' '+fmt(v.klaarOp):'')+(who(v.klaarDoor)?' door '+who(v.klaarDoor):''):'Open';
+  const soort=v=>v.taak==='Signalisatie'?'Signalisatie '+(v.actie||'plaatsen'):v.taak==='Boren'?'Boorsessie':v.taak==='Zagen'?'Zagen'+(v.zaagType==='breed'?' (breed)':''):(v.taak||'Betonvak');
+  const zaag=v=>v.taak==='Signalisatie'||v.taak==='Boren'?'':v.zagen===false?'Niet zagen':(v.zaagType==='breed'?'Breed zagen':'Normaal zagen')+(v.gezaagd?' - gezaagd':' - nog te zagen');
+  const sec=n=>{need(48);y+=3;font(12.5,true);col(INK);doc.text(t(n),M,y);doc.setDrawColor(...ACC);doc.setLineWidth(1);doc.line(M,y+2.2,M+18,y+2.2);y+=9};
+  // Titel + gegevens
   head();
-  line(p.naam,20,true,9);y+=1;
-  line(`${fmtD(p.datum)} | ${p.status==='klaar'?'Afgewerkt '+fmtD(p.klaarOp||p.datum):'Lopend'}`,10,false,5);
-  line(`${(p.cores||[]).length} boorkernen | ${(p.vakken||[]).length} betonvakken | ${(p.sigop||[]).length} signalisatie-opdrachten | ${(p.fotos||[]).length} foto's`,10,false,5);y+=4;
-  const item=(it,title,rows)=>{
-    const src=FD[it.foto]||it.foto;let ph=0,pw=62;try{const pr=doc.getImageProperties(src);ph=pw*pr.height/pr.width}catch(e){}
-    const textH=rows.length*5+8;need(Math.max(ph,textH)+6);
-    try{doc.addImage(src,'JPEG',M,y,pw,ph)}catch(e){}
-    let ty=y+4;doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text(t(title),M+pw+6,ty);ty+=6;
-    doc.setFont('helvetica','normal');doc.setFontSize(9.5);
-    rows.forEach(r=>{const ls=doc.splitTextToSize(t(r),W-M-(M+pw+6));doc.text(ls,M+pw+6,ty);ty+=ls.length*4.6});
-    if(it.lat!=null){doc.setTextColor(30,100,0);doc.textWithLink('Open locatie in Google Maps',M+pw+6,ty,{url:mapsPin(it)});doc.setTextColor(15,20,18)}
-    y+=Math.max(ph,textH)+6};
-  const sec=n=>{y+=2;need(14);doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text(n,M,y);doc.setDrawColor(181,240,58);doc.setLineWidth(.8);doc.line(M,y+2,M+30,y+2);y+=9};
-  const loc=i=>i.lat!=null?(i.adres?`Adres: ${i.adres}\n`:'')+`Locatie: ${i.lat.toFixed(5)}, ${i.lng.toFixed(5)}`:'Locatie: niet bekend';
-  const who=(id)=>names[id]||'';
-  if((p.cores||[]).length){sec('Boorkernen');p.cores.forEach(c=>{item(c,`Kern ${c.nr} - ${c.type||''}`,[fmt(c.tijd),loc(c),who(c.door)?'Door: '+who(c.door):'',c.nota?'Opmerking: '+c.nota:'']);if(c.foto2)item({...c,foto:c.foto2},`Kern ${c.nr} - locatie`,[])})}
-  if((p.vakken||[]).length){sec('Betonvakken');p.vakken.forEach((v,i)=>item(v,`Betonvak ${i+1} - ${v.taak||'geen taak'}${v.spoed?' (spoed)':''}`,[[v.voeg,v.lengte?v.lengte+' m':''].filter(Boolean).join(' | '),loc(v),v.zagen===false?'Zagen: niet':'Zagen: '+(v.zaagType==='breed'?'breed':'normaal'),v.gedaan?'Status: gedaan '+(v.klaarOp?fmt(v.klaarOp):'')+(who(v.klaarDoor)?' door '+who(v.klaarDoor):''):'Status: open',noSaw(v)?'Niet zagen':v.gezaagd?'Gezaagd'+(v.gezaagdOp?' '+fmt(v.gezaagdOp):''):'Nog te zagen','Aangevraagd: '+fmt(v.aangevraagd||v.tijd)+(who(v.door)?' door '+who(v.door):''),v.nota?'Opmerking: '+v.nota:''].filter(Boolean)))}
-  if((p.sigop||[]).length){sec('Signalisatie-opdrachten');p.sigop.forEach((v,i)=>item(v,`Signalisatie-opdracht ${i+1} - ${v.taak||'geen taak'}${v.spoed?' (spoed)':''}`,[[v.voeg,v.lengte?v.lengte+' m':''].filter(Boolean).join(' | '),loc(v),v.gedaan?'Status: gedaan '+(v.klaarOp?fmt(v.klaarOp):'')+(who(v.klaarDoor)?' door '+who(v.klaarDoor):''):'Status: open',noSaw(v)?'Niet zagen':v.gezaagd?'Gezaagd'+(v.gezaagdOp?' '+fmt(v.gezaagdOp):''):'Nog te zagen','Aangevraagd: '+fmt(v.aangevraagd||v.tijd)+(who(v.door)?' door '+who(v.door):''),v.nota?'Opmerking: '+v.nota:''].filter(Boolean)))}
-  [['Signalisatie',f=>f.soort!=='afgewerkt'],['Afgewerkt werk',f=>f.soort==='afgewerkt']].forEach(([tl,fl])=>{const L=(p.fotos||[]).filter(fl);if(L.length){sec(tl);L.forEach((f,i)=>item(f,`Foto ${i+1}`,[fmt(f.tijd),loc(f),f.nota?'Commentaar: '+f.nota:'']))}});
-  const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(120,128,122);doc.text(`Q Service | ${new Date().toLocaleDateString('nl-BE')} | pagina ${i}/${n}`,W/2,291,{align:'center'})}
-  const fn='Rapport-'+p.naam.replace(/[^\w\-]+/g,'_').slice(0,40)+'.pdf';
+  font(22,true);col(INK);const tl=doc.splitTextToSize(t(p.naam),CW);doc.text(tl,M,y+2);y+=tl.length*9+2;
+  const open=allV(p).filter(v=>!v.gedaan).length,klaar=allV(p).filter(v=>v.gedaan).length;
+  const info=[['Adres',p.adres||p.naam],['Aangemaakt',fmtD(p.datum)+(who(p.door)?' door '+who(p.door):'')],['Status',p.status==='klaar'?'Afgewerkt op '+fmtD(p.klaarOp||p.datum):'Lopend'],['Opdrachten',`${open} open, ${klaar} gedaan`+(p.spoed?' - SPOED':'')],['Rapport',new Date().toLocaleString('nl-BE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})]];
+  doc.setFillColor(246,247,244);const ih=info.length*6.4+6;doc.roundedRect(M,y,CW,ih,2,2,'F');let iy=y+7;
+  info.forEach(([k,v])=>{font(9,true);col(MUT);doc.text(t(k),M+5,iy);font(9.5);col(INK);doc.text(t(v).slice(0,95),M+38,iy);iy+=6.4});y+=ih+8;
+  // Overzichtstabel
+  const L=[...(p.vakken||[]),...(p.sigop||[]),...(p.boor||[])].sort((a,b)=>(a.tijd||0)-(b.tijd||0));
+  if(L.length){sec('Overzicht opdrachten');
+    const cw=[9,42,62,CW-9-42-62],hdr=['#','Soort','Locatie / details','Status'];
+    const row=(cells,bold,fill)=>{font(8.8,bold);const lines=cells.map((c,i)=>wrap(c,cw[i]-3));const h=Math.max(...lines.map(l=>l.length))*3.9+3.4;if(need(h)&&!bold)row(hdr,true,[240,242,238]);
+      if(fill){doc.setFillColor(...fill);doc.rect(M,y,CW,h,'F')}let x=M;lines.forEach((l,i)=>{col(i===3&&!bold?(cells[3].startsWith('Gedaan')?OKC:OPC):bold?MUT:INK);font(8.8,bold||(i===3));doc.text(l,x+1.5,y+4.6);x+=cw[i]});doc.setDrawColor(...LINE);doc.setLineWidth(.2);doc.line(M,y+h,M+CW,y+h);y+=h};
+    row(hdr,true,[240,242,238]);
+    L.forEach((v,i)=>row([String(i+1),soort(v)+(v.spoed?' - spoed':''),[adr(v),zaag(v),v.taak==='Boren'?boorCores(p,v).length+' boorkernen':'',v.nota?'Opm.: '+v.nota:''].filter(Boolean).join('\n'),status(v)]));
+    y+=4}
+  // Detailkaart met foto
+  const card=(title,sub,rows,fotos)=>{
+    fotos=fotos.filter(okImg);const fw=fotos.length>1?42:58,fh=fotos.length>1?42:58;
+    font(9.2);const tw=CW-(fotos.length?fotos.length*(fw+3)+4:0)-6;let est=13+rows.filter(Boolean).reduce((a,r)=>a+wrap(r,tw).length*4.1+0.8,0)+(rows._it&&rows._it.lat!=null?5:0);
+    const imH=f=>{try{const pr=doc.getImageProperties(FD[f]||f);return Math.min(fh,fw*pr.height/pr.width)}catch(e){return 0}};const h=Math.max(fotos.length?Math.max(...fotos.map(imH))+6:0,est)+2;need(h+4);
+    doc.setDrawColor(...LINE);doc.setLineWidth(.25);doc.roundedRect(M,y,CW,h,2,2,'S');
+    let x=M+3,mh=0;fotos.forEach(f=>{const ih=img(f,x,y+3,fw,fh);if(ih){x+=fw+3;mh=Math.max(mh,ih)}});
+    const tx=x>M+3?x+2:M+5,w=M+CW-tx-4;let ty=y+7;
+    font(10.5,true);col(INK);doc.text(t(title),tx,ty);if(sub){font(8.8,true);col(sub.startsWith('Gedaan')?OKC:OPC);doc.text(t(sub),M+CW-4,ty,{align:'right'})}ty+=5.5;
+    rows.filter(Boolean).forEach(r=>{ty+=txt(r,tx,ty,w,9.2,false,r.startsWith('Opm')||r.startsWith('Comm')?INK:MUT)+0.8});
+    const it=rows._it;if(it&&it.lat!=null){font(8.5);col([30,100,0]);doc.textWithLink('Open in Google Maps',tx,ty+2,{url:mapsPin(it)})}
+    y+=h+4};
+  const R=(arr,it)=>{arr._it=it;return arr};
+  if((p.vakken||[]).length){sec('Betonvakken');p.vakken.forEach((v,i)=>card(`${i+1}. ${soort(v)}${v.spoed?' - spoed':''}`,status(v),R([adr(v),zaag(v),[v.voeg,v.lengte?v.lengte+' m':''].filter(Boolean).join(' - '),'Aangemaakt '+fmt(v.tijd)+(who(v.door)?' door '+who(v.door):''),v.nota?'Opmerking: '+v.nota:''],v),[v.foto]))}
+  if((p.sigop||[]).length){sec('Signalisatie');p.sigop.forEach((v,i)=>card(`${i+1}. ${soort(v)}${v.spoed?' - spoed':''}`,status(v),R([adr(v),'Aangemaakt '+fmt(v.tijd)+(who(v.door)?' door '+who(v.door):''),v.nota&&v.nota!=='Signalisatie weghalen'?'Opmerking: '+v.nota:''],v),[v.foto]))}
+  if((p.boor||[]).length||(p.cores||[]).some(c=>!c.bron)){sec('Boringen');
+    (p.boor||[]).forEach((v,i)=>{need(16);font(10.5,true);col(INK);doc.text(t(`Boorsessie ${i+1}`),M,y+2);font(8.8,true);col(v.gedaan?OKC:OPC);doc.text(t(status(v)),M+CW,y+2,{align:'right'});y+=5;font(9);col(MUT);doc.text(t([adr(v),fmt(v.tijd)].filter(Boolean).join(' - ')),M,y+2);y+=6;if(v.nota){y+=txt('Opmerking: '+v.nota,M,y+2,CW,9,false,INK)+2}
+      const C=boorCores(p,v);if(!C.length){font(9);col(MUT);doc.text('Nog geen boorkernen.',M,y+2);y+=8}
+      C.forEach(c=>card(`Kern ${c.nr} - ${c.type||''}`,'',R([adr(c),fmt(c.tijd)+(who(c.door)?' door '+who(c.door):''),c.foto2?'Foto 1: kern - foto 2: locatie':'Foto van de locatie ontbreekt',c.nota?'Opmerking: '+c.nota:''],c),[c.foto,c.foto2].filter(Boolean)))});
+    const O=(p.cores||[]).filter(c=>!c.bron);if(O.length){need(12);font(10.5,true);col(INK);doc.text('Boringen zonder boorsessie',M,y+2);y+=7;O.forEach(c=>card(`Kern ${c.nr} - ${c.type||''}`,'',R([adr(c),fmt(c.tijd),c.nota?'Opmerking: '+c.nota:''],c),[c.foto,c.foto2].filter(Boolean)))}}
+  [['Foto’s signalisatie',f=>f.soort!=='afgewerkt'],['Afgewerkt werk',f=>f.soort==='afgewerkt']].forEach(([tl,fl])=>{const F=(p.fotos||[]).filter(fl);if(F.length){sec(tl);F.forEach((f,i)=>card(`Foto ${i+1}`,'',R([adr(f),fmt(f.tijd)+(who(f.door)?' door '+who(f.door):''),f.nota?'Commentaar: '+f.nota:''],f),[f.foto]))}});
+  const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setDrawColor(...LINE);doc.setLineWidth(.2);doc.line(M,286,W-M,286);font(7.8);col(MUT);doc.text(t('Q Service - Werfrapport '+p.naam).slice(0,80),M,290.5);doc.text(`Pagina ${i} van ${n}`,W-M,290.5,{align:'right'})}
+  const fn='Werfrapport-'+p.naam.replace(/[^\w\-]+/g,'_').slice(0,40)+'-'+todayISO()+'.pdf';
   try{await dl.save({filename:fn,data:doc.output('blob')});toast('Rapport bewaard')}catch(e){toast('Downloaden geannuleerd of mislukt')}
 }
 
