@@ -19,6 +19,7 @@ body.login{background:radial-gradient(1200px 600px at 50% -10%,#1d2a10 0,#0b0b0c
 .hright{display:flex;gap:8px;align-items:center;order:2}
 .hbtn{background:#1c201e;color:#fff;border:1px solid #2a302d;border-radius:999px;padding:8px 14px;font-size:14px;font-weight:600;cursor:pointer}
 .hbtn.light{background:#fff;color:var(--ink);border-color:var(--line)}
+#refr{font-size:17px;padding:8px 12px;transition:transform .25s}
 #nav{display:flex;gap:4px;order:3;width:100%;overflow-x:auto;scrollbar-width:none;margin:0 -4px;padding:0 4px}
 #nav::-webkit-scrollbar{display:none}
 #nav button{position:relative;flex:1 1 0;min-width:0;background:none;border:0;border-bottom:3px solid transparent;color:#aab3ad;padding:8px 2px 7px;font:600 11.5px Inter,system-ui,sans-serif;cursor:pointer;display:flex;flex-direction:column;gap:3px;align-items:center;white-space:nowrap}
@@ -105,7 +106,7 @@ a{color:#2f6f00}
   <div class="hwrap">
     <a class="brand" id="brand" onclick="goHome()"></a>
     <nav id="nav"></nav>
-    <div class="hright"><button class="hbtn" id="gear" aria-label="Instellingen">⚙︎ Instellingen</button></div>
+    <div class="hright"><button class="hbtn" id="refr" aria-label="Vernieuwen" onclick="hardRefresh()">↻</button><button class="hbtn" id="gear" aria-label="Instellingen">⚙︎ Instellingen</button></div>
   </div>
 </div>
 <div class="pagehead" id="pagehead"><button class="hbtn light" id="back" style="display:none">‹ Terug</button><h1 id="title"></h1></div>
@@ -1032,6 +1033,14 @@ async function fillNames(){
 
 /* ============ Start ============ */
 load().then(()=>{render();initAuth()});
+
+/* Vernieuwen: knop ↻ bovenaan en naar beneden trekken bovenaan de pagina */
+function hardRefresh(){const r=$('#refr');if(r)r.style.transform='rotate(360deg)';toast('Vernieuwen…');setTimeout(()=>location.reload(),250)}
+(function(){let y0=null,pulled=0;const ind=document.createElement('div');ind.id='ptr';ind.textContent='↻ Loslaten om te vernieuwen';ind.style.cssText='position:fixed;top:0;left:50%;transform:translate(-50%,-60px);background:var(--blk);color:var(--or);padding:8px 16px;border-radius:999px;font-weight:700;font-size:14px;z-index:40;transition:transform .15s;pointer-events:none';document.body.appendChild(ind);
+  addEventListener('touchstart',e=>{y0=(window.scrollY<=0&&!$('#overlay').innerHTML&&e.touches.length===1)?e.touches[0].clientY:null;pulled=0},{passive:true});
+  addEventListener('touchmove',e=>{if(y0==null)return;pulled=e.touches[0].clientY-y0;if(window.scrollY>0){y0=null;pulled=0}const d=Math.max(0,Math.min(pulled,130));ind.style.transform=`translate(-50%,${d>20?Math.min(d-40,60):-60}px)`;ind.textContent=pulled>110?'↻ Loslaten om te vernieuwen':'↓ Trek verder om te vernieuwen'},{passive:true});
+  addEventListener('touchend',()=>{if(y0!=null&&pulled>110)hardRefresh();ind.style.transform='translate(-50%,-60px)';y0=null;pulled=0},{passive:true});
+})();
 </script>
 </body>
 </html>
