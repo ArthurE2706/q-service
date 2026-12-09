@@ -377,7 +377,7 @@ function taskCard({p,v}){
     ${v.taak==='Boren'?'':`<img class="thumb" src="${v.foto}" data-lb data-cap="${esc(p.naam)}">`}
     <div class="col"><b>${esc(p.naam)}</b><div style="margin:2px 0">${taskBadges(v)}${noSaw(v)&&v.taak!=='Signalisatie'&&v.taak!=='Boren'?' <span class="badge n">Niet zagen</span>':zaagBadge(v)}${v.gedaan?' <span class="badge g">✔ Gedaan</span>':''}</div>${adresHtml(v)}<div class="mut">${esc(v.nota||'')} ${fmt(v.aangevraagd||v.tijd)}${v.door?` · <span data-uid="${esc(v.door)}">…</span>`:''}</div>${v.lat==null?'<div class="mut">📍 geen locatie</div>':''}</div></div>
     ${v.taak==='Boren'?boorBody(p,v):''}
-    <div class="row" style="margin-top:10px">${mapsPin(v)?`<a class="btn sec sm col" target="_blank" rel="noopener" href="${mapsPin(v)}">📍 Maps</a>`:`<button class="btn sec sm col" onclick="setLoc('${v.id}')">📍 Locatie</button>`}<button class="btn sec sm" onclick="history_('${v.id}')">🕘</button>${v.gedaan||isUitv()?'':`<button class="btn sm col" onclick="toggleSpoed('${v.id}',${!v.spoed})">${v.spoed?'Geen spoed':'🔥 Spoed'}</button>`}</div>${v.gedaan?'':`<div class="row" style="margin-top:8px">${noSaw(v)?'':`<button class="btn ${v.gezaagd?'sec':'ok'} col" style="white-space:nowrap" onclick="zaagVak('${v.id}',${v.gezaagd?'false':'true'})">${SAW} ${v.gezaagd?'Niet gezaagd':(v.zaagType==='breed'?'Breed gezaagd':'Gezaagd')}</button>`}<button class="btn ok col" onclick="doneVak('${p.id}','${v.id}')">✔ Gedaan</button></div>`}<div class="row" style="margin-top:8px"><button class="btn sec sm col" onclick="addSig('${p.id}',false,true,'${v.id}')">🏁 Afgewerkt werk${(p.fotos||[]).filter(f=>f.bron===v.id).length?' ('+(p.fotos||[]).filter(f=>f.bron===v.id).length+')':''}</button><button class="btn sec sm" onclick="addSig('${p.id}',true,true,'${v.id}')" aria-label="Afgewerkt werk uit galerij">🖼</button></div></div>`;
+    <div class="row" style="margin-top:10px">${mapsPin(v)?`<a class="btn sec sm col" target="_blank" rel="noopener" href="${mapsPin(v)}">📍 Maps</a>`:`<button class="btn sec sm col" onclick="setLoc('${v.id}')">📍 Locatie</button>`}<button class="btn sec sm" onclick="history_('${v.id}')">🕘</button></div>${v.gedaan?'':`<div class="row" style="margin-top:8px">${noSaw(v)?'':`<button class="btn ${v.gezaagd?'sec':'ok'} col" style="white-space:nowrap" onclick="zaagVak('${v.id}',${v.gezaagd?'false':'true'})">${SAW} ${v.gezaagd?'Niet gezaagd':(v.zaagType==='breed'?'Breed gezaagd':'Gezaagd')}</button>`}<button class="btn ok col" onclick="doneVak('${p.id}','${v.id}')">✔ Gedaan</button></div>`}<div class="row" style="margin-top:8px"><button class="btn sec sm col" onclick="addSig('${p.id}',false,true,'${v.id}')">🏁 Afgewerkt werk${(p.fotos||[]).filter(f=>f.bron===v.id).length?' ('+(p.fotos||[]).filter(f=>f.bron===v.id).length+')':''}</button><button class="btn sec sm" onclick="addSig('${p.id}',true,true,'${v.id}')" aria-label="Afgewerkt werk uit galerij">🖼</button></div></div>`;
 }
 function toggleSpoed(id,on){updItem(id,{spoed:on})}
 function history_(id){
@@ -473,9 +473,9 @@ const zaagBadge=v=>v.taak==='Signalisatie'||v.taak==='Boren'?'':v.zagen===false?
 const nSg=p=>(p.fotos||[]).filter(f=>f.soort!=='afgewerkt').length+(p.sigop||[]).length;
 function pcard(p){const a=allV(p);const d=a.filter(v=>v.gedaan||!v.taak).length;const op=a.filter(v=>!v.gedaan&&v.taak).length;
   const bad=WERK.filter(w=>w.n(p)).map(w=>`<span class="badge ${w.cls}">${w.n(p)} ${w.naam.toLowerCase()}</span>`).join(' ');
-  return `<div class="card" onclick="openProject('${p.id}')" style="cursor:pointer"><div class="row"><div class="col"><b>${esc(p.naam)}</b>${op?` <span class="badge">${op} open</span>`:''}<div class="mut">${fmtD(p.datum)}</div><div style="margin-top:4px">${bad||'<span class="mut">Nog leeg</span>'}</div></div><span style="font-size:22px;color:var(--mut)">›</span></div>${a.length?`<div class="bar" style="margin-top:8px"><i style="width:${d/a.length*100}%"></i></div>`:''}</div>`}
+  return `<div class="card" onclick="openProject('${p.id}')" style="cursor:pointer"><div class="row"><div class="col"><b>${esc(p.naam)}</b>${p.spoed?' <span class="badge r">🔥 Spoed</span>':''}${op?` <span class="badge">${op} open</span>`:''}<div class="mut">${fmtD(p.datum)}</div><div style="margin-top:4px">${bad||'<span class="mut">Nog leeg</span>'}</div></div><span style="font-size:22px;color:var(--mut)">›</span></div>${a.length?`<div class="bar" style="margin-top:8px"><i style="width:${d/a.length*100}%"></i></div>`:''}</div>`}
 function openProject(id){const p=proj(id);const w=WERK.filter(x=>(!isUitv()||x.uitv)&&(!x.hide0||x.n(p)));V.ptab=(w.find(x=>x.n(p))||w.find(x=>x.k==='b')||w[0]).k;go('project',id)}
-let NP=null,npT=null;
+let NP=null,npT=null,NPS=false;
 async function addrSearch(q){
   await gslot();
   const mk=j=>j.map(x=>{const a=x.address||{},st=a.road||a.pedestrian||a.footway||a.path||a.cycleway||a.neighbourhood||'',nr=a.house_number||'',town=a.village||a.town||a.city||a.municipality||'',pc=a.postcode||'';
@@ -484,10 +484,11 @@ async function addrSearch(q){
   return [];
 }
 function newProject(){
-  NP=null;
+  NP=null;NPS=false;
   modal(`<h3 style="margin-top:0">Nieuw project</h3><label>Adres of straat</label><input type="text" id="pn" placeholder="Zoek een adres, bv. Dorpsstraat 12 Ophasselt" autocomplete="off" autocorrect="off" enterkeyhint="search">
   <div id="asug" style="margin-top:6px"></div>
   <div class="chips" id="ns" style="margin-top:8px"><button class="chip" id="nb">📍 Straat waar ik sta</button></div>
+  <label>Spoed?</label><div class="chips"><button class="chip" id="nsp0" onclick="NPS=false;this.classList.add('on');$('#nsp1').classList.remove('on')">Nee</button><button class="chip" id="nsp1" onclick="NPS=true;this.classList.add('on');$('#nsp0').classList.remove('on')">🔥 Ja, spoed</button></div>
   <div class="mut" style="margin-top:10px">Daarna voeg je in het project toe wat nodig is: boringen, betonvakken (voegvullen, zagen), signalisatie en afgewerkt werk.</div>
   <button class="btn big" style="margin-top:14px" id="pc">Aanmaken</button>`);
   $('#nb').onclick=()=>nearStreets($('#ns'));
@@ -496,17 +497,18 @@ function newProject(){
     npT=setTimeout(async()=>{box.innerHTML='<div class="mut" style="padding:6px 2px">Adres zoeken…</div>';const r=await addrSearch(q);if(!$('#asug')||$('#pn').value.trim()!==q)return;
       box.innerHTML=r.length?r.map((x,i)=>`<button class="btn sec" style="width:100%;justify-content:flex-start;text-align:left;margin-bottom:6px;font-weight:600" data-i="${i}">📍 ${esc(x.nm)}</button>`).join(''):'<div class="mut" style="padding:6px 2px">Geen adres gevonden. Je kan de naam ook zelf typen.</div>';
       box.querySelectorAll('[data-i]').forEach(bt=>bt.onclick=()=>{const x=r[+bt.dataset.i];$('#pn').value=x.nm;NP={lat:x.lat,lng:x.lng,adres:x.nm};box.innerHTML=''})},700)};
-  $('#pc').onclick=async()=>{const naam=$('#pn').value.trim()||('Project '+new Date().toLocaleDateString('nl-BE'));const p={id:uid(),naam,datum:Date.now(),status:'open',door:AUTH.id};if(NP){p.lat=NP.lat;p.lng=NP.lng;p.adres=NP.adres}closeModal();await putProj(p);openProject(p.id)};
-  setTimeout(()=>$('#pn')&&$('#pn').focus(),50);
+  $('#pc').onclick=async()=>{const naam=$('#pn').value.trim()||('Project '+new Date().toLocaleDateString('nl-BE'));const p={id:uid(),naam,datum:Date.now(),status:'open',door:AUTH.id,spoed:!!NPS};if(NP){p.lat=NP.lat;p.lng=NP.lng;p.adres=NP.adres}closeModal();await putProj(p);openProject(p.id)};
+  $('#nsp0').classList.add('on');setTimeout(()=>$('#pn')&&$('#pn').focus(),50);
 }
 function editProject(id){
   const p=proj(id);if(!p)return;
   modal(`<h3 style="margin-top:0">Project aanpassen</h3><label>Naam / locatie</label><input type="text" id="en" value="${esc(p.naam)}">
   <label>Datum</label><input type="text" id="ed" value="${new Date(p.klaarOp||p.datum).toISOString().slice(0,10)}" placeholder="JJJJ-MM-DD">
+  <label>Spoed?</label><div class="chips"><button class="chip ${p.spoed?'':'on'}" id="es0" onclick="this.classList.add('on');$('#es1').classList.remove('on')">Nee</button><button class="chip ${p.spoed?'on':''}" id="es1" onclick="this.classList.add('on');$('#es0').classList.remove('on')">🔥 Ja, spoed</button></div>
   <button class="btn big" style="margin-top:14px" id="esv">Opslaan</button>
   <div class="row" style="margin-top:10px"><button class="btn sec col" id="ere">${p.status==='klaar'?'Heropenen':'Markeer als klaar'}</button><button class="btn danger col" id="edl">🗑 Verwijderen</button></div><button class="btn sec big" style="margin-top:10px" id="emg">Samenvoegen met ander project</button>`);
   $('#emg').onclick=()=>{closeModal();mergeProject(id)};
-  $('#esv').onclick=async()=>{const patch={naam:$('#en').value.trim()||p.naam};
+  $('#esv').onclick=async()=>{const patch={naam:$('#en').value.trim()||p.naam},sp=$('#es1').classList.contains('on');if(sp!==!!p.spoed){patch.spoed=sp;allV(p).filter(v=>!v.gedaan&&!!v.spoed!==sp).forEach(v=>updItem(v.id,{spoed:sp}))}
     const dt=new Date($('#ed').value+'T12:00');if(!isNaN(dt)){if(p.status==='klaar')patch.klaarOp=+dt;else patch.datum=+dt}
     closeModal();await updProj(id,patch);toast('Opgeslagen')};
   $('#ere').onclick=()=>{closeModal();if(p.status==='klaar')reopen(id);else updProj(id,{status:'klaar',klaarOp:Date.now()})};
@@ -587,7 +589,7 @@ async function doAS(gal,nofoto){
   const k=st.k;
   for(const f of fs){
     const g=(st.useProj&&pl)?pl:(f.gps||fb),foto=await storeFoto(f.d);
-    const base={id:uid(),pid:st.pid,foto,nota:'',lat:g?g.lat:null,lng:g?g.lng:null,adres:g?g.adres||null:null,tijd:f.tijd||Date.now(),door:AUTH.id,kind:'vak',gedaan:false,aangevraagd:Date.now()};
+    const base={id:uid(),pid:st.pid,foto,nota:'',lat:g?g.lat:null,lng:g?g.lng:null,adres:g?g.adres||null:null,tijd:f.tijd||Date.now(),door:AUTH.id,kind:'vak',gedaan:false,aangevraagd:Date.now(),spoed:!!(p&&p.spoed)};
     let it;
     if(k==='vg')it={...base,taak:'Voegvullen',zagen:st.zagen!=='nee',zaagType:st.zagen==='nee'?null:st.zagen};
     else if(k==='zg')it={...base,taak:'Zagen',zagen:true,zaagType:st.zt};
