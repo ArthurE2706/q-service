@@ -94,6 +94,70 @@ a{color:#2f6f00}
 .lg .tag{color:#9aa49d;font-size:14px;margin-top:10px}
 .ic{display:inline-flex;align-items:center;vertical-align:-0.16em;line-height:0}.ic svg{width:1.1em;height:1.1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #nav button span .ic svg{width:22px;height:22px;stroke-width:1.8}#nav button span{filter:none}
+
+/* ===== Donker thema (glas + lime) ===== */
+:root{--bg:#0a0b0a;--card:#151816;--ink:#f1f4ee;--mut:#8e978f;--line:#ffffff17;--or2:#b5f03a1f;--orink:#c9f56d;--ok:#4ade80;--rd:#ff6b6b;--r:22px;--glass:linear-gradient(160deg,#1c201d 0%,#121513 100%)}
+html{background:var(--bg)}
+body{background:radial-gradient(900px 500px at 85% -10%,#b5f03a14 0,transparent 60%),var(--bg);color:var(--ink)}
+#top{background:#0a0b0acc;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-bottom:0}
+.hbtn{background:#ffffff0f;border:1px solid #ffffff1a;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.hbtn.light{background:#ffffff0f;color:var(--ink);border-color:#ffffff1a}
+.pagehead{flex-wrap:wrap}
+.pagehead h1{font-size:30px;letter-spacing:-.03em}
+.hello{width:100%;color:var(--mut);font-size:14px;font-weight:500;margin-bottom:-8px}
+.hello b{color:var(--ink);font-weight:600}
+.card{background:var(--glass);border:1px solid var(--line);box-shadow:0 10px 30px #0006,inset 0 1px 0 #ffffff0d;border-radius:var(--r)}
+.card.k-boring,.card.k-vak,.card.k-sig{border-left-width:1px;position:relative;overflow:hidden}
+.card.k-boring::before,.card.k-vak::before,.card.k-sig::before{content:'';position:absolute;left:0;top:14px;bottom:14px;width:4px;border-radius:0 4px 4px 0;background:#5b8cff}
+.card.k-vak::before{background:#ff8a3d}.card.k-sig::before{background:#a78bfa}
+.btn{border-radius:16px;background:linear-gradient(180deg,#c6f75e,#a6e22e);box-shadow:0 8px 24px #b5f03a33,inset 0 1px 0 #ffffff66;color:#0b0b0c}
+.btn.sec{background:#ffffff0d;color:var(--ink);border:1px solid #ffffff1f;box-shadow:none}
+.btn.ok{background:#0b0b0c;color:var(--or);border:1px solid #b5f03a55;box-shadow:none}
+.btn.danger{background:#ff6b6b14;color:#ff8080;border:1px solid #ff6b6b40;box-shadow:none}
+.btn.wa{background:#25d366;color:#fff;box-shadow:none}
+.btn.sm{border-radius:12px}
+.chip{background:#ffffff0d;color:var(--ink);border:1px solid #ffffff1f}
+.chip.on{background:var(--or);border-color:var(--or);color:#0b0b0c}
+input[type=text],input[type=password],input[type=number],input[type=time],input[type=search],textarea,select{background:#ffffff0a;color:var(--ink);border:1px solid #ffffff1f;border-radius:14px}
+input::placeholder,textarea::placeholder{color:#6f7871}
+input[type=text]:focus,input[type=password]:focus,textarea:focus,select:focus{border-color:var(--or);box-shadow:0 0 0 3px #b5f03a33}
+select option{background:#151816;color:var(--ink)}
+input[type=checkbox]{accent-color:#b5f03a}
+.thumb,.grid img{background:#222}
+.badge{background:#b5f03a1f;color:#c9f56d}
+.badge.g{background:#4ade801f;color:#6ee7a0}.badge.b,.badge.kb{background:#5b8cff22;color:#93b4ff}.badge.r{background:#ff6b6b22;color:#ff9a9a}
+.badge.kv{background:#ff8a3d22;color:#ffb07a}.badge.ks{background:#a78bfa22;color:#c4b5fd}.badge.n{background:#ffffff14;color:#aab}
+.tabs{background:#ffffff0a;border:1px solid var(--line);border-radius:16px}
+.tabs button{border-radius:12px;color:var(--mut)}
+.tabs button.on{background:#ffffff17;color:var(--ink);box-shadow:inset 0 1px 0 #ffffff14}
+.stat div{background:var(--glass);border:1px solid var(--line);border-radius:var(--r);color:var(--mut)}
+.stat div:first-child{background:radial-gradient(120% 140% at 0% 0%,#d8ff7a 0,#a6e22e 45%,#5f8f12 100%);color:#1b2a05;border:0;box-shadow:0 14px 34px #b5f03a33}
+.stat div:first-child b{color:#0b0b0c}
+.stat b{color:var(--ink)}
+.bar{background:#ffffff14}
+.modal{background:#000b;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.modal .box{background:#141715;color:var(--ink);border:1px solid var(--line);border-bottom:0;box-shadow:0 -10px 40px #000a}
+.offl #main::before{background:#ff6b6b1f;color:#ffb3b3}
+.toast{background:#1b1f1cee;color:var(--ink);border:1px solid #ffffff1f;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 10px 30px #0008}
+a{color:#c9f56d}
+.num{background:#ffffff14;color:var(--or)}
+footer{color:#5d665f}
+.leaflet-container a{color:#0078a8}
+/* Zwevende navigatiebalk onderaan (gsm) */
+@media(max-width:759px){
+#top{-webkit-backdrop-filter:none;backdrop-filter:none;background:#0a0b0af2}
+  #nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));width:auto;max-width:calc(100% - 28px);margin:0;padding:7px;gap:2px;z-index:15;background:#161917e6;border:1px solid #ffffff1f;border-radius:999px;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);box-shadow:0 14px 40px #000c;order:9}
+ #nav button{flex:none;width:52px;height:52px;padding:0;border:0;border-radius:50%;justify-content:center;font-size:0;gap:0;color:#9aa39c}
+ #nav button.on{background:linear-gradient(180deg,#c6f75e,#a6e22e);color:#0b0b0c;box-shadow:0 6px 18px #b5f03a55}
+ #nav button span .ic svg{width:22px;height:22px}
+ #nav .cnt{top:2px;left:auto;right:0;font-size:10px;padding:0 5px;line-height:16px;box-shadow:0 0 0 2px #161917}
+ #nav button.on .cnt{background:#0b0b0c;color:var(--or)}
+ main{padding-bottom:110px}
+ footer{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+ .toast{bottom:calc(92px + env(safe-area-inset-bottom))}
+ .selbar{bottom:calc(88px + env(safe-area-inset-bottom))}
+}
+@media(min-width:760px){#nav button{border-radius:999px;border-bottom:0;padding:8px 14px}#nav button.on{background:#b5f03a1f}}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -238,6 +302,7 @@ function render(){
   $('#back').style.display=V.tab==='project'?'':'none';
   const p=V.tab==='project'?proj(V.pid):null;
   $('#title').textContent=p?p.naam:(TITLES[V.tab]||'');
+  {let hl=$('#hello');if(!hl){hl=document.createElement('div');hl.id='hello';hl.className='hello';$('#pagehead').insertBefore(hl,$('#title'))}const hr=new Date().getHours(),nm=(myName()||'').split(' ')[0];hl.innerHTML=p?'':`${hr<12?'Goedemorgen':hr<18?'Goedemiddag':'Goedenavond'}${nm?', <b>'+esc(nm)+'</b>':''}`;hl.style.display=p?'none':''}
   document.body.classList.toggle('offl',!navigator.onLine);
   $('#main').innerHTML=tipCard()+({todo:vTodo,projects:vProjects,project:vProject,route:vRoute,dash:vDash,beheer:vBeheer,aanvraag:vAanvraag})[V.tab]();
   fillNames();fillMissingAdres();
@@ -420,7 +485,7 @@ function tlistHtml(){
   V.tOpen=V.tOpen||{};
   const hint=V.st==='open'&&allTasks().some(x=>x.v.gedaan)?`<div class="mut" style="text-align:center;margin:14px 0 4px">Per ongeluk op Gedaan getikt? <a href="#" onclick="event.preventDefault();filterChange('st','gedaan')">Bekijk de gedane opdrachten</a> en zet ze terug.</div>`:'';
   return G.map(g=>{const o=V.q||G.length===1||V.tOpen[g.p.id],sp=g.l.filter(x=>x.v.spoed&&!x.v.gedaan).length,nd=g.l.filter(x=>!x.v.gedaan).length;
-    return `<div class="card" style="cursor:pointer;padding:12px 14px" onclick="toggleTP('${g.p.id}')"><div class="row"><div class="col"><b>${esc(g.p.naam)}</b><div class="mut" style="margin-top:2px">${nd} open${g.l.length>nd?` · ${g.l.length-nd} gedaan`:''}</div></div>${sp?`<span class="badge" style="background:#fde8e8;color:var(--rd)">🔥 ${sp} spoed</span>`:''}<span style="font-size:20px;margin-left:6px">${o?'⌄':'›'}</span></div></div>`
+    return `<div class="card" style="cursor:pointer;padding:12px 14px" onclick="toggleTP('${g.p.id}')"><div class="row"><div class="col"><b>${esc(g.p.naam)}</b><div class="mut" style="margin-top:2px">${nd} open${g.l.length>nd?` · ${g.l.length-nd} gedaan`:''}</div></div>${sp?`<span class="badge" style="background:#ff6b6b22;color:#ff9a9a">🔥 ${sp} spoed</span>`:''}<span style="font-size:20px;margin-left:6px">${o?'⌄':'›'}</span></div></div>`
     +(o?`<div style="margin-left:8px;padding-left:8px;border-left:3px solid var(--line,#ddd)">${g.l.map(taskCard).join('')}</div>`:'')}).join('')+hint;
 }
 function toggleTP(id){V.tOpen=V.tOpen||{};V.tOpen[id]=!V.tOpen[id];$('#tlist').innerHTML=tlistHtml();fillNames()}
