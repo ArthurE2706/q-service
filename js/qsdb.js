@@ -49,12 +49,18 @@ window.QSDB = {
         }
       };
     };
+    const names = {}; let namesAt = 0;
     const user = {
       id: async () => uid,
       isOwner: async () => false,
       profiles: async ids => {
         await load('members');
-        return Object.fromEntries(ids.map(i => [i, { name: (cache.members.get(i) || {}).naam || '' }]));
+        const miss = ids.filter(i => !(cache.members.get(i) || {}).naam && !(i in names));
+        if (miss.length && Date.now() - namesAt > 30000) {
+          namesAt = Date.now();
+          try { const { data, error } = await SB.rpc('member_names'); if (!error && data) data.forEach(r => { names[r.id] = r.naam || ''; }); } catch (e) {}
+        }
+        return Object.fromEntries(ids.map(i => [i, { name: (cache.members.get(i) || {}).naam || names[i] || '' }]));
       }
     };
     return { db: { collection: t => col(t), doc }, user, close() { chans.forEach(c => { try { SB.removeChannel(c); } catch (e) {} }); } };

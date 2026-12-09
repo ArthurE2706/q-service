@@ -189,7 +189,8 @@ async function storeFoto(d){if(!d||String(d).startsWith('data:image/svg')||!Stri
 async function delFotoFiles(urls){const base=FOTO_BASE(),ps=urls.filter(u=>u&&String(u).startsWith(base)).map(u=>u.slice(base.length));if(ps.length&&SB&&SB.storage){try{await SB.storage.from('fotos').remove(ps)}catch(e){}}}
 const FD={};
 async function fotoData(u){if(!u||String(u).startsWith('data:'))return u;if(FD[u])return FD[u];try{const b=await (await fetch(u)).blob();return FD[u]=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)})}catch(e){return u}}
-async function putItem(it){const {id,nr,...r}=it;if(r.foto)r.foto=await storeFoto(r.foto);if(r.foto2)r.foto2=await storeFoto(r.foto2);return AUTH.db.doc('items/'+id).set(clean(r)).catch(fail)}
+const myName=()=>((AUTH.members||[]).find(m=>m.id===AUTH.id)||{}).naam||S.settings.lastNaam||'';
+async function putItem(it){const {id,nr,...r}=it;if(r.door===AUTH.id&&!r.doorNaam&&myName())r.doorNaam=myName();if(r.foto)r.foto=await storeFoto(r.foto);if(r.foto2)r.foto2=await storeFoto(r.foto2);return AUTH.db.doc('items/'+id).set(clean(r)).catch(fail)}
 function updItem(id,patch){return AUTH.db.doc('items/'+id).update(clean(patch)).catch(fail)}
 function updProj(id,patch){return AUTH.db.doc('projects/'+id).update(clean(patch)).catch(fail)}
 function delDoc(path){return AUTH.db.doc(path).delete().catch(fail)}
@@ -441,7 +442,7 @@ function vTodo(){
   (sel?`<div class="selbar"><button class="btn big" onclick="routeFromSel()">🧭 Combineer ${sel} opdracht${sel>1?'en':''} · beste route</button></div><div style="height:70px"></div>`:'');
 }
 function routeFromSel(){makeRoute();go('route')}
-function doneVak(pid,vid){const p=proj(pid);updItem(vid,{gedaan:true,klaarOp:Date.now(),klaarDoor:AUTH.id});toast('Aangeduid als gedaan',{t:'Ongedaan maken',f:()=>undoVak(pid,vid)});
+function doneVak(pid,vid){const p=proj(pid);updItem(vid,{gedaan:true,klaarOp:Date.now(),klaarDoor:AUTH.id,klaarNaam:myName()});toast('Aangeduid als gedaan',{t:'Ongedaan maken',f:()=>undoVak(pid,vid)});
   if(isStaff()&&p&&p.status!=='klaar'&&!allV(p).some(x=>x.id!==vid&&!x.gedaan&&x.taak)){modal(`<h3 style="margin-top:0">Alle taken van “${esc(p.naam)}” zijn gedaan</h3><p>Project afwerken en naar het dashboard verplaatsen?</p><div class="row"><button class="btn sec col" onclick="closeModal()">Later</button><button class="btn ok col" onclick="finish('${p.id}')">Afwerken</button></div>`)}}
 
 /* ============ Projecten ============ */
@@ -502,7 +503,7 @@ function newProject(){
     npT=setTimeout(async()=>{box.innerHTML='<div class="mut" style="padding:6px 2px">Adres zoeken…</div>';const r=await addrSearch(q);if(!$('#asug')||$('#pn').value.trim()!==q)return;
       box.innerHTML=r.length?r.map((x,i)=>`<button class="btn sec" style="width:100%;justify-content:flex-start;text-align:left;margin-bottom:6px;font-weight:600" data-i="${i}">📍 ${esc(x.nm)}</button>`).join(''):'<div class="mut" style="padding:6px 2px">Geen adres gevonden. Je kan de naam ook zelf typen.</div>';
       box.querySelectorAll('[data-i]').forEach(bt=>bt.onclick=()=>{const x=r[+bt.dataset.i];$('#pn').value=x.nm;NP={lat:x.lat,lng:x.lng,adres:x.nm};box.innerHTML=''})},700)};
-  $('#pc').onclick=async()=>{const naam=$('#pn').value.trim()||('Project '+new Date().toLocaleDateString('nl-BE'));const p={id:uid(),naam,datum:Date.now(),status:'open',door:AUTH.id,spoed:!!NPS};if(NP){p.lat=NP.lat;p.lng=NP.lng;p.adres=NP.adres}closeModal();await putProj(p);openProject(p.id)};
+  $('#pc').onclick=async()=>{const naam=$('#pn').value.trim()||('Project '+new Date().toLocaleDateString('nl-BE'));const p={id:uid(),naam,datum:Date.now(),status:'open',door:AUTH.id,doorNaam:myName(),spoed:!!NPS};if(NP){p.lat=NP.lat;p.lng=NP.lng;p.adres=NP.adres}closeModal();await putProj(p);openProject(p.id)};
   $('#nsp0').classList.add('on');setTimeout(()=>$('#pn')&&$('#pn').focus(),50);
 }
 function editProject(id){
@@ -819,7 +820,7 @@ async function reportPdf(pid){
   const dl={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}};
   toast('Rapport maken…');
   const all=[...(p.cores||[]),...allV(p),...(p.fotos||[])];
-  const names={};try{const ids=[...new Set(all.flatMap(i=>[i.door,i.klaarDoor]).concat([p.door]).filter(Boolean))];if(ids.length&&AUTH.user){const ps=await AUTH.user.profiles(ids);ids.forEach(i=>names[i]=(ps[i]&&ps[i].name)||'')}}catch(e){}
+  const names={};try{const ids=[...new Set(all.flatMap(i=>[i.door,i.klaarDoor]).concat([p.door]).filter(Boolean))];if(ids.length&&AUTH.user){const ps=await AUTH.user.profiles(ids);ids.forEach(i=>names[i]=(ps[i]&&ps[i].name)||'');all.forEach(i=>{if(i.door&&i.doorNaam&&!names[i.door])names[i.door]=i.doorNaam;if(i.klaarDoor&&i.klaarNaam&&!names[i.klaarDoor])names[i.klaarDoor]=i.klaarNaam})}}catch(e){}
   await Promise.all(all.flatMap(i=>[i.foto,i.foto2].filter(u=>u&&!String(u).startsWith('data:image/svg'))).map(u=>fotoData(u)));
   const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),W=210,M=15,CW=W-2*M,BOT=280;let y=0;
   const INK=[20,24,22],MUT=[110,118,112],LINE=[222,226,220],ACC=[181,240,58],OKC=[31,140,80],OPC=[200,110,20];
@@ -1064,7 +1065,7 @@ function changeCode(role,label){
 }
 async function fillNames(){
   const els=[...document.querySelectorAll('[data-uid]')];if(!els.length||!AUTH.user||!AUTH.user.profiles)return;
-  try{const ids=[...new Set(els.map(e=>e.dataset.uid))];const ps=await AUTH.user.profiles(ids);els.forEach(e=>{const p=ps[e.dataset.uid];e.textContent=(p&&p.name)||'Onbekende gebruiker'})}catch(e){}
+  try{const ids=[...new Set(els.map(e=>e.dataset.uid))];const ps=await AUTH.user.profiles(ids);const hint={};RAW.items.forEach(i=>{if(i.door&&i.doorNaam)hint[i.door]=i.doorNaam;if(i.klaarDoor&&i.klaarNaam)hint[i.klaarDoor]=i.klaarNaam});RAW.projects.forEach(p=>{if(p.door&&p.doorNaam)hint[p.door]=p.doorNaam});els.forEach(e=>{const u=e.dataset.uid,p=ps[u];e.textContent=(p&&p.name)||hint[u]||(u===AUTH.id?(myName()||'Jij'):'Onbekende gebruiker')})}catch(e){}
 }
 
 /* ============ Start ============ */
