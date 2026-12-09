@@ -700,7 +700,7 @@ function vHome(){
     const stops=[...late,...open].map(x=>x.i).filter(i=>i.lat!=null);
     if(stops.length){const q=s=>s.adres||`${s.lat},${s.lng}`,last=stops[stops.length-1];h+=`<a class="btn big" style="margin-top:4px" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(q(last))}${stops.length>1?'&waypoints='+encodeURIComponent(stops.slice(0,-1).slice(0,9).map(q).join('|')):''}&travelmode=driving">🧭 Route in deze volgorde (${stops.length})</a>`}}
   if(hasPlan())h+=`<button class="btn sec big" style="margin-top:10px" onclick="planAdd()">＋ Zelf iets toevoegen</button>`;
-  return h+`<h2 style="margin-top:28px">Alle opdrachten</h2>`+vTodo();
+  return h+`<h2 style="margin-top:28px">Open opdrachten</h2><div class="mut" style="margin:-4px 2px 10px">Alle opdrachten die nog moeten gebeuren. Neem er een op met 📅 om ze in je planning te zetten.</div>`+vTodo();
 }
 let PMV=null;
 function planMove(id,t){const i=RAW.items.find(x=>x.id===id);PMV={id,t,d:(t==='o'?i.gepland:i.datum)||todayISO()};pmRender()}
