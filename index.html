@@ -827,8 +827,16 @@ async function initAuth(){
   if(session)startSession(session);else{AUTH.state='anon';render()}
 }
 const signOut=()=>{closeModal();SB&&SB.auth.signOut()};
+let LROLE=null;
+const pickRole=r=>{LROLE=r;render();setTimeout(()=>{const i=$('#cn');if(i&&!i.value)i.focus();else{const c=$('#cc');c&&c.focus()}},50)};
 function codeForm(){
-  return `<div class="card"><h2 style="margin:0 0 4px">Inloggen</h2><p class="mut" style="margin:0 0 6px">Vul je naam en de toegangscode in.</p>
+  if(!LROLE)return `<div class="card"><h2 style="margin:0 0 4px">Inloggen</h2><p class="mut" style="margin:0 0 12px">Kies hoe je inlogt.</p>
+  <button class="btn big" onclick="pickRole('werfleider')">Werfleider</button>
+  <button class="btn big" style="margin-top:10px" onclick="pickRole('uitvoerder')">Uitvoerder</button></div>
+  <div style="text-align:center;margin-top:18px"><button class="btn sec sm" onclick="pickRole('beheerder')">Beheerder</button></div>`;
+  const nm={beheerder:'Beheerder',werfleider:'Werfleider',uitvoerder:'Uitvoerder'}[LROLE];
+  return `<div class="card"><button class="btn sec sm" style="margin-bottom:10px" onclick="LROLE=null;render()">‹ Terug</button>
+  <h2 style="margin:0 0 4px">Inloggen als ${nm}</h2><p class="mut" style="margin:0 0 6px">Vul je naam en de toegangscode in.</p>
   <label>Naam</label><input type="text" id="cn" autocomplete="name" value="${esc(S.settings.lastNaam||'')}" placeholder="bv. Jan Peeters">
   <label>Toegangscode</label><div class="row" style="gap:8px"><input type="password" id="cc" autocomplete="off" autocapitalize="off" placeholder="••••" style="letter-spacing:.3em;font-size:20px;flex:1" onkeydown="if(event.key==='Enter')codeGo()"><button class="btn sec sm" type="button" id="cs" onclick="const i=$('#cc');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁 Toon':'🙈 Verberg'">👁 Toon</button></div>
   <button class="btn big" style="margin-top:14px" id="cb" onclick="codeGo()">Inloggen</button></div>`;
@@ -845,6 +853,7 @@ async function codeGo(){
     if(res==='geblokkeerd'){toast('Te veel foute pogingen. Probeer over 10 minuten opnieuw.');btn.disabled=false;return}
     if(!['beheerder','werfleider','uitvoerder','medewerker'].includes(res)){toast('Onjuiste code');btn.disabled=false;$('#cc').value='';$('#cc').focus();return}
     S.settings.lastNaam=naam;save();
+    const got=res==='medewerker'?'werfleider':res;if(LROLE&&got!==LROLE)toast('Deze code hoort bij '+got+'. Je bent ingelogd als '+got+'.');LROLE=null;
     sessionUid=null;await startSession(session);
   }catch(e){toast(e&&e.message==='anon'?'Inloggen is nog niet ingeschakeld (Supabase: anonymous sign-ins).':'Inloggen mislukt. Controleer je verbinding.');const b=$('#cb');if(b)b.disabled=false}
 }
