@@ -332,6 +332,15 @@ const myTel=()=>S.settings.lastTel||'';
 let TELS={},telsAt=0;
 async function loadTels(){if(Date.now()-telsAt<30000||!SB)return TELS;telsAt=Date.now();try{const {data,error}=await SB.rpc('member_tels');if(!error&&data)data.forEach(r=>TELS[r.id]=r.tel||'')}catch(e){}return TELS}
 async function telOf(id){if(!id)return '';const m=(AUTH.members||[]).find(x=>x.id===id);if(m&&m.tel)return m.tel;await loadTels();return TELS[id]||''}
+/* Telefoonnummer enkel vragen aan nieuwe gebruikers (een naam die nog niet bestaat) */
+async function askTelNew(){try{if(!AUTH.id||!AUTH.role)return;const me=(AUTH.members||[]).find(m=>m.id===AUTH.id)||{};if(me.tel)return;
+  const nm=(myName()||'').trim().toLowerCase();if(!nm||(S.settings.telAsked||{})[AUTH.id])return;
+  let L=(AUTH.members||[]).map(m=>({id:m.id,naam:m.naam}));try{const {data,error}=await SB.rpc('member_names');if(!error&&data)L=L.concat(data)}catch(e){}
+  const same=[...new Set(L.filter(m=>m.id!==AUTH.id&&(m.naam||'').trim().toLowerCase()===nm).map(m=>m.id))];
+  const mark=()=>{S.settings.telAsked={...(S.settings.telAsked||{}),[AUTH.id]:1};save()};
+  if(same.length){await loadTels();const t=same.map(id=>TELS[id]||((AUTH.members||[]).find(m=>m.id===id)||{}).tel).find(Boolean);if(t)await saveMyTel(t);mark();return}
+  mark();modal(`<h3 style="margin-top:0">Welkom, ${esc(myName())}!</h3><div class="mut">Vul je telefoonnummer in. Zo kunnen we je een WhatsApp sturen, bv. als je project klaar is of je planning verandert.</div><label>Telefoonnummer</label><input type="text" id="tl" inputmode="tel" autocomplete="tel" placeholder="bv. 0470 12 34 56"><div class="row" style="margin-top:14px"><button class="btn sec col" onclick="closeModal()">Later</button><button class="btn col" id="tls">Opslaan</button></div><div class="mut" style="margin-top:8px">Je kan dit later nog aanpassen bij Instellingen.</div>`);
+  $('#tls').onclick=async()=>{const v=$('#tl').value.trim();if(!v)return toast('Vul je telefoonnummer in');$('#tls').disabled=true;const ok=await saveMyTel(v);closeModal();toast(ok?'Telefoonnummer opgeslagen':'Niet opgeslagen. Probeer later opnieuw via Instellingen.')}}catch(e){}}
 async function saveMyTel(t){S.settings.lastTel=t;save();if(!SB||!AUTH.id)return false;try{const {error}=await SB.rpc('set_my_tel',{t:normTel(t)});if(error)throw error;const me=(AUTH.members||[]).find(m=>m.id===AUTH.id);if(me)me.tel=normTel(t);return true}catch(e){return false}}
 function editTel(){modal(`<h3 style="margin-top:0">Mijn telefoonnummer</h3><div class="mut">Wordt gebruikt om je een WhatsApp te sturen als een project dat jij aanmaakte klaar is.</div><label>Telefoonnummer</label><input type="text" id="tl" inputmode="tel" value="${esc(myTel())}" placeholder="bv. 0470 12 34 56"><div class="row" style="margin-top:14px"><button class="btn sec col" onclick="closeModal()">Annuleer</button><button class="btn col" id="tls">Opslaan</button></div>`);$('#tls').onclick=async()=>{const b=$('#tls');b.disabled=true;const ok=await saveMyTel($('#tl').value.trim());closeModal();if(ok)toast('Telefoonnummer opgeslagen');else modal(`<h3 style="margin-top:0">Niet opgeslagen</h3><p class="mut">Het nummer staat op dit toestel, maar kon niet in de database bewaard worden. Voer in Supabase het bestand <b>telefoon.sql</b> uit (SQL Editor) en probeer opnieuw.</p><button class="btn big" onclick="closeModal()">OK</button>`)}}
 function editTelG(ids,cur){modal(`<h3 style="margin-top:0">Telefoonnummer</h3><label>Telefoonnummer</label><input type="text" id="tl" inputmode="tel" value="${esc(cur||'')}" placeholder="bv. 0470 12 34 56"><div class="row" style="margin-top:14px"><button class="btn sec col" onclick="closeModal()">Annuleer</button><button class="btn col" id="tls">Opslaan</button></div>`);$('#tls').onclick=async()=>{const raw=$('#tl').value.trim(),t=normTel(raw),L=ids.split(',').filter(Boolean);closeModal();if(L.includes(AUTH.id))await saveMyTel(raw);const others=L.filter(id=>id!==AUTH.id);for(const id of others)await memberSet(id,{tel:t});toast('Telefoonnummer opgeslagen');render()}}
@@ -1335,9 +1344,9 @@ function pshRender(){const L=pshList(),t=todayISO(),tom=isoPlus(1);
   <button class="btn sec big" style="margin-top:10px" onclick="closeModal()">Sluiten</button>`)}
 const pshName=x=>x.t==='o'?`${x.p.naam} – ${x.i.taak||''}${x.i.actie?' '+x.i.actie:''}`:`${x.i.uur?x.i.uur+' · ':''}${x.i.titel||''}`;
 function pshGroups(){const G=[];pshList().forEach(x=>{const k=x.d||'';let g=G.find(y=>y.d===k);if(!g)G.push(g={d:k,l:[]});g.l.push(x)});return G}
-function pshText(){let s=`📅 Planning ${PSH.w.disp} · ${pshTitle()}\n`;
+function pshText(){let s=`*Planning ${PSH.w.disp}* · ${pshTitle()}\n`;
   pshGroups().forEach(g=>{s+=`\n*${g.d?fmtDay(g.d):'Zonder datum'}*\n`;g.l.forEach((x,n)=>{const i=x.i,a=i.adres||(i.lat!=null?`${(+i.lat).toFixed(5)}, ${(+i.lng).toFixed(5)}`:''),m=mapsPin(i);
-    s+=`${n+1}. ${pshName(x)}${i.spoed?' 🔥 spoed':''}${x.done?' ✔ gedaan':''}\n${a?'   📍 '+a+'\n':''}${i.nota?'   📝 '+i.nota+'\n':''}${m?'   '+m+'\n':''}`})});
+    s+=`${n+1}. ${pshName(x)}${i.spoed?' - SPOED':''}${x.done?' (gedaan)':''}\n${a?'   Adres: '+a+'\n':''}${i.nota?'   Opm.: '+i.nota+'\n':''}${m?'   '+m+'\n':''}`})});
   return s+`\nApp: ${appLink()}`}
 async function pshWa(){const ids=PSH.own||(V.plw||'mij')==='mij'?[]:PSH.w.ids;let tel='';for(const id of [...ids].reverse()){tel=await telOf(id);if(tel)break}
   window.open(`https://wa.me/${tel||''}?text=${encodeURIComponent(pshText())}`,'_blank','noopener')}
@@ -1362,7 +1371,7 @@ async function pshPdf(){if(!window.jspdf){toast('PDF-bibliotheek niet geladen. C
 /* ============ WhatsApp ============ */
 function appLink(){try{return location.href.split('#')[0]}catch(e){return ''}}
 async function waShare(id,afterFinish){
-  const p=proj(id);const ctel=p.doorTel||await telOf(p.door),cn=p.doorNaam||'de aanmaker';const txt=`✅ Project “${p.naam}” is klaar (${fmtD(p.klaarOp||Date.now())}).\nBekijk het in de Q Service-app: ${appLink()}#project-${p.id}`;
+  const p=proj(id);const ctel=p.doorTel||await telOf(p.door),cn=p.doorNaam||'de aanmaker';const txt=`Project "${p.naam}" is klaar (${fmtD(p.klaarOp||Date.now())}).\nBekijk het in de Q Service-app: ${appLink()}#project-${p.id}`;
   const num=ctel||(S.settings.wa||'').replace(/[^\d]/g,'');
   const url=`https://wa.me/${num}?text=${encodeURIComponent(txt)}`;
   modal(`<h3 style="margin-top:0">${afterFinish?'Project afgewerkt 🎉':'WhatsApp-melding'}</h3><label style="margin-top:0">Bericht</label><textarea readonly style="min-height:110px">${esc(txt)}</textarea>${ctel?`<p class="mut">Naar <b>${esc(cn)}</b> (aanmaker van het project) · ${esc(fmtTel(ctel))}</p>`:num?'<p class="mut">De aanmaker heeft geen telefoonnummer. Het bericht gaat naar het nummer uit de instellingen.</p>':'<p class="mut">Geen telefoonnummer van de aanmaker bekend: je kiest in WhatsApp zelf de ontvanger.</p>'}<a class="btn wa big" style="margin-top:10px" target="_blank" rel="noopener" href="${url}">Verstuur via WhatsApp</a><button class="btn sec big" style="margin-top:8px" onclick="closeModal()">${afterFinish?'Overslaan':'Sluiten'}</button>`);
@@ -1420,7 +1429,7 @@ function computeAuth(){
   if(me&&me.status==='approved'){AUTH.state='ok';AUTH.role=me.role==='medewerker'?'werfleider':(me.role||'uitvoerder')}
   else{AUTH.state='none';AUTH.role=null}
   if(AUTH.state==='ok'){
-    if(!routed){routed=true;V.tab=isWerf()?'projects':'todo';const h=location.hash.match(/^#project-(.+)$/);if(isLid()&&h){V.tab='project';V.pid=h[1];V.ptab='a'}}
+    if(!routed){routed=true;setTimeout(askTelNew,1500);V.tab=isWerf()?'projects':'todo';const h=location.hash.match(/^#project-(.+)$/);if(isLid()&&h){V.tab='project';V.pid=h[1];V.ptab='a'}}
     subscribeData();
   }else{subKey=null;unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];RAW.projects=[];RAW.items=[];rebuild()}
 }
@@ -1468,7 +1477,6 @@ function codeForm(){
   return `<div class="card"><button class="btn sec sm" style="margin-bottom:10px" onclick="LROLE=null;render()">‹ Terug</button>
   <h2 style="margin:0 0 4px">Inloggen als ${roleBadge(LROLE)}</h2><p class="mut" style="margin:0 0 6px">Vul je naam en de toegangscode in.</p>
   <label>Naam</label><input type="text" id="cn" autocomplete="name" value="${esc(S.settings.lastNaam||'')}" placeholder="bv. Jan Peeters">
-  <label>Telefoonnummer <span style="font-weight:400">(voor WhatsApp)</span></label><input type="text" id="ct" inputmode="tel" autocomplete="tel" value="${esc(S.settings.lastTel||'')}" placeholder="bv. 0470 12 34 56">
   <label>Toegangscode</label><div class="row" style="gap:8px"><input type="password" id="cc" autocomplete="off" autocapitalize="off" placeholder="••••" style="letter-spacing:.3em;font-size:20px;flex:1" onkeydown="if(event.key==='Enter')codeGo()"><button class="btn sec sm" type="button" id="cs" onclick="const i=$('#cc');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁 Toon':'🙈 Verberg'">👁 Toon</button></div>
   <button class="btn big" style="margin-top:14px" id="cb" onclick="codeGo()">Inloggen</button></div>`;
 }
