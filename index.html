@@ -972,7 +972,7 @@ async function initAuth(){
   const {data:{session}}=await SB.auth.getSession();
   if(session)startSession(session);else{AUTH.state='anon';render()}
 }
-const signOut=()=>{closeModal();SB&&SB.auth.signOut()};
+const signOut=async()=>{closeModal();if(!SB)return;try{await SB.rpc('sign_off')}catch(e){}SB.auth.signOut()};
 let LROLE=null;
 const pickRole=r=>{LROLE=r;render();setTimeout(()=>{const i=$('#cn');if(i&&!i.value)i.focus();else{const c=$('#cc');c&&c.focus()}},50)};
 function codeForm(){
@@ -1013,15 +1013,19 @@ function vLogin(){
 }
 function memberSet(id,patch){const m=AUTH.members.find(x=>x.id===id);if(!m)return;const {id:_,...rest}=m;return AUTH.db.doc('members/'+id).set({...rest,...patch,beslist:Date.now(),door:AUTH.id}).catch(()=>toast('Opslaan mislukt'))}
 const setRole=(id,role)=>memberSet(id,{role});
+const setRoleG=(ids,role)=>ids.split(',').filter(Boolean).forEach(id=>memberSet(id,{role}));
+async function removeGroup(ids){const L=ids.split(',').filter(Boolean);if(await ask(L.length>1?`${L.length} aanmeldingen van deze naam intrekken?`:'Toegang van deze gebruiker intrekken?','Intrekken'))L.forEach(id=>AUTH.db.doc('members/'+id).delete().catch(()=>toast('Verwijderen mislukt')))}
 async function removeMember(id){if(await ask('Toegang van deze gebruiker intrekken?','Intrekken'))AUTH.db.doc('members/'+id).delete().catch(()=>toast('Verwijderen mislukt'))}
 function vBeheer(){
   const act=AUTH.members.filter(m=>m.status==='approved').sort((a,b)=>(b.aangevraagd||0)-(a.aangevraagd||0));
+  const GM={};act.forEach(m=>{const k=(m.naam||m.id).trim().toLowerCase();(GM[k]=GM[k]||[]).push(m)});const G=Object.values(GM);
   setTimeout(loadCodes,0);
   const nData=RAW.items.filter(i=>String(i.foto||'').startsWith('data:')).length;
   return `<div class="card"><b>Gegevens</b><div class="mut" style="margin:2px 0 8px">Download regelmatig een back-up (alle projecten met foto’s). Verwijderde projecten staan 30 dagen in de prullenbak (Projecten, Prullenbak).</div><button class="btn sec big" id="bkb" onclick="backup()">Back-up downloaden</button><div class="mut" id="bks" style="margin-top:6px"></div>${nData?`<button class="btn sec big" style="margin-top:10px" id="mgb" onclick="migrateFotos()">Foto’s naar opslag verplaatsen (${nData})</button><div class="mut" id="mgs" style="margin-top:6px">Maakt de app sneller en spaart databaseruimte.</div>`:''}</div>
   `+`<div class="card"><b>🔑 Toegangscodes</b><div class="mut" style="margin:2px 0 8px">Wijzig hier de codes waarmee mensen inloggen. Wie al ingelogd is blijft binnen; de nieuwe code geldt voor de volgende keer.</div><div id="codes"><span class="mut">Laden…</span></div></div>
   <div class="mut" style="margin:0 2px 10px">Iedereen die met een toegangscode inlogt, verschijnt hier. Je kan hun rol wijzigen of de toegang intrekken (ze moeten dan opnieuw de code invullen).</div>`+
-  (act.length?act.map(m=>`<div class="card"><div class="row"><div class="col"><b data-uid="${esc(m.id)}">…</b> <span class="badge ${m.role==='beheerder'?'':'b'}">${roleName(m.role)}</span><div class="mut">Sinds ${fmt(m.aangevraagd||Date.now())}${m.id===AUTH.id?' · jij':''}</div></div></div>${m.id===AUTH.id?'':`<div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px">${['beheerder','werfleider','uitvoerder'].filter(x=>x!==(m.role==='medewerker'?'werfleider':m.role)).map(x=>`<button class="btn sec sm col" onclick="setRole('${m.id}','${x}')">Maak ${roleName(x).toLowerCase()}</button>`).join('')}<button class="btn danger sm" onclick="removeMember('${m.id}')">Intrekken</button></div>`}</div>`).join(''):'<div class="empty">Nog niemand.</div>');
+  (G.length?G.map(g=>{const m=g[0],me=g.some(x=>x.id===AUTH.id),others=g.filter(x=>x.id!==AUTH.id),ids=others.map(x=>x.id).join(','),rs=[...new Set(g.map(x=>x.role==='medewerker'?'werfleider':x.role))];
+    return `<div class="card"><div class="row"><div class="col"><b data-uid="${esc(m.id)}">…</b> ${rs.map(r=>`<span class="badge ${r==='beheerder'?'':'b'}">${roleName(r)}</span>`).join(' ')}<div class="mut">Laatst ingelogd ${fmt(m.aangevraagd||Date.now())}${g.length>1?` · ${g.length} keer ingelogd (toestellen of rollen)`:''}${me?' · jij':''}</div></div></div>${others.length?`<div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px">${['beheerder','werfleider','uitvoerder'].filter(x=>!(rs.length===1&&rs[0]===x)).map(x=>`<button class="btn sec sm col" onclick="setRoleG('${ids}','${x}')">Maak ${roleName(x).toLowerCase()}</button>`).join('')}<button class="btn danger sm" onclick="removeGroup('${ids}')">${me?'Andere aanmeldingen intrekken':'Intrekken'}</button></div>`:''}</div>`}).join(''):'<div class="empty">Nog niemand.</div>');
 }
 async function loadJSZip(){if(window.JSZip)return;await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';s.onload=ok;s.onerror=()=>no(new Error('JSZip laden mislukt'));document.head.appendChild(s)})}
 async function backup(){
