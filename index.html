@@ -1103,7 +1103,7 @@ function orderRoute(stops,start,end,spoedFirst){
   const sp=stops.filter(s=>s.v.spoed),rest=stops.filter(s=>!s.v.spoed),a=opt(sp,start,null),from=a.length?a[a.length-1]:start;
   return [...a,...farBack(rest,from,end)];
 }
-const DEPOTS=[{k:'ophasselt',naam:'DM Roadbuilding (Ophasselt)',adres:'Reukenstraat 20, 9500 Geraardsbergen',lat:50.77,lng:3.96},{k:'ternat',naam:'Webo Van Overstraeten (Ternat)',adres:'Heidestraat 76, 1742 Ternat'}];
+const DEPOTS=[{k:'ophasselt',naam:'DM Roadbuilding (Ophasselt)',adres:'Reukenstraat 20, 9500 Geraardsbergen',lat:50.77,lng:3.96},{k:'ternat',naam:'Webo Van Overstraeten (Ternat)',adres:'Heidestraat 76, 1742 Ternat'},{k:'zottegem',naam:'Pevenage (Zottegem)',adres:'Elenestraat 75, 9620 Zottegem'}];
 function depots(){const o=S.settings.depots||{};return DEPOTS.map(d=>{const x={...d,...(o[d.k]||{})};if(o[d.k]&&o[d.k].lat!=null&&o[d.k].geoAdres!==x.adres){x.lat=d.adres===x.adres?d.lat:undefined;x.lng=d.adres===x.adres?d.lng:undefined}return x})}
 async function depotLoc(k){const d=depots().find(x=>x.k===k);if(!d)return null;if(d.lat!=null)return d;const c=await fwdGeo(d.adres);if(!c)return null;const o=S.settings.depots=S.settings.depots||{};o[k]={...(o[k]||{}),lat:c.lat,lng:c.lng,geoAdres:d.adres};save();return {...d,lat:c.lat,lng:c.lng}}
 async function makeRoute(){
