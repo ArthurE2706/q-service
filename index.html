@@ -712,7 +712,7 @@ const curType=()=>TYPES.includes(S.settings.lastType)?S.settings.lastType:TYPES[
 
 /* ===== Toevoegen aan project (alles in 1 keer kiezen) ===== */
 let AS=null;
-const ASOPT=[['vg','Voegvullen'],['zg','Zagen'],['ws','Wegsignalisatie'],['bo','Boren']];
+const ASOPT=[['vg','Voegvullen'],['zg','Zagen'],['ws','Werfsignalisatie'],['bo','Boren']];
 function addSheet(pid){AS={pid,k:null,zt:S.settings.lastZaagType||'normaal',zagen:S.settings.lastZagen==='nee'?'nee':(S.settings.lastZaagType||'normaal'),sw:S.settings.lastSigWeg==='ja',useProj:false,wa:'plaatsen',dag:todayISO()};renderAS()}
 function asPick(k){AS.k=k;renderAS()}
 function renderAS(){
