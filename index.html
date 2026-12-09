@@ -206,6 +206,7 @@ function go(tab,pid=null){V.tab=tab;V.pid=pid;if(pid)V.ptab=V.ptab||'a';render()
 $('#back').onclick=()=>go('projects');
 $('#gear').onclick=()=>{if(isBeheer())settings();else ask('Uitloggen?','Uitloggen').then(y=>{if(y)signOut()})};
 const proj=id=>S.projects.find(p=>p.id===id);
+const sigWegItem=v=>({id:uid(),pid:v.pid,kind:'vak',foto:v.foto,taak:'Signalisatie',actie:'weghalen',nota:'Signalisatie weghalen',lat:v.lat,lng:v.lng,adres:v.adres||null,gedaan:false,zagen:false,spoed:!!v.spoed,tijd:v.tijd,aangevraagd:Date.now(),bron:v.id,door:AUTH.id});
 const allV=p=>[...(p.vakken||[]),...(p.sigop||[])];
 const openTasks=()=>S.projects.flatMap(p=>allV(p).filter(v=>!v.gedaan&&v.taak).map(v=>({p,v})));
 const doneP=()=>S.projects.filter(p=>p.status==='klaar');
@@ -242,7 +243,7 @@ let DRAFT=null;
 const VOEG=['Wegdek','Greppel','Zandcement','Asfalt (KWS)','Andere'];
 const fmtDay=d=>new Date(d+'T12:00').toLocaleDateString('nl-BE',{weekday:'short',day:'2-digit',month:'2-digit'});
 const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-const taskBadges=v=>`${v.spoed?'<span class="badge r">🔥 Spoed</span> ':''}<span class="badge ${v.taak==='Signalisatie'?'ks':'kv'}">${esc(v.taak)}</span>${v.voeg?` <span class="badge b">${esc(v.voeg)}</span>`:''}${v.lengte?` <span class="badge b">${esc(v.lengte)} m</span>`:''}${v.gepland?` <span class="badge g">📅 ${fmtDay(v.gepland)}</span>`:''}`;
+const taskBadges=v=>`${v.spoed?'<span class="badge r">🔥 Spoed</span> ':''}<span class="badge ${v.taak==='Signalisatie'?'ks':'kv'}">${esc(v.taak)}${v.taak==='Signalisatie'&&v.actie?' '+v.actie:''}</span>${v.voeg?` <span class="badge b">${esc(v.voeg)}</span>`:''}${v.lengte?` <span class="badge b">${esc(v.lengte)} m</span>`:''}${v.gepland?` <span class="badge g">📅 ${fmtDay(v.gepland)}</span>`:''}`;
 /* ---- Adressen (OpenStreetMap Nominatim): coördinaten <-> adres ---- */
 const GEO={cache:{},q:Promise.resolve(),tried:new Set()};
 const NOM='https://nominatim.openstreetmap.org';
@@ -312,7 +313,7 @@ function vAanvraag(){
     <div class="card" style="${ok?'':'opacity:.5;pointer-events:none'}"><b>Stap 2 · Aanvraag</b>
     <label>Wat is er nodig?</label><div class="chips"><button class="chip ${DRAFT.taak==='Signalisatie'?'':'on'}" onclick="DRAFT.taak='Voegvullen';render()">Voegvulling</button><button class="chip ${DRAFT.taak==='Signalisatie'?'on':''}" onclick="DRAFT.taak='Signalisatie';render()">Signalisatie</button></div>
     <label>Project of straat</label><input type="text" id="aproj" list="pnames" placeholder="bv. Dorpsstraat Ophasselt" value="${esc(S.settings.lastProj)}" oninput="S.settings.lastProj=this.value;save()"><datalist id="pnames">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
-    ${DRAFT.taak==='Signalisatie'?'':`<label>Moet het gezaagd worden?</label><div class="chips"><button class="chip ${DRAFT.zagen?'on':''}" onclick="DRAFT.zagen=true;S.settings.lastZagen='ja';save();render()">${SAW} Ja, zagen</button><button class="chip ${DRAFT.zagen?'':'on'}" onclick="DRAFT.zagen=false;S.settings.lastZagen='nee';save();render()">Nee</button></div>
+    ${DRAFT.taak==='Signalisatie'?`<label>Wat moet er met de signalisatie gebeuren?</label><div class="chips"><button class="chip ${DRAFT.actie==='weghalen'?'':'on'}" onclick="DRAFT.actie='plaatsen';render()">Plaatsen</button><button class="chip ${DRAFT.actie==='weghalen'?'on':''}" onclick="DRAFT.actie='weghalen';render()">Weghalen</button></div>`:`<label>Moet er signalisatie weg?</label><div class="chips"><button class="chip ${DRAFT.sigweg?'on':''}" onclick="DRAFT.sigweg=true;render()">Ja, weghalen</button><button class="chip ${DRAFT.sigweg?'':'on'}" onclick="DRAFT.sigweg=false;render()">Nee</button></div><label>Moet het gezaagd worden?</label><div class="chips"><button class="chip ${DRAFT.zagen?'on':''}" onclick="DRAFT.zagen=true;S.settings.lastZagen='ja';save();render()">${SAW} Ja, zagen</button><button class="chip ${DRAFT.zagen?'':'on'}" onclick="DRAFT.zagen=false;S.settings.lastZagen='nee';save();render()">Nee</button></div>
     <label>Geschatte lengte (meter, optioneel)</label><input type="text" inputmode="decimal" placeholder="bv. 2,5" value="${esc(DRAFT.lengte||'')}" oninput="DRAFT.lengte=this.value">`}
     <label>Opmerking voor Quinten (optioneel)</label><input type="text" id="anota" placeholder="bv. hoek van de straat" value="${esc(DRAFT.nota||'')}" oninput="DRAFT.nota=this.value">
     <div class="chips" style="margin-top:12px"><button class="chip ${DRAFT.spoed?'':'on'}" onclick="DRAFT.spoed=false;render()">Normaal</button><button class="chip ${DRAFT.spoed?'on':''}" onclick="DRAFT.spoed=true;render()">🔥 Spoed</button></div>
@@ -322,7 +323,7 @@ function vAanvraag(){
 }
 async function startRequest(){
   const f=await takePhoto();if(!f)return;
-  DRAFT={foto:f[0].d,gps:f[0].gps,adres:null,nota:'',taak:'Voegvullen',zagen:S.settings.lastZagen!=='nee',lengte:'',spoed:false};render();
+  DRAFT={foto:f[0].d,gps:f[0].gps,adres:null,nota:'',taak:'Voegvullen',actie:'plaatsen',sigweg:false,zagen:S.settings.lastZagen!=='nee',lengte:'',spoed:false};render();
   if(f[0].gps){const d=DRAFT;revGeo(f[0].gps.lat,f[0].gps.lng).then(a=>{if(DRAFT===d&&a){d.adres=a;softRender()}})}
   toast(DRAFT.gps?'Foto en locatie klaar':'Geen locatie gevonden. Vul ze in.');
 }
@@ -344,7 +345,9 @@ async function sendRequest(){
   if(!p){p={id:uid(),naam,soort:'voegvullen',datum:Date.now(),status:'open',door:AUTH.id};await putProj(p)}
   const g=DRAFT.gps;
   const v={id:uid(),pid:p.id,kind:'vak',foto:DRAFT.foto,taak:DRAFT.taak||'Voegvullen',lengte:DRAFT.taak==='Signalisatie'?null:(len||null),spoed:!!DRAFT.spoed,zagen:DRAFT.taak==='Signalisatie'?false:!!DRAFT.zagen,nota,lat:g.lat,lng:g.lng,adres:DRAFT.adres||null,gedaan:false,tijd:Date.now(),aangevraagd:Date.now(),door:AUTH.id};
-  sending=true;try{await putItem(v)}finally{sending=false}DRAFT=null;render();fillAdres(v);
+  if(v.taak==='Signalisatie')v.actie=DRAFT.actie==='weghalen'?'weghalen':'plaatsen';
+  v.foto=await storeFoto(v.foto);
+  sending=true;try{await putItem(v);if(DRAFT.sigweg&&v.taak!=='Signalisatie')await putItem(sigWegItem(v))}finally{sending=false}DRAFT=null;render();fillAdres(v);
   modal(`<h3 style="margin-top:0">✅ Aanvraag verstuurd</h3><p>Quinten ziet de ${v.taak==='Signalisatie'?'signalisatie':'voegvulling'} voor <b>${esc(naam)}</b> nu in zijn opdrachten${v.spoed?' (als spoed)':''}, met de locatie.</p><a class="btn sec big" target="_blank" rel="noopener" href="${mapsPin(v)}">📍 Bekijk in Google Maps</a><button class="btn big" style="margin-top:10px" onclick="closeModal()">Klaar</button>`);
 }
 
@@ -540,6 +543,7 @@ function pVakken(p){
   const W=isUitv();
   return (W?'':`<label style="margin-top:0">Wat moet er bij dit betonvak gebeuren?</label><div class="chips">${[['Voegvullen','Voegvulling aanvragen'],['','Nog geen taak']].map(([t,l])=>`<button class="chip ${(S.settings.lastTaak==='Signalisatie'?'Voegvullen':(S.settings.lastTaak||''))===t?'on':''}" onclick="S.settings.lastTaak='${t}';save();render()">${l}</button>`).join('')}</div>
   `)+`<label style="margin-top:12px">Moet dit betonvak gezaagd worden?</label><div class="chips"><button class="chip ${S.settings.lastZagen!=='nee'?'on':''}" onclick="S.settings.lastZagen='ja';save();render()">${SAW} Ja, zagen</button><button class="chip ${S.settings.lastZagen==='nee'?'on':''}" onclick="S.settings.lastZagen='nee';save();render()">Nee</button></div>
+  ${W?'':`<label style="margin-top:12px">Moet er signalisatie weg?</label><div class="chips"><button class="chip ${S.settings.lastSigWeg==='ja'?'on':''}" onclick="S.settings.lastSigWeg='ja';save();render()">Ja, weghalen</button><button class="chip ${S.settings.lastSigWeg==='ja'?'':'on'}" onclick="S.settings.lastSigWeg='nee';save();render()">Nee</button></div>`}
   <button class="btn big" style="margin-top:12px" onclick="addVak('${p.id}')">📷 Foto betonvak + locatie</button>${galBtn('addVak',p.id)}
   <div class="mut" style="margin:6px 2px 12px">${W?'Locatie en tijdstip worden automatisch bij de foto bewaard.':'Na de foto kan je meteen Google Maps openen. De taak komt bij de opdrachten.'}</div>`+
   (p.vakken.length?p.vakken.map(v=>`<div class="card ${vcls(v)} ${v.gedaan?'done':''}"><div class="row"><img class="thumb" src="${v.foto}" data-lb data-cap="${esc(v.taak)}"><div class="col">${v.gedaan?'<span class="badge g">✔ Gedaan</span> ':''}${zaagBadge(v)}${v.taak==='Signalisatie'||v.gezaagd?'':`<a href="#" class="mut" onclick="event.preventDefault();setZagen('${v.id}',${v.zagen===false})">${v.zagen===false?'wel zagen':'niet zagen'}</a> `}${v.taak?taskBadges(v):'<span class="badge">Geen taak</span>'}${adresHtml(v)}<div class="mut">${esc(v.nota||'')} ${fmt(v.tijd)}${v.door?` · <span data-uid="${esc(v.door)}">…</span>`:''}</div></div></div>
@@ -558,15 +562,17 @@ function requestTaak(vid,taak){
   <div class="row" style="margin-top:12px"><button class="btn sec col" onclick="closeModal()">Annuleer</button><button class="btn col" id="rq">Aanvragen</button></div>`);
   $('#rq').onclick=()=>{const len=$('#rl').value.replace(',','.').trim();if(len&&isNaN(+len))return toast('Lengte moet een getal zijn');S.settings.lastVoeg=$('#rv').value;save();updItem(vid,{taak,voeg:$('#rv').value,lengte:len||null,spoed:$('#rs').checked,nota:$('#rn').value.trim(),aangevraagd:Date.now(),gedaan:false});if(proj(v.pid)&&proj(v.pid).status==='klaar')updProj(v.pid,{status:'open'});closeModal();toast('Aanvraag staat bij de opdrachten')};
 }
+const wegGevraagd=t=>t!=='Signalisatie'&&!isUitv()&&S.settings.lastSigWeg==='ja';
 async function addVak(pid,gal,ov){
   const t=ov||(isUitv()?'':(S.settings.lastTaak==='Signalisatie'?'Voegvullen':(S.settings.lastTaak||'')));
   if(gal){const fs=await takePhoto(true,true);if(!fs)return;let fb=null;if(fs.some(f=>!f.gps)){fb=await ensureLoc(null);if(fb==='cancel')return}
-    for(const f of fs){const g=f.gps||fb;const v={id:uid(),pid,kind:'vak',foto:f.d,taak:t,nota:'',lat:g?g.lat:null,lng:g?g.lng:null,adres:g?g.adres||null:null,gedaan:false,zagen:t==='Signalisatie'?false:S.settings.lastZagen!=='nee',tijd:f.tijd||Date.now(),aangevraagd:t?Date.now():null,door:AUTH.id};await putItem(v);fillAdres(v)}
+    for(const f of fs){const g=f.gps||fb;const v={id:uid(),pid,kind:'vak',foto:f.d,taak:t,nota:'',lat:g?g.lat:null,lng:g?g.lng:null,adres:g?g.adres||null:null,gedaan:false,zagen:t==='Signalisatie'?false:S.settings.lastZagen!=='nee',tijd:f.tijd||Date.now(),aangevraagd:t?Date.now():null,door:AUTH.id};if(t==='Signalisatie')v.actie=S.settings.lastSigActie==='weghalen'?'weghalen':'plaatsen';v.foto=await storeFoto(v.foto);await putItem(v);fillAdres(v);if(wegGevraagd(t)){const w=sigWegItem(v);await putItem(w);fillAdres(w)}}
     toast(t==='Signalisatie'?(fs.length>1?fs.length+' signalisatie-opdrachten bewaard':'Signalisatie-opdracht bewaard'):(fs.length>1?fs.length+' betonvakken bewaard':'Betonvak bewaard'));return}
   const f=await takePhoto();if(!f)return;const g=await ensureLoc(f[0].gps);if(g==='cancel')return;
   const v={id:uid(),pid,kind:'vak',foto:f[0].d,taak:t,nota:'',lat:g?g.lat:null,lng:g?g.lng:null,adres:g?g.adres||null:null,gedaan:false,zagen:t==='Signalisatie'?false:S.settings.lastZagen!=='nee',tijd:Date.now(),aangevraagd:t?Date.now():null,door:AUTH.id};
-  await putItem(v);fillAdres(v);
-  modal(`<h3 style="margin-top:0">${t==='Signalisatie'?'Signalisatie-opdracht bewaard':'Betonvak bewaard'}</h3>${t?`<p>Taak: <span class="badge">${esc(t)}</span> – staat nu bij de opdrachten.</p>`:isUitv()?'':`<p>Nog geen taak.</p><button class="btn ok big" style="margin-bottom:10px" onclick="requestTaak('${v.id}','Voegvullen')">Voegvulling aanvragen</button>`}${g?`<a class="btn big" target="_blank" rel="noopener" href="${mapsPin(v)}">📍 Open in Google Maps</a>`:'<p class="mut">Geen locatie gevonden. Vul ze in via “Locatie invullen”.</p>'}<button class="btn sec big" style="margin-top:10px" onclick="closeModal()">Sluiten</button>`);
+  if(t==='Signalisatie')v.actie=S.settings.lastSigActie==='weghalen'?'weghalen':'plaatsen';
+  v.foto=await storeFoto(v.foto);await putItem(v);fillAdres(v);if(wegGevraagd(t)){const w=sigWegItem(v);await putItem(w);fillAdres(w)}
+  modal(`<h3 style="margin-top:0">${t==='Signalisatie'?'Signalisatie-opdracht bewaard':'Betonvak bewaard'}</h3>${wegGevraagd(t)?'<p>Signalisatie weghalen staat ook als aparte opdracht in dit project.</p>':''}${t?`<p>Taak: <span class="badge">${esc(t)}</span> – staat nu bij de opdrachten.</p>`:isUitv()?'':`<p>Nog geen taak.</p><button class="btn ok big" style="margin-bottom:10px" onclick="requestTaak('${v.id}','Voegvullen')">Voegvulling aanvragen</button>`}${g?`<a class="btn big" target="_blank" rel="noopener" href="${mapsPin(v)}">📍 Open in Google Maps</a>`:'<p class="mut">Geen locatie gevonden. Vul ze in via “Locatie invullen”.</p>'}<button class="btn sec big" style="margin-top:10px" onclick="closeModal()">Sluiten</button>`);
 }
 function setLoc(id){
   modal(`<h3 style="margin-top:0">Locatie invullen</h3><button class="btn big" id="gps">📍 Mijn huidige locatie</button><label>Of typ een adres, plak coördinaten of een Google Maps-link</label><input type="text" id="co" placeholder="bv. Dorpsstraat 12, Ophasselt"><button class="btn sec big" style="margin-top:10px" id="ok">Opslaan</button>`);
@@ -579,7 +585,7 @@ async function delItem(id){if(await ask('Dit item verwijderen?')){const it=RAW.i
 /* Signalisatie-project */
 function sigOpdrHtml(p){
   const U=isUitv(),L=p.sigop||[];
-  return (U?'':`<button class="btn big" onclick="addVak('${p.id}',false,'Signalisatie')">📷 Nieuwe signalisatie-opdracht (foto + locatie)</button>${galBtn('addVak',p.id,"'Signalisatie'")}<div class="mut" style="margin:6px 2px 12px">Komt als aparte opdracht bij de opdrachten van dit project.</div>`)+
+  return (U?'':`<label style="margin-top:0">Wat moet er met de signalisatie gebeuren?</label><div class="chips"><button class="chip ${S.settings.lastSigActie==='weghalen'?'':'on'}" onclick="S.settings.lastSigActie='plaatsen';save();render()">Plaatsen</button><button class="chip ${S.settings.lastSigActie==='weghalen'?'on':''}" onclick="S.settings.lastSigActie='weghalen';save();render()">Weghalen</button></div><button class="btn big" style="margin-top:12px" onclick="addVak('${p.id}',false,'Signalisatie')">📷 Nieuwe signalisatie-opdracht (foto + locatie)</button>${galBtn('addVak',p.id,"'Signalisatie'")}<div class="mut" style="margin:6px 2px 12px">Komt als aparte opdracht bij de opdrachten van dit project.</div>`)+
   (L.length?L.map(v=>`<div class="card k-sig ${v.gedaan?'done':''}"><div class="row"><img class="thumb" src="${v.foto}" data-lb data-cap="Signalisatie"><div class="col">${v.gedaan?'<span class="badge g">✔ Gedaan</span> ':''}${taskBadges(v)}${adresHtml(v)}<div class="mut">${esc(v.nota||'')} ${fmt(v.tijd)}${v.door?` · <span data-uid="${esc(v.door)}">…</span>`:''}</div></div></div>
     <div class="row" style="margin-top:8px">${mapsPin(v)?`<a class="btn sec sm col" target="_blank" rel="noopener" href="${mapsPin(v)}">📍 Maps</a>`:`<button class="btn sec sm col" onclick="setLoc('${v.id}')">📍 Locatie invullen</button>`}${v.gedaan?(U?'':`<button class="btn sec sm col" onclick="undoVak('${p.id}','${v.id}')">Ongedaan</button>`):`<button class="btn ok sm col" onclick="doneVak('${p.id}','${v.id}')">✔ Gedaan</button>`}${U?'':`<button class="btn danger sm" onclick="delItem('${v.id}')">🗑</button>`}</div></div>`).join(''):'<div class="empty">Nog geen signalisatie-opdrachten.</div>');
 }
