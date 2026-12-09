@@ -118,7 +118,7 @@ a{color:#2f6f00}
 <script>
 'use strict';
 /* ============ Lokale instellingen (per toestel) ============ */
-const DEFAULT = {projects:[], trash:[], settings:{startNaam:'Meulemeester Ophasselt', startAdres:'Reukenstraat 20, 9500 Geraardsbergen', startLat:50.77, startLng:3.96, startGeo:false, wa:'', lastType:'Greppel', lastTaak:'Voegvullen', lastProj:'',lastNaam:'',lastVoeg:'Wegdek',rstart:'07:30',minPerStop:20,speed:50}};
+const DEFAULT = {projects:[], trash:[], settings:{startNaam:'Depot Ophasselt', startAdres:'Reukenstraat 20, 9500 Geraardsbergen', startLat:50.77, startLng:3.96, startGeo:false, wa:'', lastType:'Greppel', lastTaak:'Voegvullen', lastProj:'',lastNaam:'',lastVoeg:'Wegdek',rstart:'07:30',minPerStop:20,speed:50}};
 let S = JSON.parse(JSON.stringify(DEFAULT));
 let db0=null, saveT=null;
 function idb(){return new Promise((res)=>{try{const r=indexedDB.open('quinten',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}})}
@@ -128,6 +128,7 @@ async function load(){
   else{try{saved=JSON.parse(localStorage.getItem('quinten'))}catch(e){}}
   if(saved&&saved.settings)S.settings=Object.assign({},DEFAULT.settings,saved.settings);
   if(['Depot Ternat','Meulemeester Ophasselt'].includes(S.settings.startNaam)&&!S.settings.startAdres){Object.assign(S.settings,{startNaam:DEFAULT.settings.startNaam,startAdres:DEFAULT.settings.startAdres,startLat:DEFAULT.settings.startLat,startLng:DEFAULT.settings.startLng,startGeo:false})}
+  if(['Depot Ternat','Meulemeester Ophasselt'].includes(S.settings.startNaam))S.settings.startNaam='Depot Ophasselt';
   S.projects=[];
 }
 function save(){clearTimeout(saveT);saveT=setTimeout(()=>{const o={settings:S.settings};try{if(db0)db0.transaction('kv','readwrite').objectStore('kv').put(o,'state');else localStorage.setItem('quinten',JSON.stringify(o))}catch(e){}},150)}
@@ -288,7 +289,7 @@ function fillMissingAdres(){
 const adresHtml=v=>v.adres?`<div class="mut">📍 ${esc(v.adres)}</div>`:'';
 
 function ensureLoc(g){return new Promise(res=>{if(g)return res(g);
-  modal(`<h3 style="margin-top:0">⚠️ Geen locatie bij deze foto</h3><p class="mut">Zonder locatie kan niemand het betonvak terugvinden.</p><button class="btn big" id="el1">📍 Mijn huidige locatie</button><label>Of typ een adres, plak coördinaten of een Google Maps-link</label><input type="text" id="el2" placeholder="bv. Dorpsstraat 12, Ternat"><button class="btn big" style="margin-top:10px" id="el3">Bewaren met deze locatie</button><div class="row" style="margin-top:10px"><button class="btn sec col" id="el4">Toch zonder bewaren</button><button class="btn danger col" id="el5">Annuleer</button></div>`);
+  modal(`<h3 style="margin-top:0">⚠️ Geen locatie bij deze foto</h3><p class="mut">Zonder locatie kan niemand het betonvak terugvinden.</p><button class="btn big" id="el1">📍 Mijn huidige locatie</button><label>Of typ een adres, plak coördinaten of een Google Maps-link</label><input type="text" id="el2" placeholder="bv. Dorpsstraat 12, Ophasselt"><button class="btn big" style="margin-top:10px" id="el3">Bewaren met deze locatie</button><div class="row" style="margin-top:10px"><button class="btn sec col" id="el4">Toch zonder bewaren</button><button class="btn danger col" id="el5">Annuleer</button></div>`);
   const fin=v=>{closeModal();res(v)};
   $('#el1').onclick=async()=>{toast('Locatie ophalen…');const l=await getLoc();l?fin(l):toast('Geen locatie beschikbaar')};
   $('#el3').onclick=async()=>{toast('Zoeken…');const c=await resolveLoc($('#el2').value);c?fin(c):toast('Adres of coördinaten niet gevonden')};
@@ -308,7 +309,7 @@ function vAanvraag(){
     ${g?'':`<button class="btn big" style="margin-top:10px" onclick="draftLoc()">📍 Locatie invullen</button>`}</div>
     <div class="card" style="${ok?'':'opacity:.5;pointer-events:none'}"><b>Stap 2 · Aanvraag</b>
     <label>Wat is er nodig?</label><div class="chips"><button class="chip ${DRAFT.taak==='Signalisatie'?'':'on'}" onclick="DRAFT.taak='Voegvullen';render()">Voegvulling</button><button class="chip ${DRAFT.taak==='Signalisatie'?'on':''}" onclick="DRAFT.taak='Signalisatie';render()">Signalisatie</button></div>
-    <label>Project of straat</label><input type="text" id="aproj" list="pnames" placeholder="bv. Dorpsstraat Ternat" value="${esc(S.settings.lastProj)}" oninput="S.settings.lastProj=this.value;save()"><datalist id="pnames">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+    <label>Project of straat</label><input type="text" id="aproj" list="pnames" placeholder="bv. Dorpsstraat Ophasselt" value="${esc(S.settings.lastProj)}" oninput="S.settings.lastProj=this.value;save()"><datalist id="pnames">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
     ${DRAFT.taak==='Signalisatie'?'':`<label>Moet het gezaagd worden?</label><div class="chips"><button class="chip ${DRAFT.zagen?'on':''}" onclick="DRAFT.zagen=true;S.settings.lastZagen='ja';save();render()">${SAW} Ja, zagen</button><button class="chip ${DRAFT.zagen?'':'on'}" onclick="DRAFT.zagen=false;S.settings.lastZagen='nee';save();render()">Nee</button></div>
     <label>Geschatte lengte (meter, optioneel)</label><input type="text" inputmode="decimal" placeholder="bv. 2,5" value="${esc(DRAFT.lengte||'')}" oninput="DRAFT.lengte=this.value">`}
     <label>Opmerking voor Quinten (optioneel)</label><input type="text" id="anota" placeholder="bv. hoek van de straat" value="${esc(DRAFT.nota||'')}" oninput="DRAFT.nota=this.value">
@@ -324,7 +325,7 @@ async function startRequest(){
   toast(DRAFT.gps?'Foto en locatie klaar':'Geen locatie gevonden. Vul ze in.');
 }
 function draftLoc(){
-  modal(`<h3 style="margin-top:0">Locatie invullen</h3><button class="btn big" id="gps">📍 Mijn huidige locatie</button><label>Of typ een adres, plak coördinaten of een Google Maps-link</label><input type="text" id="co" placeholder="bv. Dorpsstraat 12, Ternat"><button class="btn sec big" style="margin-top:10px" id="ok">Opslaan</button>`);
+  modal(`<h3 style="margin-top:0">Locatie invullen</h3><button class="btn big" id="gps">📍 Mijn huidige locatie</button><label>Of typ een adres, plak coördinaten of een Google Maps-link</label><input type="text" id="co" placeholder="bv. Dorpsstraat 12, Ophasselt"><button class="btn sec big" style="margin-top:10px" id="ok">Opslaan</button>`);
   const apply=l=>{const d=DRAFT;d.gps={lat:l.lat,lng:l.lng};d.adres=l.adres||null;closeModal();render();if(!d.adres)revGeo(l.lat,l.lng).then(a=>{if(DRAFT===d&&a){d.adres=a;softRender()}})};
   $('#gps').onclick=async()=>{toast('Locatie ophalen…');const l=await getLoc();l?apply(l):toast('Geen locatie beschikbaar')};
   $('#ok').onclick=async()=>{toast('Zoeken…');const c=await resolveLoc($('#co').value);c?apply(c):toast('Adres of coördinaten niet gevonden')};
@@ -550,7 +551,7 @@ async function addVak(pid,gal){
   modal(`<h3 style="margin-top:0">Betonvak bewaard</h3>${t?`<p>Taak: <span class="badge">${esc(t)}</span> – staat nu bij de opdrachten.</p>`:!isBeheer()?'':`<p>Nog geen taak.</p><button class="btn ok big" style="margin-bottom:10px" onclick="requestTaak('${v.id}','Voegvullen')">Voegvulling aanvragen</button>`}${g?`<a class="btn big" target="_blank" rel="noopener" href="${mapsPin(v)}">📍 Open in Google Maps</a>`:'<p class="mut">Geen locatie gevonden. Vul ze in via “Locatie invullen”.</p>'}<button class="btn sec big" style="margin-top:10px" onclick="closeModal()">Sluiten</button>`);
 }
 function setLoc(id){
-  modal(`<h3 style="margin-top:0">Locatie invullen</h3><button class="btn big" id="gps">📍 Mijn huidige locatie</button><label>Of typ een adres, plak coördinaten of een Google Maps-link</label><input type="text" id="co" placeholder="bv. Dorpsstraat 12, Ternat"><button class="btn sec big" style="margin-top:10px" id="ok">Opslaan</button>`);
+  modal(`<h3 style="margin-top:0">Locatie invullen</h3><button class="btn big" id="gps">📍 Mijn huidige locatie</button><label>Of typ een adres, plak coördinaten of een Google Maps-link</label><input type="text" id="co" placeholder="bv. Dorpsstraat 12, Ophasselt"><button class="btn sec big" style="margin-top:10px" id="ok">Opslaan</button>`);
   const apply=l=>{GEO.tried.delete(id);updItem(id,{lat:l.lat,lng:l.lng,adres:l.adres||null}).then(()=>{if(!l.adres)fillAdres({id,lat:l.lat,lng:l.lng})});closeModal()};
   $('#gps').onclick=async()=>{toast('Locatie ophalen…');const l=await getLoc();l?apply(l):toast('Geen locatie beschikbaar')};
   $('#ok').onclick=async()=>{toast('Zoeken…');const c=await resolveLoc($('#co').value);c?apply(c):toast('Adres of coördinaten niet gevonden')};
