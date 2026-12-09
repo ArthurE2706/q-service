@@ -1457,7 +1457,7 @@ function vLogin(){
   else b=codeForm();
   return `<div style="max-width:440px;margin:0 auto">${logo}${b}</div>`;
 }
-function memberSet(id,patch){const m=AUTH.members.find(x=>x.id===id);if(!m)return;const {id:_,...rest}=m;return AUTH.db.doc('members/'+id).set({...rest,...patch,beslist:Date.now(),door:AUTH.id}).catch(()=>toast('Opslaan mislukt'))}
+function memberSet(id,patch){const m=AUTH.members.find(x=>x.id===id);if(!m)return;return AUTH.db.doc('members/'+id).update({...patch,beslist:Date.now(),door:AUTH.id}).catch(e=>{console.warn(e);toast('Opslaan mislukt'+(e&&e.message?': '+e.message:''))})}
 const setRole=(id,role)=>memberSet(id,{role});
 const setPlanG=(ids,on)=>{ids.split(',').filter(Boolean).forEach(id=>memberSet(id,{planning:on}));toast(on?'Planning aangezet':'Planning uitgezet')};
 const setRoleG=(ids,role)=>ids.split(',').filter(Boolean).forEach(id=>memberSet(id,{role}));
