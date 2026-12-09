@@ -756,7 +756,9 @@ function renderAS(){
   const tom=(()=>{const d=new Date(Date.now()+864e5);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();
   if(k==='bv')body=`<div class="mut" style="margin-top:10px">Een betonvak zonder opdracht: enkel een foto en de locatie, bv. om iets vast te leggen.</div>`;
   const dag=k&&k!=='bv'?`<label>Wanneer uitvoeren?</label><div class="chips" style="align-items:center"><button class="chip ${AS.dag===todayISO()?'on':''}" onclick="AS.dag=todayISO();renderAS()">Vandaag</button><button class="chip ${AS.dag===tom?'on':''}" onclick="AS.dag='${tom}';renderAS()">Morgen</button><input type="date" id="asd" value="${AS.dag||''}" onchange="AS.dag=this.value;renderAS()" style="width:auto;flex:1;min-width:150px;padding:9px 12px"></div>`:'';
-  const loc=k?`<label>Locatie</label><div class="chips"><button class="chip ${AS.useProj?'':'on'}" onclick="AS.useProj=false;renderAS()">${k==='bo'?'Waar ik sta':'Van de foto / waar ik sta'}</button><button class="chip ${AS.useProj?'on':''}" onclick="AS.useProj=true;renderAS()">Locatie van project gebruiken</button></div>`:'';
+  const lm=AS.adrMode?'adres':AS.useProj?'proj':'foto';
+  const loc=k?`<label>Locatie</label><div class="chips"><button class="chip ${lm==='foto'?'on':''}" onclick="AS.useProj=false;AS.adrMode=false;renderAS()">${k==='bo'?'Waar ik sta':'Van de foto / waar ik sta'}</button><button class="chip ${lm==='proj'?'on':''}" onclick="AS.useProj=true;AS.adrMode=false;renderAS()">Locatie van project gebruiken</button><button class="chip ${lm==='adres'?'on':''}" onclick="AS.adrMode=true;AS.useProj=false;renderAS();setTimeout(()=>$('#aq')&&$('#aq').focus(),50)">📍 Adres zoeken</button></div>
+  ${lm==='adres'?(AS.adr?`<div class="row" style="align-items:center;gap:8px"><div class="col" style="font-weight:600">📍 ${esc(AS.adr.adres)}</div><button class="btn sec sm" onclick="AS.adr=null;renderAS();setTimeout(()=>$('#aq')&&$('#aq').focus(),50)">Wijzig</button></div>`:`<input type="text" id="aq" placeholder="Straat en huisnummer, gemeente" value="${esc(AS.aq||'')}" autocomplete="off"><div id="asg" style="margin-top:6px"></div>`):''}`:'';
   const foto=k&&k!=='bo'?(k==='ws'?`<button class="btn big" style="margin-top:14px" onclick="doAS(false,false,true)">📄 Plan uploaden</button><button class="btn sec big" style="margin-top:8px" onclick="doAS(false,false)">📷 Foto toevoegen</button>`:`<button class="btn big" style="margin-top:14px" onclick="doAS(false,false)">📷 Foto toevoegen</button>`)+`
     <div style="text-align:center;margin-top:8px"><button class="btn sec sm" onclick="doAS(true,false)">🖼 Foto uit galerij</button></div>
     <button class="btn sec big" style="margin-top:10px" onclick="doAS(false,true)">Doorgaan</button>`:k==='bo'?`<div class="mut" style="margin-top:10px">Je maakt een boorsessie aan. De boorkernen (type en foto’s) voeg je daarna toe bij de opdrachten.</div><button class="btn big" style="margin-top:14px" onclick="doAS(false,true)">Boorsessie aanmaken</button>`:'';
@@ -766,11 +768,21 @@ function renderAS(){
   <div class="row" style="margin-top:2px;align-items:center"><div class="mut col">Elke keuze wordt een aparte opdracht in dit project.</div><button class="btn sec sm ${k==='bv'?'on':''}" style="${k==='bv'?'background:#0b0b0c;color:var(--or);border-color:#0b0b0c;':''}padding:6px 10px;font-size:13px" onclick="asPick('bv')">＋ Betonvak</button></div>
   ${body}${dag}${loc}${foto}
   <button class="btn sec big" style="margin-top:8px" onclick="closeModal()">Annuleer</button>`);
+  wireAdrQ();
 }
+let aqT=null;
+function wireAdrQ(){const i=$('#aq'),box=$('#asg');if(!i)return;
+  const run=()=>{clearTimeout(aqT);const q=i.value.trim();AS.aq=i.value;if(q.length<3){box.innerHTML='';return}
+    aqT=setTimeout(async()=>{box.innerHTML='<div class="mut" style="padding:6px 2px">Adres zoeken…</div>';const r=await addrSearch(q);if(!$('#aq')||$('#aq').value.trim()!==q)return;
+      box.innerHTML=r.length?r.map((x,n)=>`<button class="btn sec" style="width:100%;justify-content:flex-start;text-align:left;margin-bottom:6px;font-weight:600" data-i="${n}">📍 ${esc(x.nm)}</button>`).join(''):'<div class="mut" style="padding:6px 2px">Geen adres gevonden. Probeer straat en gemeente.</div>';
+      box.querySelectorAll('[data-i]').forEach(bt=>bt.onclick=()=>{const x=r[+bt.dataset.i];AS.adr={lat:x.lat,lng:x.lng,adres:x.st?[[x.st,x.nr].filter(Boolean).join(' '),[x.pc,x.town].filter(Boolean).join(' ')].filter(Boolean).join(', '):x.nm};renderAS()})},700)};
+  i.oninput=run;if(i.value.trim().length>=3&&!box.innerHTML)run()}
 async function doAS(gal,nofoto,plan){
   const st=AS;if(!st||!st.k)return toast('Kies eerst wat je wil toevoegen');
   const p=proj(st.pid);let fs,fb=null;
   let pl=p&&p.lat!=null?{lat:p.lat,lng:p.lng,adres:p.adres||p.naam}:null;
+  if(st.adrMode){if(!st.adr)return toast('Kies eerst een adres uit de lijst');pl=st.adr}
+  const uL=!!(st.useProj||st.adrMode);
   if(st.useProj&&!pl){toast('Locatie van project zoeken…');const c=p&&await fwdGeo(p.naam);if(c){pl={lat:c.lat,lng:c.lng,adres:p.naam};updProj(p.id,{lat:c.lat,lng:c.lng,adres:p.naam})}else{toast('Locatie van het project niet gevonden. De locatie van de foto of van waar je staat wordt gebruikt.');st.useProj=false}}
   let planUrl=null,planNaam=null;
   if(plan){const f=await pickPlan();if(!f)return;planNaam=f.name;
@@ -779,14 +791,14 @@ async function doAS(gal,nofoto,plan){
     nofoto=true}
   else if(nofoto){fs=[{d:NOFOTO,gps:null,tijd:Date.now()}]}
   else{fs=await takePhoto(!!gal,gal);if(!fs)return}
-  if(st.useProj&&pl){fb=pl}
+  if(uL&&pl){fb=pl}
   else if(fs.some(f=>!f.gps)){fb=nofoto&&pl?pl:await ensureLoc(null);if(fb==='cancel')return}
   if(st.k==='vg'){S.settings.lastZagen=st.zagen==='nee'?'nee':'ja';if(st.zagen!=='nee')S.settings.lastZaagType=st.zagen;S.settings.lastSigWeg=st.sw?'ja':'nee'}
   if(st.k==='zg')S.settings.lastZaagType=st.zt;
   save();closeModal();
   const k=st.k;
   for(const f of fs){
-    const g=(st.useProj&&pl)?pl:(f.gps||fb),foto=await storeFoto(f.d);
+    const g=(uL&&pl)?pl:(f.gps||fb),foto=await storeFoto(f.d);
     const base={id:uid(),pid:st.pid,foto,nota:'',lat:g?g.lat:null,lng:g?g.lng:null,adres:g?g.adres||null:null,tijd:f.tijd||Date.now(),door:AUTH.id,kind:'vak',gedaan:false,aangevraagd:Date.now(),spoed:!!(p&&p.spoed),gepland:st.k!=='bv'&&/^\d{4}-\d{2}-\d{2}$/.test(st.dag||'')?st.dag:null};
     if(planUrl){base.plan=planUrl;base.planNaam=planNaam}
     let it;
