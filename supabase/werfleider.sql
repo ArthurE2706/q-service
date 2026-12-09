@@ -1,15 +1,20 @@
 -- Q Service – rol "Werfleider" (idempotent). Voer uit NA schema.sql en codes.sql.
--- Werfleider: ziet en bewerkt alle projecten en foto's (net als de uitvoerder), maar heeft geen opdrachten/route
--- en kan geen leden of codes beheren.
+-- Werfleider en betonploeg: zien en bewerken alle projecten en foto's en kunnen aanvragen doen (voegvulling/signalisatie).
+-- Enkel de uitvoerder beheert leden en codes en ziet in de app de opdrachten, route en instellingen.
 
 alter table public.access_codes drop constraint if exists access_codes_role_check;
 alter table public.access_codes add constraint access_codes_role_check check (role in ('beheerder','werfleider','medewerker'));
 
+-- is_staff = elk goedgekeurd lid (alle rollen). is_leiding = uitvoerder of werfleider (zien het logboek).
 create or replace function public.is_staff() returns boolean
+  language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.members where id = auth.uid()::text and data->>'status' = 'approved') $$;
+grant execute on function public.is_staff() to authenticated;
+create or replace function public.is_leiding() returns boolean
   language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.members
                  where id = auth.uid()::text and data->>'status' = 'approved' and data->>'role' in ('beheerder','werfleider')) $$;
-grant execute on function public.is_staff() to authenticated;
+grant execute on function public.is_leiding() to authenticated;
 
 drop policy if exists projects_update on public.projects;
 create policy projects_update on public.projects for update to authenticated

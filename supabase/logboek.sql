@@ -16,7 +16,7 @@ alter table public.project_log enable row level security;
 revoke all on public.project_log from anon, authenticated;
 grant select on public.project_log to authenticated;
 drop policy if exists log_select on public.project_log;
-create policy log_select on public.project_log for select to authenticated using (public.is_staff());
+create policy log_select on public.project_log for select to authenticated using (public.is_leiding());
 
 create or replace function public.log_project() returns trigger
   language plpgsql security definer set search_path = public as $$
