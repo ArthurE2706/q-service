@@ -411,7 +411,7 @@ const doneP=()=>S.projects.filter(p=>p.status==='klaar');
 const SAW=`<svg width="1.25em" height="1.25em" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" stroke="currentColor" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="round" style="vertical-align:-0.18em" aria-hidden="true"><path d="M20.00 12.00 L22.48 12.71 L19.28 15.31 L19.21 15.47 L21.13 17.18 L17.13 18.14 L16.99 18.25 L17.98 20.63 L13.95 19.76 L13.78 19.80 L13.64 22.37 L10.40 19.84 L10.22 19.80 L8.98 22.06 L7.15 18.36 L7.01 18.25 L4.92 19.75 L4.87 15.63 L4.79 15.47 L2.25 15.91 L4.00 12.18 L4.00 12.00 L1.52 11.29 L4.72 8.69 L4.79 8.53 L2.87 6.82 L6.87 5.86 L7.01 5.75 L6.02 3.37 L10.05 4.24 L10.22 4.20 L10.36 1.63 L13.60 4.16 L13.78 4.20 L15.02 1.94 L16.85 5.64 L16.99 5.75 L19.08 4.25 L19.13 8.37 L19.21 8.53 L21.75 8.09 L20.00 11.82Z"/><circle cx="12" cy="12" r="2.2"/></svg>`;
 const LOGO=w=>`<svg width="${w}" height="${w}" viewBox="0 0 100 100" fill="none" stroke="#b5f03a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M93 70V30Q93 8 70 8H30Q8 8 8 30V70Q8 92 30 92H72Q88 92 80 80L50 48"/></svg>`;
 const TITLES={calc:'Calculatie',home:'Dashboard',planning:'Planning',todo:'Opdrachten',projects:'Projecten',route:'Routeplanner',dash:'Dashboard',beheer:'Beheer',aanvraag:'Voegvulling aanvragen'};
-const TIPS={beheerder:'Je ziet alles. Onder Beheer wijzig je de inlogcodes en de rollen, onder Instellingen het startadres. Verwijderde projecten staan 30 dagen in de prullenbak.',werfleider:'Je ziet alles en maakt projecten en aanvragen aan. Onder Aanvragen vraag je voegvulling of signalisatie aan. Codes en instellingen zijn enkel voor de beheerder.',uitvoerder:'Op je Dashboard zie je wat er voor jou is ingepland (kies zelf de volgorde met ▲ ▼) en daaronder alle opdrachten. In een project kan je foto’s van signalisatie en afgewerkt werk toevoegen.'};
+const TIPS={beheerder:'Je ziet alles. Onder Beheer wijzig je de inlogcodes en de rollen, onder Instellingen het startadres. Verwijderde projecten staan 30 dagen in de prullenbak.',werfleider:'Je ziet alles en maakt projecten en aanvragen aan. Onder Aanvragen vraag je voegvulling of signalisatie aan. Codes en instellingen zijn enkel voor de beheerder.',uitvoerder:'Op je Dashboard zie je je eigen planning (kies zelf de volgorde met ▲ ▼). Daaronder staan de open opdrachten binnen 15 km: schrijf je in met ✋ Inschrijven. Bij elke opdracht kan je foto’s en notities toevoegen.'};
 function tipCard(){const d=S.settings.tipsDone||{};if(!AUTH.role||d[AUTH.role]||V.tab==='project')return '';return `<div class="card" style="background:var(--or2)"><div class="row"><div class="col"><b>👋 Even uitleg</b><div class="mut" style="color:var(--ink)">${TIPS[AUTH.role]||''}</div></div><button class="btn sec sm" onclick="S.settings.tipsDone={...(S.settings.tipsDone||{}),['${AUTH.role}']:1};save();render()">Begrepen</button></div></div>`}
 addEventListener('online',()=>render());addEventListener('offline',()=>render());
 function goHome(){if(AUTH.state==='ok')go(isWerf()?'projects':'todo')}
@@ -425,11 +425,11 @@ function render(){
   $('#gear').textContent='⚙︎ Instellingen';$('#gear').setAttribute('aria-label','Instellingen');
   const PL=hasPlan();
   const okTabs0=B?['todo','projects','project','route','dash','beheer']:W?['todo','projects','project','route','dash']:['todo','projects','project','route'];
-  const U0=isUitv();let okTabs=PL&&!U0?okTabs0.concat('planning'):okTabs0;if(ST)okTabs=okTabs.concat('calc');if(U0)okTabs=okTabs.concat('home');
+  const U0=isUitv();let okTabs=PL&&!U0?okTabs0.concat('planning'):okTabs0;if(ST)okTabs=okTabs.concat('calc');if(U0)okTabs=okTabs.filter(t=>t!=='projects'&&t!=='project').concat('home');
   if(U0&&V.tab==='todo')V.tab='home';
   if(!okTabs.includes(V.tab))V.tab=W?'projects':U0?'home':'todo';
   const n=openTasks().length,np=pendingN();
-  const NAV=(B?[['todo','✅','Opdrachten',n],['projects','📁','Projecten'],['route','🧭','Route'],['dash','📊','Dashboard'],['beheer','🔑','Beheer',np]]:(W?[['todo','✅','Opdrachten',n],['projects','📁','Projecten'],['route','🧭','Route'],['dash','📊','Dashboard']]:[['todo','✅','Opdrachten',n],['projects','📁','Projecten'],['route','🧭','Route']]));if(PL&&!U0)NAV.splice(1,0,['planning','📅','Planning',myPlan(true).filter(x=>x.d&&x.d<=todayISO()&&!x.done).length]);if(ST){const di=NAV.findIndex(x=>x[0]==='dash');NAV.splice(di<0?NAV.length:di+1,0,['calc','🧮','Calculatie'])}if(U0)NAV.splice(0,1,['home','📊','Dashboard',myPlan(true).filter(x=>x.d&&x.d<=todayISO()&&!x.done).length||n]);
+  const NAV=(B?[['todo','✅','Opdrachten',n],['projects','📁','Projecten'],['route','🧭','Route'],['dash','📊','Dashboard'],['beheer','🔑','Beheer',np]]:(W?[['todo','✅','Opdrachten',n],['projects','📁','Projecten'],['route','🧭','Route'],['dash','📊','Dashboard']]:[['todo','✅','Opdrachten',n],['projects','📁','Projecten'],['route','🧭','Route']]));if(PL&&!U0)NAV.splice(1,0,['planning','📅','Planning',myPlan(true).filter(x=>x.d&&x.d<=todayISO()&&!x.done).length]);if(ST){const di=NAV.findIndex(x=>x[0]==='dash');NAV.splice(di<0?NAV.length:di+1,0,['calc','🧮','Calculatie'])}if(U0){const pi=NAV.findIndex(x=>x[0]==='projects');if(pi>=0)NAV.splice(pi,1)}if(U0)NAV.splice(0,1,['home','📊','Dashboard',myPlan(true).filter(x=>x.d&&x.d<=todayISO()&&!x.done).length||n]);
   $('#nav').innerHTML=NAV.map(([k,i,l,c])=>`<button class="${V.tab===k||(V.tab==='project'&&k==='projects')?'on':''}" onclick="go('${k}')"><span>${i}</span>${l}${c?`<i class="cnt">${c}</i>`:''}</button>`).join('');
   $('#back').style.display=V.tab==='project'?'':'none';
   {const nv=$('#nav');if(!nv.dataset.w){nv.dataset.w=1;nv.addEventListener('wheel',e=>{if(nv.scrollWidth>nv.clientWidth&&Math.abs(e.deltaY)>Math.abs(e.deltaX)){nv.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false})}const on=nv.querySelector('button.on');if(on&&nv.scrollWidth>nv.clientWidth){const l=on.offsetLeft-nv.offsetLeft,r=l+on.offsetWidth;if(l<nv.scrollLeft||r>nv.scrollLeft+nv.clientWidth)nv.scrollLeft=Math.max(0,l-40)}}
@@ -567,7 +567,7 @@ function filtered(){
   return allTasks().filter(({p,v})=>{
     if(V.st==='open'&&v.gedaan)return false;if(V.st==='gedaan'&&!v.gedaan)return false;
     if(V.spo&&!v.spoed)return false;
-    if(isUitv()&&(v.gedaan?!(isMijnGen(v)||v.klaarDoor===AUTH.id):isIngepland(v)))return false;
+    if(isUitv()&&(v.gedaan?!(isMijnGen(v)||v.klaarDoor===AUTH.id):isIngepland(v)||!inBuurt(p,v)))return false;
     if(!isUitv()&&V.ip==='niet'&&isIngepland(v))return false;if(V.ip==='wel'&&!isIngepland(v))return false;
     if(V.tw&&V.tw!=='alle'&&(ownerName(p).toLowerCase()||'?')!==V.tw)return false;
     const t=v.aangevraagd||v.tijd||0;
@@ -806,26 +806,29 @@ function mapHtml(list){
 }
 function pinInfo(id){V.pin=V.pin===id?null:id;$('#tlist').innerHTML=tlistHtml();fillNames()}
 const sortAfst=()=>(V.ts||'afst')==='afst';
-function hereLoc(){if(V.here||V.hereBusy||!sortAfst())return V.here;V.hereBusy=true;getLoc().then(l=>{V.hereBusy=false;if(l&&l.lat!=null){V.here={lat:l.lat,lng:l.lng};const e=$('#tlist');if(e&&V.tab!=='project'){e.innerHTML=tlistHtml();fillNames()}}else V.hereFail=true});return null}
+function hereLoc(){if(V.here||V.hereBusy||!(sortAfst()||isUitv()))return V.here;V.hereBusy=true;getLoc().then(l=>{V.hereBusy=false;if(l&&l.lat!=null){V.here={lat:l.lat,lng:l.lng};const e=$('#tlist');if(e&&V.tab!=='project'){e.innerHTML=tlistHtml();fillNames()}}else V.hereFail=true});return null}
 const kmOf=v=>V.here&&v.lat!=null?hav(V.here,v):null;
+const STRAAL=15;
+const uitvKm=(p,v)=>{const o=v.lat!=null?v:(p&&p.lat!=null?p:null);return V.here&&o?hav(V.here,o):null};
+const inBuurt=(p,v)=>{const k=uitvKm(p,v);return k!=null&&k<=STRAAL};
 const kmTxt=k=>k==null?'':k<1?Math.round(k*1000)+' m':(k<10?k.toFixed(1).replace('.',','):Math.round(k))+' km';
 function tlistHtml(){
-  let list=filtered();hereLoc();
-  if(V.tview==='kaart')return mapHtml(list);
-  let top='';
+  hereLoc();let list=filtered();
+  let top=isUitv()&&V.st!=='gedaan'?(V.here?`<div class="mut" style="margin:2px 2px 8px">📍 Open opdrachten binnen ${STRAAL} km van waar je nu bent.</div>`:`<div class="card" style="background:var(--or2)"><b>📍 Locatie nodig</b><div class="mut">${V.hereFail?'Je locatie is niet beschikbaar. Zet locatie aan voor deze app en ververs de pagina.':'Je locatie wordt opgehaald…'} Je ziet enkel open opdrachten binnen ${STRAAL} km.</div></div>`):'';
+  if(V.tview==='kaart')return top+mapHtml(list);
   if(isStaff()&&V.st!=='gedaan'&&!V.q.trim()){const t=todayISO(),TD=list.filter(x=>!x.v.gedaan&&x.v.genomen&&x.v.gepland===t);
     if(TD.length){const P={};TD.forEach(x=>{const k=(x.v.genomenNaam||'?').trim().toLowerCase();(P[k]=P[k]||{n:x.v.genomenNaam||'Onbekend',l:[]}).l.push(x)});
       V.tdOpen=V.tdOpen||{};
       top=`<h2 style="margin-top:4px">Vandaag ingepland <span class="mut">${TD.length}</span></h2>`+Object.values(P).sort((a,b)=>a.n.localeCompare(b.n)).map(g=>{const k=g.n.trim().toLowerCase(),o=V.tdOpen[k]!==false;g.l.sort((a,b)=>((a.v.volg??1e9)-(b.v.volg??1e9))||((kmOf(a.v)??1e9)-(kmOf(b.v)??1e9)));
         return `<div class="card" style="cursor:pointer;padding:12px 14px;border-left:4px solid #e8711c" onclick="V.tdOpen['${esc(k).replace(/'/g,'')}']=${!o};$('#tlist').innerHTML=tlistHtml();fillNames()"><div class="row"><div class="col"><b>👤 ${esc(g.n)}</b><div class="mut" style="margin-top:2px">${g.l.length} opdracht${g.l.length>1?'en':''} vandaag · ${[...new Set(g.l.map(x=>x.p.naam))].slice(0,3).map(esc).join(', ')}</div></div><span class="mut">${o?'▲':'▼'}</span></div></div>`+(o?`<div style="margin-left:8px;padding-left:8px;border-left:3px solid #f6c39b">${g.l.map(taskCard).join('')}</div>`:'')}).join('');
       const ids=new Set(TD.map(x=>x.v.id));list=list.filter(x=>!ids.has(x.v.id))}}
-  if(!list.length&&top)return top;
+  if(!list.length&&top)return top+(isUitv()&&V.here?`<div class="empty">Geen open opdrachten binnen ${STRAAL} km.</div>`:'');
   if(!list.length)return `<div class="empty">${allTasks().length?'Geen opdrachten voor deze filters.':'🎉 Geen opdrachten.<br>Nieuwe aanvragen verschijnen hier meteen.'}</div>`;
   const G=[];list.forEach(x=>{let g=G.find(y=>y.p.id===x.p.id);if(!g)G.push(g={p:x.p,l:[]});g.l.push(x)});G.forEach(g=>g.l.sort((a,b)=>(a.v.gedaan-b.v.gedaan)||(sortAfst()&&V.here?(kmOf(a.v)??1e9)-(kmOf(b.v)??1e9):0)||String(a.v.gepland||'9999').localeCompare(String(b.v.gepland||'9999'))));
   if(sortAfst()&&V.here){G.forEach(g=>{const k=g.l.filter(x=>!x.v.gedaan).map(x=>kmOf(x.v)).filter(x=>x!=null);g.km=k.length?Math.min(...k):null});G.sort((a,b)=>(a.km??1e9)-(b.km??1e9))}
   V.tOpen=V.tOpen||{};
   const hint=V.st==='open'&&allTasks().some(x=>x.v.gedaan)?`<div class="mut" style="text-align:center;margin:14px 0 4px">Per ongeluk op Gedaan getikt? <a href="#" onclick="event.preventDefault();filterChange('st','gedaan')">Bekijk de gedane opdrachten</a> en zet ze terug.</div>`:'';
-  return top+(top?`<h2 style="margin-top:22px">Overige opdrachten <span class="mut">${list.length}</span></h2>`:'')+G.map(g=>{const o=V.q||G.length===1||V.tOpen[g.p.id],sp=g.l.filter(x=>x.v.spoed&&!x.v.gedaan).length,nd=g.l.filter(x=>!x.v.gedaan).length;
+  return top+(top&&!isUitv()?`<h2 style="margin-top:22px">Overige opdrachten <span class="mut">${list.length}</span></h2>`:'')+G.map(g=>{const o=V.q||G.length===1||V.tOpen[g.p.id],sp=g.l.filter(x=>x.v.spoed&&!x.v.gedaan).length,nd=g.l.filter(x=>!x.v.gedaan).length;
     return `<div class="card" style="cursor:pointer;padding:12px 14px" onclick="toggleTP('${g.p.id}')"><div class="row"><div class="col"><b>${esc(g.p.naam)}</b><div class="mut" style="margin-top:2px">${nd} open${g.l.length>nd?` · ${g.l.length-nd} gedaan`:''}${g.km!=null?` · <b style="color:var(--ink)">📍 ${kmTxt(g.km)}</b>`:''}</div></div>${sp?`<span class="badge" style="background:#fde8e8;color:#c92a2a">🔥 ${sp} spoed</span>`:''}${(()=>{const R=g.l.filter(x=>dayCls(x.v)==='d-rood'),l=R.filter(x=>dayDiff(x.v.gepland)<0).length,r=R.length-l,o=g.l.filter(x=>dayCls(x.v)==='d-oranje').length;return (l?` <span class="badge r">📅 ${l} te laat</span>`:'')+(r?` <span class="badge r">📅 ${r} vandaag</span>`:'')+(o?` <span class="badge d-or">📅 ${o} binnenkort</span>`:'')})()}<span style="font-size:20px;margin-left:6px">${o?'⌄':'›'}</span></div></div>`
     +(o?`<div style="margin-left:8px;padding-left:8px;border-left:3px solid var(--line,#ddd)">${g.l.map(taskCard).join('')}</div>`:'')}).join('')+hint;
 }
@@ -1226,7 +1229,7 @@ const noteBox=x=>opFotos(x.pid,x)+(isUitv()?`<label style="margin-top:8px">Comme
 function sigNote(id,v){clearTimeout(noteT[id]);noteT[id]=setTimeout(()=>updItem(id,{nota:v}),600)}
 
 /* ============ Routeplanner ============ */
-const stopsAll=()=>openTasks().filter(x=>x.v.lat!=null).map(({p,v})=>({p,v,lat:v.lat,lng:v.lng}));
+const stopsAll=()=>openTasks().filter(x=>x.v.lat!=null&&(!isUitv()||isMijnGen(x.v)||(!x.v.genomen&&inBuurt(x.p,x.v)))).map(({p,v})=>({p,v,lat:v.lat,lng:v.lng}));
 const DETOUR=1.3;
 const driveMin=km=>km*DETOUR/(S.settings.speed||50)*60;
 /* Route van de planning van een dag */
