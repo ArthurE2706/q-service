@@ -236,6 +236,39 @@ input[type=date]{min-height:46px;-webkit-appearance:none;appearance:none;width:1
 /* In een project: gedane opdrachten niet dof zolang het project niet klaar is */
 .pview:not(.pklaar) .card.done{opacity:1}
 .badge.ko{background:#dff6f2;color:#0f766e}.card.k-ov{border-left-width:1px;position:relative;overflow:hidden}.card.k-ov::before{content:'';position:absolute;left:0;top:14px;bottom:14px;width:4px;border-radius:0 4px 4px 0;background:#14b8a6}
+
+/* ===== Desktop (groot scherm) ===== */
+@media(min-width:1200px){
+ body.desk .hwrap{max-width:none;padding:10px 32px}
+ body.desk .pagehead{max-width:none;padding:24px 32px 0}
+ body.desk main{max-width:none;padding:16px 32px 48px}
+ body.desk .selbar{max-width:720px}
+ body.desk #plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:0 16px;align-items:start}
+ body.desk .stat{max-width:none}
+ body.desk .pgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;align-items:start}
+ body.desk .pgrid>:not(.card){grid-column:1/-1}
+ body.desk main>.btn.big:first-child{max-width:420px}
+ .dsplit{display:grid;grid-template-columns:minmax(0,1fr) minmax(380px,40%);gap:24px;align-items:start}
+ .dmap{position:sticky;top:84px;max-height:calc(100vh - 100px);overflow:auto}
+ .dmap .card{margin-bottom:10px}
+}
+.wb{overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}
+.wb table{border-collapse:separate;border-spacing:0;width:100%;min-width:980px}
+.wb th,.wb td{border-bottom:1px solid var(--line);border-right:1px solid var(--line);vertical-align:top;padding:6px;font-size:13px}
+.wb th{background:#f7f8f5;position:sticky;top:0;z-index:1;text-align:left;font-weight:700}
+.wb th.today{background:var(--or2)}
+.wb td.today{background:#fbfef3}
+.wb td.who{font-weight:700;white-space:nowrap;background:#fafbf8;min-width:130px}
+.wb td.cell{min-width:120px;height:74px}
+.wb td.over{outline:2px dashed var(--or);outline-offset:-3px;background:#f4fde3}
+.wb .chip2{display:block;border-radius:8px;padding:4px 6px;margin:0 0 4px;background:#f1f3ee;cursor:grab;line-height:1.25;border-left:4px solid #ff8a3d;font-size:12.5px}
+.wb .chip2.ks{border-left-color:#a78bfa}.wb .chip2.kb{border-left-color:#5b8cff}.wb .chip2.ko{border-left-color:#14b8a6}.wb .chip2.pl{border-left-color:#999;background:#f6f6f6}
+.wb .chip2.done{opacity:.45;text-decoration:line-through}
+.wb .chip2.sp{box-shadow:inset 0 0 0 1px #e5484d}
+.wb .tot{font-size:11.5px;font-weight:700;color:var(--mut)}
+.wb .tot.hi{color:var(--rd)}
+.wbpool{max-height:70vh;overflow:auto}
+.wbpool .chip2{display:block;border-radius:8px;padding:6px 8px;margin:0 0 6px;background:#fff;border:1px solid var(--line);border-left:4px solid #ff8a3d;cursor:grab;font-size:13px}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -416,7 +449,10 @@ function tipCard(){const d=S.settings.tipsDone||{};if(!AUTH.role||d[AUTH.role]||
 addEventListener('online',()=>render());addEventListener('offline',()=>render());
 function goHome(){if(AUTH.state==='ok')go(isWerf()?'projects':'todo')}
 $('#brand').innerHTML=LOGO(34)+'<span>SERVICE</span>';
+const isDesk=()=>window.matchMedia('(min-width:1200px)').matches;
+let DESK0=null;window.addEventListener('resize',()=>{const d=isDesk();if(DESK0!==null&&d!==DESK0){DESK0=d;render()}});
 function render(){
+  DESK0=isDesk();document.body.classList.toggle('desk',DESK0);
   const login=AUTH.state!=='ok';
   document.body.classList.toggle('login',login);
   $('#top').style.display=login?'none':'';$('#pagehead').style.display=login?'none':'';
@@ -680,7 +716,35 @@ function planMoveUp(key,idx,dir){const L=ORD[key];if(!L)return;const j=idx+dir;i
 function dayList(l,key,canOrder){ORD[key]=l.map(x=>x.i.id);return l.map((x,n)=>planCard(x,canOrder&&l.length>1?{key,n,len:l.length}:null)).join('')}
 function personSelect(){if(!isStaff())return '';const R=roster();if(!R.length)return '';const k=V.plw||'mij';
   return `<div class="row" style="align-items:center;gap:10px;margin-bottom:12px"><span class="mut" style="white-space:nowrap">Planning van</span><select onchange="V.plw=this.value;render()" style="flex:1"><option value="mij" ${k==='mij'?'selected':''}>Mijzelf</option>${R.map(g=>`<option value="${esc(g.k)}" ${k===g.k?'selected':''}>${esc(g.naam)}${g.role==='uitvoerder'?' (uitvoerder)':g.role==='werfleider'||g.role==='medewerker'?' (werfleider)':''}</option>`).join('')}</select></div>`}
-function vPlanning(){
+function vPlanning(){if(isStaff()&&isDesk()){const pv=V.pview||'bord';const tb=`<div class="tabs" style="max-width:420px"><button class="${pv==='bord'?'on':''}" onclick="V.pview='bord';render()">▦ Weekbord</button><button class="${pv==='lijst'?'on':''}" onclick="V.pview='lijst';render()">☰ Lijst per persoon</button></div>`;return tb+(pv==='bord'?vBord():vPlanning0())}return vPlanning0()}
+/* ===== Weekbord (desktop): wie doet wat op welke dag, met slepen ===== */
+function wbRows(){const me={k:'mij',naam:(myName()||'Mijzelf')+' (ik)',ids:[AUTH.id],nm:(myName()||'').trim().toLowerCase()};return [...roster().map(g=>({...g,nm:g.k})),me]}
+const wbIs=(r,id,n)=>r.ids.includes(id)||(!!r.nm&&(n||'').trim().toLowerCase()===r.nm);
+function wbItems(r,d){return RAW.items.filter(i=>(i.kind==='vak'&&i.genomen&&wbIs(r,i.genomen,i.genomenNaam)&&(d?i.gepland===d:!i.gepland)&&(!i.gedaan||d))||(i.kind==='plan'&&wbIs(r,i.voor||i.door,i.voorNaam||i.doorNaam)&&(d?i.datum===d:!i.datum)&&(!i.gedaan||d))).sort((a,b)=>((a.volg??1e9)-(b.volg??1e9))||String(a.uur||'').localeCompare(String(b.uur||'')))}
+function wbChip(i){const p=i.pid?proj(i.pid):null,pl=i.kind==='plan',c=pl?'pl':i.taak==='Signalisatie'?'ks':i.taak==='Boren'?'kb':i.taak==='Overige'?'ko':'';
+  const t=pl?esc(i.titel||'Eigen taak'):`<b>${esc(i.taak||'')}${i.actie?' '+esc(i.actie):''}</b>${i.uren?' · '+i.uren+' u':''}<br>${esc(p?p.naam:'')}`;
+  return `<span class="chip2 ${c} ${i.gedaan?'done':''} ${i.spoed?'sp':''}" draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${i.id}')" onclick="wbOpen('${i.id}')" title="${pl?'':'Klik om aan te passen, sleep om te verplaatsen'}">${i.spoed?'🔥 ':''}${t}${i.uur?' · '+esc(i.uur):''}</span>`}
+function wbOpen(id){const i=RAW.items.find(x=>x.id===id);if(!i)return;if(i.kind==='plan')return planMove(id,'p');toewijzen(id)}
+function vBord(){const t=todayISO(),s0=V.wb0||t,D=[...Array(7)].map((_,n)=>{const d=new Date(s0+'T12:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)}),rows=wbRows();
+  const dl=d=>new Date(d+'T12:00').toLocaleDateString('nl-BE',{weekday:'short',day:'numeric',month:'numeric'});
+  const sh=n=>{const d=new Date(s0+'T12:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
+  const q=(V.wbq||'').trim().toLowerCase(),pool=openTasks().filter(x=>!x.v.genomen&&!x.v.gedaan).filter(({p,v})=>!q||(p.naam+' '+(v.adres||'')+' '+v.taak+' '+(v.actie||'')+' '+(v.nota||'')).toLowerCase().includes(q)).sort((a,b)=>(!!b.v.spoed-!!a.v.spoed)||String(a.v.gepland||'9999').localeCompare(String(b.v.gepland||'9999')));
+  const cell=(r,d)=>{const L=wbItems(r,d),u=L.filter(i=>!i.gedaan).reduce((a,i)=>a+urenVan(i),0);return `<td class="cell ${d===t?'today':''}" ondragover="event.preventDefault();this.classList.add('over')" ondragleave="this.classList.remove('over')" ondrop="wbDrop(event,'${esc(r.k)}','${d||''}');this.classList.remove('over')">${d&&u?`<div class="tot ${u>MAXUUR?'hi':''}">${u} / ${MAXUUR} u</div>`:''}${L.map(wbChip).join('')}</td>`};
+  return `<div class="row" style="align-items:center;gap:8px;margin:10px 0"><button class="btn sec sm" onclick="V.wb0='${sh(-7)}';render()">‹ Vorige week</button><button class="btn sec sm" onclick="V.wb0='${t}';render()">Vandaag</button><button class="btn sec sm" onclick="V.wb0='${sh(7)}';render()">Volgende week ›</button><span class="mut col" style="margin-left:8px">Sleep een opdracht naar een persoon en dag om ze toe te wijzen, of tussen vakjes om te verplaatsen. Sleep terug naar links om uit de planning te halen. Klik op een opdracht om ze aan te passen.</span><button class="btn sm" onclick="planAdd()">＋ Eigen taak</button></div>
+  <div style="display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;align-items:start">
+   <div class="card wbpool" style="margin:0" ondragover="event.preventDefault()" ondrop="wbDrop(event,'','')"><b>Niet ingepland <span class="mut">${pool.length}</span></b><input type="search" placeholder="🔍 Zoek…" value="${esc(V.wbq||'')}" oninput="V.wbq=this.value;clearTimeout(V.wbt);V.wbt=setTimeout(()=>{render();const e=document.querySelector('.wbpool input');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length)}},250)" style="margin:8px 0">${pool.map(({p,v})=>`<span class="chip2 ${v.taak==='Signalisatie'?'ks':v.taak==='Boren'?'kb':v.taak==='Overige'?'ko':''}" style="border-left-color:${v.taak==='Signalisatie'?'#a78bfa':v.taak==='Boren'?'#5b8cff':v.taak==='Overige'?'#14b8a6':'#ff8a3d'}" draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${v.id}')" onclick="toewijzen('${v.id}')">${v.spoed?'🔥 ':''}<b>${esc(v.taak)}${v.actie?' '+esc(v.actie):''}</b>${v.uren?' · '+v.uren+' u':''}<br>${esc(p.naam)}${v.gepland?`<br><span class="mut">Gewenst ${fmtDay(v.gepland)}</span>`:''}${(v.adres||v.lat!=null)?'':'<br><span class="mut" style="color:var(--rd)">Geen locatie</span>'}</span>`).join('')||'<div class="mut">Alles is ingepland.</div>'}</div>
+   <div class="wb"><table><thead><tr><th>Persoon</th>${D.map(d=>`<th class="${d===t?'today':''}">${dl(d)}</th>`).join('')}<th>Zonder datum</th></tr></thead><tbody>${rows.map(r=>`<tr><td class="who">${esc(r.naam)}${r.role==='uitvoerder'?'<div class="mut" style="font-weight:400">uitvoerder</div>':''}</td>${D.map(d=>cell(r,d)).join('')}${cell(r,'')}</tr>`).join('')}</tbody></table></div>
+  </div>`}
+async function wbDrop(e,k,d){e.preventDefault();const id=e.dataTransfer.getData('text/plain'),i=RAW.items.find(x=>x.id===id);if(!i)return;
+  if(!k){if(i.kind==='vak'&&i.genomen){if(await ask(`Deze opdracht uit de planning van ${i.genomenNaam||'die persoon'} halen?`,'Uit planning'))await updItem(id,{genomen:null,genomenNaam:null,genomenOp:null,toegewezenDoor:null,toegewezenNaam:null,volg:null,gepland:null,ingeschreven:null,inschrGezien:null});render()}return}
+  const r=wbRows().find(x=>x.k===k);if(!r)return;
+  if(i.kind==='plan'){await updItem(id,{datum:d||null,voor:r.ids[r.ids.length-1],voorNaam:k==='mij'?(myName()||''):r.naam});toast('Verplaatst');return}
+  if(i.kind!=='vak')return;const same=i.genomen&&wbIs(r,i.genomen,i.genomenNaam);
+  if(d&&!(same&&i.gepland===d)&&!await volCheck(r.ids,r.nm,d,id,k==='mij'?'Je':r.naam)){render();return}
+  await updItem(id,{genomen:r.ids[r.ids.length-1],genomenNaam:k==='mij'?(myName()||''):r.naam,genomenOp:Date.now(),gepland:d||null,toegewezenDoor:AUTH.id,toegewezenNaam:myName(),volg:null,ingeschreven:null,inschrGezien:null});
+  const v=RAW.items.find(x=>x.id===id),wa=async()=>{let tel='';for(const x of [...r.ids].reverse()){tel=await telOf(x);if(tel)break}window.open(`https://wa.me/${tel||''}?text=${encodeURIComponent(opdrTekst(v,d,'Nieuwe opdracht voor jou'))}`,'_blank')};
+  toast(`${same?'Verplaatst':'Toegewezen aan '+r.naam}${d?' · '+fmtDay(d):''}`,k==='mij'?null:{t:'WhatsApp',f:wa})}
+function vPlanning0(){
   const L=myPlan(),t=todayISO(),other=(V.plw||'mij')!=='mij',w=planWho();
   let h=personSelect();
   h+=`<div class="row" style="gap:8px"><button class="btn big col" onclick="planAdd()">＋ Toevoegen</button>${isStaff()?`<button class="btn sec big col" onclick="assignPick()">👤 Opdracht toewijzen</button>`:''}</div><div class="row" style="gap:8px;margin-top:8px"><button class="btn wa sm col" onclick="planShare(false)">WhatsApp</button><button class="btn sec sm col" onclick="planShare(false)">📄 PDF</button></div><div class="mut" style="margin:8px 2px 4px">${other?`Wat je hier toevoegt of toewijst, komt in de planning van ${esc(w.disp||'')}.`:'Neem een opdracht bij Opdrachten met “Opdracht nemen”, of voeg hier zelf iets toe.'}</div>`;
@@ -804,7 +868,7 @@ function mapHtml(list){
    (sel?`<div style="margin-top:10px">${taskCard(sel)}</div>`:'')+
    `<div class="mut" style="margin-top:10px">${pts.map((x,i)=>`${i+1}. ${esc(x.p.naam)}`).join(' · ')}</div>`;
 }
-function pinInfo(id){V.pin=V.pin===id?null:id;$('#tlist').innerHTML=tlistHtml();fillNames()}
+function pinInfo(id){V.pin=V.pin===id?null:id;$('#tlist').innerHTML=tlistHtml();fillNames();if(V.pin&&$('#dmap')){V.tOpen=V.tOpen||{};const it=RAW.items.find(x=>x.id===id);if(it)V.tOpen[it.pid]=true;$('#tlist').innerHTML=tlistHtml();fillNames()}}
 const sortAfst=()=>(V.ts||'afst')==='afst';
 function hereLoc(){if(V.here||V.hereBusy||!(sortAfst()||isUitv()))return V.here;V.hereBusy=true;getLoc().then(l=>{V.hereBusy=false;if(l&&l.lat!=null){V.here={lat:l.lat,lng:l.lng};const e=$('#tlist');if(e&&V.tab!=='project'){e.innerHTML=tlistHtml();fillNames()}}else V.hereFail=true});return null}
 const kmOf=v=>V.here&&v.lat!=null?hav(V.here,v):null;
@@ -812,7 +876,7 @@ const STRAAL=15;
 const uitvKm=(p,v)=>{const o=v.lat!=null?v:(p&&p.lat!=null?p:null);return V.here&&o?hav(V.here,o):null};
 const inBuurt=(p,v)=>{const k=uitvKm(p,v);return k!=null&&k<=STRAAL};
 const kmTxt=k=>k==null?'':k<1?Math.round(k*1000)+' m':(k<10?k.toFixed(1).replace('.',','):Math.round(k))+' km';
-function tlistHtml(){
+function tlistHtml(){setTimeout(fillDmap,0);
   hereLoc();let list=filtered();
   let top=isUitv()&&V.st!=='gedaan'?(V.here?`<div class="mut" style="margin:2px 2px 8px">📍 Open opdrachten binnen ${STRAAL} km van waar je nu bent.</div>`:`<div class="card" style="background:var(--or2)"><b>📍 Locatie nodig</b><div class="mut">${V.hereFail?'Je locatie is niet beschikbaar. Zet locatie aan voor deze app en ververs de pagina.':'Je locatie wordt opgehaald…'} Je ziet enkel open opdrachten binnen ${STRAAL} km.</div></div>`):'';
   if(V.tview==='kaart')return top+mapHtml(list);
@@ -834,7 +898,9 @@ function tlistHtml(){
 }
 function toggleTP(id){V.tOpen=V.tOpen||{};V.tOpen[id]=!V.tOpen[id];$('#tlist').innerHTML=tlistHtml();fillNames()}
 function filterChange(k,val){V[k]=val;V.route=null;render()}
-function vTodo(){
+function vTodo(){const body=vTodo0();return isDesk()&&V.tab==='todo'&&V.tview!=='kaart'?`<div class="dsplit"><div style="min-width:0">${body}</div><aside class="dmap" id="dmap"></aside></div>`:body}
+function fillDmap(){const e=$('#dmap');if(!e)return;const L=filtered();e.innerHTML=`<div class="card" style="padding:12px 14px"><b>🗺 Kaart</b> <span class="mut">${L.filter(x=>x.v.lat!=null).length} opdrachten met locatie · klik op een punt</span></div>`+mapHtml(L)}
+function vTodo0(){
   const t=openTasks();
   const vf=t.filter(x=>x.v.taak==='Voegvullen'),sg=t.filter(x=>x.v.taak==='Signalisatie'),sp=t.filter(x=>x.v.spoed);
   const sel=t.filter(x=>V.selT[x.v.id]&&x.v.lat!=null).length;
@@ -991,7 +1057,7 @@ function vProject(){
   if(!W.some(w=>w.k===V.ptab))V.ptab=W[0].k;
   h+=`<div class="tabs" style="flex-wrap:wrap">${W.map(w=>`<button class="${V.ptab===w.k?'on':''}" onclick="V.ptab='${w.k}';render()">${w.naam} (${w.n(p)})</button>`).join('')}</div>`;
   if(U&&!W.some(w=>w.n(p)))h+=`<div class="mut" style="margin:0 2px 10px">Nog niets toegevoegd.</div>`;
-  h+=W.find(w=>w.k===V.ptab).html(p)}
+  h+=`<div class="pgrid">${W.find(w=>w.k===V.ptab).html(p)}</div>`}
   h+=`<button class="btn big" style="margin-top:20px" onclick="confirmProject()">✔ Bevestigen</button>`;
   h=`<div class="pview ${p.status==='klaar'?'pklaar':''}">`+h+'</div>';
   return h;
