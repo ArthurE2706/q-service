@@ -360,7 +360,7 @@ function checkMine(){const me=(myName()||'').trim().toLowerCase(),isMe=(id,n)=>i
   const cur=new Set(RAW.items.filter(i=>(i.kind==='vak'&&i.genomen&&isMe(i.genomen,i.genomenNaam))||(i.kind==='plan'&&i.voor&&isMe(i.voor,i.voorNaam))).map(i=>i.id));
   if(MINE===null){MINE=cur;return}
   const N=RAW.items.filter(i=>cur.has(i.id)&&!MINE.has(i.id)&&(i.kind==='plan'?i.door!==AUTH.id:i.toegewezenDoor&&i.toegewezenDoor!==AUTH.id));
-  N.slice(0,3).forEach(i=>{const pr=RAW.projects.find(x=>x.id===i.pid);notify('Nieuw in je planning',`${i.kind==='plan'?i.titel:(i.taak||'Opdracht')+(pr?' · '+pr.naam:'')}${(i.gepland||i.datum)?' · '+fmtDay(i.gepland||i.datum):''}`)});
+  N.slice(0,3).forEach(i=>{const pr=RAW.projects.find(x=>x.id===i.pid);notify(i.kind==='plan'?'Nieuw in je planning':'Nieuwe opdracht voor jou',`${i.kind==='plan'?i.titel:(i.taak||'Opdracht')+(i.actie?' '+i.actie:'')+(pr?' · '+pr.naam:'')}${(i.gepland||i.datum)?' · '+fmtDay(i.gepland||i.datum):''}${i.nota?'\nCommentaar: '+i.nota:''}${i.toegewezenNaam?'\nIngepland door '+i.toegewezenNaam:(i.doorNaam&&i.kind==='plan'?'\nIngepland door '+i.doorNaam:'')}`)});
   if(N.length>3)notify('Nieuw in je planning',N.length+' nieuwe items');
   MINE=cur}
 function checkNew(){checkMine();const ids=new Set(RAW.items.map(i=>i.id));if(SEEN===null){SEEN=ids;return}
@@ -642,7 +642,7 @@ function neemRender(){const v=RAW.items.find(x=>x.id===NEEM.id),p=v&&proj(v.pid)
   modal(`<h3 style="margin-top:0">Opdracht nemen</h3><div class="mut">${esc(v.taak||'')}${v.actie?' '+esc(v.actie):''} · ${esc(p?p.naam:'')}</div><label>Wanneer voer je ze uit?</label>${dagChips(NEEM.d,'neemDag')}
   <div class="row" style="margin-top:16px"><button class="btn sec col" onclick="closeModal()">Annuleer</button><button class="btn col" onclick="neemGo()">In mijn planning</button></div>`)}
 function neemDag(d){NEEM.d=d;neemRender()}
-async function neemGo(){const d=/^\d{4}-\d{2}-\d{2}$/.test(NEEM.d)?NEEM.d:todayISO();closeModal();await updItem(NEEM.id,{genomen:AUTH.id,genomenNaam:myName(),genomenOp:Date.now(),gepland:d});toast('In je planning gezet voor '+fmtDay(d))}
+async function neemGo(){const d=/^\d{4}-\d{2}-\d{2}$/.test(NEEM.d)?NEEM.d:todayISO();closeModal();if(!await volCheck([AUTH.id],myName(),d,NEEM.id,'Je')){neemRender();return}await updItem(NEEM.id,{genomen:AUTH.id,genomenNaam:myName(),genomenOp:Date.now(),gepland:d});toast('In je planning gezet voor '+fmtDay(d))}
 const isMijnGen=v=>!!v.genomen&&(v.genomen===AUTH.id||(!!myName()&&(v.genomenNaam||'').trim().toLowerCase()===myName().trim().toLowerCase()));
 async function geefTerug(id){const v=RAW.items.find(x=>x.id===id)||{},m=isMijnGen(v);if(await ask(m?'Deze opdracht uit je planning halen? Iemand anders kan ze dan nemen.':`Deze opdracht uit de planning van ${v.genomenNaam||'die persoon'} halen?`,'Uit planning'))updItem(id,{genomen:null,genomenNaam:null,genomenOp:null,toegewezenDoor:null,toegewezenNaam:null,volg:null,gepland:null}).then(()=>toast('Uit planning gehaald. De opdracht staat terug bij de open opdrachten, zonder datum.'))}
 /* Wie bekijken we: eigen planning, of (beheerder) die van iemand anders */
@@ -693,8 +693,20 @@ function asgRender(){const v=RAW.items.find(x=>x.id===ASG.id),p=v&&proj(v.pid),R
   <label>Wanneer?</label>${dagChips(ASG.d,'asgDag')}
   <div class="row" style="margin-top:16px"><button class="btn sec col" onclick="closeModal()">Annuleer</button><button class="btn col" onclick="asgGo()" ${ASG.k?'':'disabled'}>Toewijzen</button></div>`)}
 function asgDag(d){ASG.d=d;asgRender()}
-async function asgGo(){const g=roster().find(x=>x.k===ASG.k);if(!g)return;const d=/^\d{4}-\d{2}-\d{2}$/.test(ASG.d)?ASG.d:todayISO();closeModal();
-  await updItem(ASG.id,{genomen:g.ids[g.ids.length-1],genomenNaam:g.naam,genomenOp:Date.now(),gepland:d,toegewezenDoor:AUTH.id,toegewezenNaam:myName(),volg:null});toast(`Toegewezen aan ${g.naam} voor ${fmtDay(d)}`)}
+/* Hoeveel staat er al op een dag in iemands planning */
+const MAXDAG=6;
+function dagAantal(ids,naam,d,skip){const n=(naam||'').trim().toLowerCase(),is=(id,nm)=>ids.includes(id)||(!!n&&(nm||'').trim().toLowerCase()===n);
+  return RAW.items.filter(i=>i.id!==skip&&!i.gedaan&&((i.kind==='vak'&&i.genomen&&i.gepland===d&&is(i.genomen,i.genomenNaam))||(i.kind==='plan'&&i.datum===d&&is(i.voor||i.door,i.voorNaam||i.doorNaam)))).length}
+async function volCheck(ids,naam,d,skip,wie){const n=dagAantal(ids,naam,d,skip);if(n<MAXDAG)return true;
+  return ask(`${wie==='Je'?'Je hebt':wie+' heeft'} al ${n} opdrachten op ${fmtDay(d)}. Ben je zeker dat dit nog uitgevoerd kan worden op die dag?`,'Ja, toch inplannen')}
+function opdrTekst(v,d,kop){const p=proj(v.pid),a=v.adres||(v.lat!=null?`${(+v.lat).toFixed(5)}, ${(+v.lng).toFixed(5)}`:''),m=mapsPin(v),zt=v.taak&&!noSaw(v)?(v.zaagType==='breed'?' (breed zagen)':v.zaagType==='krimp'?' (krimpzagen)':' (zagen)'):'';
+  return `*${kop}${d?' - '+fmtDay(d):''}*\nProject: ${p?p.naam:''}\nOpdracht: ${v.taak||''}${v.actie?' '+v.actie:''}${zt}${v.spoed?' - SPOED':''}\n${a?'Adres: '+a+'\n':''}${v.nota?'Commentaar: '+v.nota+'\n':''}Ingepland door ${myName()||'werfleider'}\n${m?'Maps: '+m+'\n':''}App: ${appLink()}`}
+async function asgGo(){const g=roster().find(x=>x.k===ASG.k);if(!g)return;const d=/^\d{4}-\d{2}-\d{2}$/.test(ASG.d)?ASG.d:todayISO();const id=ASG.id;closeModal();
+  if(!await volCheck(g.ids,g.naam,d,id,g.naam)){asgRender();return}
+  await updItem(id,{genomen:g.ids[g.ids.length-1],genomenNaam:g.naam,genomenOp:Date.now(),gepland:d,toegewezenDoor:AUTH.id,toegewezenNaam:myName(),volg:null});toast(`Toegewezen aan ${g.naam} voor ${fmtDay(d)}`);
+  const v=RAW.items.find(x=>x.id===id);if(!v)return;let tel='';for(const i of [...g.ids].reverse()){tel=await telOf(i);if(tel)break}
+  const txt=opdrTekst(v,d,'Nieuwe opdracht voor jou');
+  modal(`<h3 style="margin-top:0">Toegewezen aan ${esc(g.naam)}</h3><div class="mut">${esc(g.naam)} krijgt een melding in de app. Stuur ook een WhatsApp met de opdracht en het commentaar:</div><textarea readonly style="min-height:150px;margin-top:10px">${esc(txt.replace(/\*/g,''))}</textarea>${tel?`<div class="mut">Naar ${esc(fmtTel(tel))}</div>`:'<div class="mut">Geen telefoonnummer bekend: je kiest in WhatsApp zelf de ontvanger.</div>'}<a class="btn wa big" style="margin-top:10px" target="_blank" rel="noopener" href="https://wa.me/${tel||''}?text=${encodeURIComponent(txt)}" onclick="setTimeout(closeModal,300)">WhatsApp sturen</a><button class="btn sec big" style="margin-top:8px" onclick="closeModal()">Niet nodig</button>`)}
 function assignPick(){const L=openTasks().filter(x=>!x.v.genomen).sort((a,b)=>String(a.v.gepland||'9999').localeCompare(String(b.v.gepland||'9999')));
   modal(`<h3 style="margin-top:0">Welke opdracht?</h3>${L.length?`<div style="max-height:60vh;overflow:auto">${L.map(({p,v})=>`<button class="btn sec" style="width:100%;justify-content:flex-start;text-align:left;margin-bottom:6px;flex-wrap:wrap;gap:6px" onclick="toewijzen('${v.id}')"><b>${esc(p.naam)}</b> ${taskBadges(v)}</button>`).join('')}</div>`:'<div class="empty">Geen open opdrachten die nog niet ingepland zijn.</div>'}<button class="btn sec big" style="margin-top:10px" onclick="closeModal()">Sluiten</button>`)}
 /* Dashboard van de uitvoerder: planning van de dag + alle opdrachten */
