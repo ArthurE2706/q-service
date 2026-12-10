@@ -770,14 +770,22 @@ function hereLoc(){if(V.here||V.hereBusy||!sortAfst())return V.here;V.hereBusy=t
 const kmOf=v=>V.here&&v.lat!=null?hav(V.here,v):null;
 const kmTxt=k=>k==null?'':k<1?Math.round(k*1000)+' m':(k<10?k.toFixed(1).replace('.',','):Math.round(k))+' km';
 function tlistHtml(){
-  const list=filtered();hereLoc();
+  let list=filtered();hereLoc();
   if(V.tview==='kaart')return mapHtml(list);
+  let top='';
+  if(isStaff()&&V.st!=='gedaan'&&!V.q.trim()){const t=todayISO(),TD=list.filter(x=>!x.v.gedaan&&x.v.genomen&&x.v.gepland===t);
+    if(TD.length){const P={};TD.forEach(x=>{const k=(x.v.genomenNaam||'?').trim().toLowerCase();(P[k]=P[k]||{n:x.v.genomenNaam||'Onbekend',l:[]}).l.push(x)});
+      V.tdOpen=V.tdOpen||{};
+      top=`<h2 style="margin-top:4px">Vandaag ingepland <span class="mut">${TD.length}</span></h2>`+Object.values(P).sort((a,b)=>a.n.localeCompare(b.n)).map(g=>{const k=g.n.trim().toLowerCase(),o=V.tdOpen[k]!==false;g.l.sort((a,b)=>((a.v.volg??1e9)-(b.v.volg??1e9))||((kmOf(a.v)??1e9)-(kmOf(b.v)??1e9)));
+        return `<div class="card" style="cursor:pointer;padding:12px 14px;border-left:4px solid #e8711c" onclick="V.tdOpen['${esc(k).replace(/'/g,'')}']=${!o};$('#tlist').innerHTML=tlistHtml();fillNames()"><div class="row"><div class="col"><b>👤 ${esc(g.n)}</b><div class="mut" style="margin-top:2px">${g.l.length} opdracht${g.l.length>1?'en':''} vandaag · ${[...new Set(g.l.map(x=>x.p.naam))].slice(0,3).map(esc).join(', ')}</div></div><span class="mut">${o?'▲':'▼'}</span></div></div>`+(o?`<div style="margin-left:8px;padding-left:8px;border-left:3px solid #f6c39b">${g.l.map(taskCard).join('')}</div>`:'')}).join('');
+      const ids=new Set(TD.map(x=>x.v.id));list=list.filter(x=>!ids.has(x.v.id))}}
+  if(!list.length&&top)return top;
   if(!list.length)return `<div class="empty">${allTasks().length?'Geen opdrachten voor deze filters.':'🎉 Geen opdrachten.<br>Nieuwe aanvragen verschijnen hier meteen.'}</div>`;
   const G=[];list.forEach(x=>{let g=G.find(y=>y.p.id===x.p.id);if(!g)G.push(g={p:x.p,l:[]});g.l.push(x)});G.forEach(g=>g.l.sort((a,b)=>(a.v.gedaan-b.v.gedaan)||(sortAfst()&&V.here?(kmOf(a.v)??1e9)-(kmOf(b.v)??1e9):0)||String(a.v.gepland||'9999').localeCompare(String(b.v.gepland||'9999'))));
   if(sortAfst()&&V.here){G.forEach(g=>{const k=g.l.filter(x=>!x.v.gedaan).map(x=>kmOf(x.v)).filter(x=>x!=null);g.km=k.length?Math.min(...k):null});G.sort((a,b)=>(a.km??1e9)-(b.km??1e9))}
   V.tOpen=V.tOpen||{};
   const hint=V.st==='open'&&allTasks().some(x=>x.v.gedaan)?`<div class="mut" style="text-align:center;margin:14px 0 4px">Per ongeluk op Gedaan getikt? <a href="#" onclick="event.preventDefault();filterChange('st','gedaan')">Bekijk de gedane opdrachten</a> en zet ze terug.</div>`:'';
-  return G.map(g=>{const o=V.q||G.length===1||V.tOpen[g.p.id],sp=g.l.filter(x=>x.v.spoed&&!x.v.gedaan).length,nd=g.l.filter(x=>!x.v.gedaan).length;
+  return top+(top?`<h2 style="margin-top:22px">Overige opdrachten <span class="mut">${list.length}</span></h2>`:'')+G.map(g=>{const o=V.q||G.length===1||V.tOpen[g.p.id],sp=g.l.filter(x=>x.v.spoed&&!x.v.gedaan).length,nd=g.l.filter(x=>!x.v.gedaan).length;
     return `<div class="card" style="cursor:pointer;padding:12px 14px" onclick="toggleTP('${g.p.id}')"><div class="row"><div class="col"><b>${esc(g.p.naam)}</b><div class="mut" style="margin-top:2px">${nd} open${g.l.length>nd?` · ${g.l.length-nd} gedaan`:''}${g.km!=null?` · <b style="color:var(--ink)">📍 ${kmTxt(g.km)}</b>`:''}</div></div>${sp?`<span class="badge" style="background:#fde8e8;color:#c92a2a">🔥 ${sp} spoed</span>`:''}${(()=>{const R=g.l.filter(x=>dayCls(x.v)==='d-rood'),l=R.filter(x=>dayDiff(x.v.gepland)<0).length,r=R.length-l,o=g.l.filter(x=>dayCls(x.v)==='d-oranje').length;return (l?` <span class="badge r">📅 ${l} te laat</span>`:'')+(r?` <span class="badge r">📅 ${r} vandaag</span>`:'')+(o?` <span class="badge d-or">📅 ${o} binnenkort</span>`:'')})()}<span style="font-size:20px;margin-left:6px">${o?'⌄':'›'}</span></div></div>`
     +(o?`<div style="margin-left:8px;padding-left:8px;border-left:3px solid var(--line,#ddd)">${g.l.map(taskCard).join('')}</div>`:'')}).join('')+hint;
 }
