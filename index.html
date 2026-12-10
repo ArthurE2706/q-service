@@ -1328,7 +1328,6 @@ async function reportPdfGo(pid,sel){
   const p0=proj(pid);if(!p0)return;sel=sel||{};const on=k=>sel[k]!==false,D=a=>sel.done?(a||[]).filter(v=>v.gedaan):(a||[]);
   const p={...p0,vakken:on('b')?D(p0.vakken):[],sigop:on('s')?D(p0.sigop):[],boor:on('a')?D(p0.boor):[],cores:on('a')?(sel.done?(p0.cores||[]).filter(c=>!c.bron||(p0.boor||[]).some(b=>b.id===c.bron&&b.gedaan)):(p0.cores||[])):[],fotos:(p0.fotos||[]).filter(f=>f.soort==='afgewerkt'?on('k'):on('f'))};
   if(!window.jspdf){toast('PDF-bibliotheek niet geladen. Controleer je verbinding.');return}
-  const dl={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}};
   toast('Rapport maken…');
   const all=[...(p.cores||[]),...allV(p),...(p.fotos||[])];
   const names={};try{const ids=[...new Set(all.flatMap(i=>[i.door,i.klaarDoor]).concat([p.door]).filter(Boolean))];if(ids.length&&AUTH.user){const ps=await AUTH.user.profiles(ids);ids.forEach(i=>names[i]=(ps[i]&&ps[i].name)||'');all.forEach(i=>{if(i.door&&i.doorNaam&&!names[i.door])names[i.door]=i.doorNaam;if(i.klaarDoor&&i.klaarNaam&&!names[i.klaarDoor])names[i.klaarDoor]=i.klaarNaam})}}catch(e){}
@@ -1390,7 +1389,7 @@ async function reportPdfGo(pid,sel){
   [['Foto’s signalisatie',f=>f.soort!=='afgewerkt'],['Afgewerkt werk',f=>f.soort==='afgewerkt']].forEach(([tl,fl])=>{const F=(p.fotos||[]).filter(fl);if(F.length){sec(tl);F.forEach((f,i)=>card(`Foto ${i+1}`,'',R([adr(f),fmt(f.tijd)+(who(f.door)?' door '+who(f.door):''),f.nota?'Commentaar: '+f.nota:''],f),[f.foto]))}});
   const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setDrawColor(...LINE);doc.setLineWidth(.2);doc.line(M,286,W-M,286);font(7.8);col(MUT);doc.text(t('Q Service - Werfrapport '+p.naam).slice(0,80),M,290.5);doc.text(`Pagina ${i} van ${n}`,W-M,290.5,{align:'right'})}
   const fn='Werfrapport-'+p.naam.replace(/[^\w\-]+/g,'_').slice(0,40)+'-'+todayISO()+'.pdf';
-  try{await dl.save({filename:fn,data:doc.output('blob')});toast('Rapport bewaard')}catch(e){toast('Downloaden geannuleerd of mislukt')}
+  pdfOut(doc.output('blob'),fn,'Rapport klaar')
 }
 
 /* ============ Planning delen: WhatsApp en PDF ============ */
@@ -1430,8 +1429,14 @@ async function pshPdf(){if(!window.jspdf){toast('PDF-bibliotheek niet geladen. C
       if(m){col([28,98,214]);doc.textWithLink('Open in Google Maps',M+8,y,{url:m});y+=5}
       doc.setDrawColor(222,226,220);doc.setLineWidth(.2);doc.line(M,y-1,W-M,y-1);y+=4})});
   const fn='Planning-'+String(PSH.w.disp).replace(/[^\w\-]+/g,'_').slice(0,30)+'-'+(PSH.per==='dag'?PSH.d:todayISO())+'.pdf';
-  const a=document.createElement('a');a.href=URL.createObjectURL(doc.output('blob'));a.download=fn;document.body.appendChild(a);a.click();a.remove();toast('PDF bewaard')}
+  pdfOut(doc.output('blob'),fn,'Planning-PDF klaar')}
 
+/* PDF delen als bestand (niet als tijdelijke blob-link, die geeft een 404 als je ze doorstuurt) */
+let PDFOUT=null;
+function pdfOut(blob,fn,titel){PDFOUT={blob,fn};const f=new File([blob],fn,{type:'application/pdf'}),kan=!!(navigator.canShare&&navigator.canShare({files:[f]}));
+  modal(`<h3 style="margin-top:0">${esc(titel||'PDF klaar')}</h3><div class="mut">${esc(fn)}</div>${kan?`<button class="btn wa big" style="margin-top:14px" onclick="pdfShare()">Delen (WhatsApp, mail…)</button>`:''}<button class="btn ${kan?'sec':''} big" style="margin-top:8px" onclick="pdfDown()">Downloaden</button><button class="btn sec big" style="margin-top:8px" onclick="closeModal()">Sluiten</button>${kan?'':'<div class="mut" style="margin-top:8px">Stuur het gedownloade bestand door als bijlage, niet de link uit je browser.</div>'}`)}
+async function pdfShare(){const o=PDFOUT;if(!o)return;try{await navigator.share({files:[new File([o.blob],o.fn,{type:'application/pdf'})],title:o.fn});closeModal()}catch(e){if(e&&e.name!=='AbortError')toast('Delen lukt niet, gebruik Downloaden')}}
+function pdfDown(){const o=PDFOUT;if(!o)return;const a=document.createElement('a');a.href=URL.createObjectURL(o.blob);a.download=o.fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);toast('PDF bewaard')}
 /* ============ WhatsApp ============ */
 function appLink(){try{return location.href.split('#')[0]}catch(e){return ''}}
 async function waShare(id,afterFinish){
