@@ -235,6 +235,7 @@ input[type=date]{min-height:46px;-webkit-appearance:none;appearance:none;width:1
 
 /* In een project: gedane opdrachten niet dof zolang het project niet klaar is */
 .pview:not(.pklaar) .card.done{opacity:1}
+.badge.ko{background:#dff6f2;color:#0f766e}.card.k-ov{border-left-width:1px;position:relative;overflow:hidden}.card.k-ov::before{content:'';position:absolute;left:0;top:14px;bottom:14px;width:4px;border-radius:0 4px 4px 0;background:#14b8a6}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -308,16 +309,16 @@ document.addEventListener('click',e=>{const i=e.target.closest('[data-lb]');if(i
 const RAW={projects:[],items:[]};
 function rebuild(){
   S.trash=RAW.projects.filter(p=>p.verwijderd).map(p=>({...p,n:RAW.items.filter(i=>i.pid===p.id).length})).sort((a,b)=>(b.verwijderdOp||0)-(a.verwijderdOp||0));
-  const ps=RAW.projects.filter(p=>!p.verwijderd).map(p=>({...p,cores:[],vakken:[],sigop:[],boor:[],fotos:[]}));
+  const ps=RAW.projects.filter(p=>!p.verwijderd).map(p=>({...p,cores:[],vakken:[],sigop:[],boor:[],overig:[],fotos:[]}));
   const m=Object.fromEntries(ps.map(p=>[p.id,p]));
-  [...RAW.items].sort((a,b)=>(a.tijd||0)-(b.tijd||0)).forEach(i=>{if(i.kind==='plan'||i.kind==='cfg')return;const p=m[i.pid];if(!p)return;(i.kind==='core'?p.cores:i.kind==='vak'?(i.taak==='Signalisatie'?p.sigop:i.taak==='Boren'?p.boor:p.vakken):p.fotos).push(i)});
+  [...RAW.items].sort((a,b)=>(a.tijd||0)-(b.tijd||0)).forEach(i=>{if(i.kind==='plan'||i.kind==='cfg')return;const p=m[i.pid];if(!p)return;(i.kind==='core'?p.cores:i.kind==='vak'?(i.taak==='Signalisatie'?p.sigop:i.taak==='Boren'?p.boor:i.taak==='Overige'?p.overig:p.vakken):p.fotos).push(i)});
   ps.forEach(p=>p.cores.forEach((c,i)=>c.nr=i+1));
   ps.sort((a,b)=>(b.datum||0)-(a.datum||0));
   S.projects=ps;
 }
 const clean=o=>JSON.parse(JSON.stringify(o));
 const fail=()=>toast('Opslaan mislukt. Heb je bewerkrechten en verbinding?');
-function putProj(p){const {id,cores,vakken,sigop,boor,fotos,...r}=p;return AUTH.db.doc('projects/'+id).set(clean(r)).catch(fail)}
+function putProj(p){const {id,cores,vakken,sigop,boor,overig,fotos,...r}=p;return AUTH.db.doc('projects/'+id).set(clean(r)).catch(fail)}
 /* Foto's staan in Supabase Storage (bucket 'fotos'); lukt uploaden niet, dan blijft de foto in de database staan. */
 const FOTO_BASE=()=>((window.QS_CONFIG||{}).url||'')+'/storage/v1/object/public/fotos/';
 async function uploadFoto(d){
@@ -394,7 +395,7 @@ $('#back').onclick=()=>go('projects');
 $('#gear').onclick=()=>settings();
 const proj=id=>S.projects.find(p=>p.id===id);
 const sigWegItem=v=>({id:uid(),pid:v.pid,kind:'vak',foto:v.foto,taak:'Signalisatie',actie:'weghalen',nota:'Signalisatie weghalen',lat:v.lat,lng:v.lng,adres:v.adres||null,gedaan:false,zagen:false,spoed:!!v.spoed,tijd:v.tijd,aangevraagd:Date.now(),bron:v.id,door:AUTH.id,gepland:v.gepland||null});
-const allV=p=>[...(p.vakken||[]),...(p.sigop||[]),...(p.boor||[])];
+const allV=p=>[...(p.vakken||[]),...(p.sigop||[]),...(p.boor||[]),...(p.overig||[])];
 const openTasks=()=>S.projects.flatMap(p=>allV(p).filter(v=>!v.gedaan&&v.taak).map(v=>({p,v})));
 const doneP=()=>S.projects.filter(p=>p.status==='klaar');
 
@@ -414,12 +415,12 @@ function render(){
   const B=isBeheer(),W=isWerf(),ST=B||W;
   $('#gear').textContent='⚙︎ Instellingen';$('#gear').setAttribute('aria-label','Instellingen');
   const PL=hasPlan();
-  const okTabs0=B?['todo','projects','project','route','dash','beheer']:W?['todo','projects','project','route','dash','aanvraag']:['todo','projects','project','route'];
+  const okTabs0=B?['todo','projects','project','route','dash','beheer']:W?['todo','projects','project','route','dash']:['todo','projects','project','route'];
   const U0=isUitv();let okTabs=PL&&!U0?okTabs0.concat('planning'):okTabs0;if(ST)okTabs=okTabs.concat('calc');if(U0)okTabs=okTabs.concat('home');
   if(U0&&V.tab==='todo')V.tab='home';
   if(!okTabs.includes(V.tab))V.tab=W?'projects':U0?'home':'todo';
   const n=openTasks().length,np=pendingN();
-  const NAV=(B?[['todo','✅','Opdrachten',n],['projects','📁','Projecten'],['route','🧭','Route'],['dash','📊','Dashboard'],['beheer','🔑','Beheer',np]]:(W?[['todo','✅','Opdrachten',n],['projects','📁','Projecten'],['route','🧭','Route'],['aanvraag','➕','Aanvragen'],['dash','📊','Dashboard']]:[['todo','✅','Opdrachten',n],['projects','📁','Projecten'],['route','🧭','Route']]));if(PL&&!U0)NAV.splice(1,0,['planning','📅','Planning',myPlan(true).filter(x=>x.d&&x.d<=todayISO()&&!x.done).length]);if(ST){const di=NAV.findIndex(x=>x[0]==='dash');NAV.splice(di<0?NAV.length:di+1,0,['calc','🧮','Calculatie'])}if(U0)NAV.splice(0,1,['home','📊','Dashboard',myPlan(true).filter(x=>x.d&&x.d<=todayISO()&&!x.done).length||n]);
+  const NAV=(B?[['todo','✅','Opdrachten',n],['projects','📁','Projecten'],['route','🧭','Route'],['dash','📊','Dashboard'],['beheer','🔑','Beheer',np]]:(W?[['todo','✅','Opdrachten',n],['projects','📁','Projecten'],['route','🧭','Route'],['dash','📊','Dashboard']]:[['todo','✅','Opdrachten',n],['projects','📁','Projecten'],['route','🧭','Route']]));if(PL&&!U0)NAV.splice(1,0,['planning','📅','Planning',myPlan(true).filter(x=>x.d&&x.d<=todayISO()&&!x.done).length]);if(ST){const di=NAV.findIndex(x=>x[0]==='dash');NAV.splice(di<0?NAV.length:di+1,0,['calc','🧮','Calculatie'])}if(U0)NAV.splice(0,1,['home','📊','Dashboard',myPlan(true).filter(x=>x.d&&x.d<=todayISO()&&!x.done).length||n]);
   $('#nav').innerHTML=NAV.map(([k,i,l,c])=>`<button class="${V.tab===k||(V.tab==='project'&&k==='projects')?'on':''}" onclick="go('${k}')"><span>${i}</span>${l}${c?`<i class="cnt">${c}</i>`:''}</button>`).join('');
   $('#back').style.display=V.tab==='project'?'':'none';
   {const nv=$('#nav');if(!nv.dataset.w){nv.dataset.w=1;nv.addEventListener('wheel',e=>{if(nv.scrollWidth>nv.clientWidth&&Math.abs(e.deltaY)>Math.abs(e.deltaX)){nv.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false})}const on=nv.querySelector('button.on');if(on&&nv.scrollWidth>nv.clientWidth){const l=on.offsetLeft-nv.offsetLeft,r=l+on.offsetWidth;if(l<nv.scrollLeft||r>nv.scrollLeft+nv.clientWidth)nv.scrollLeft=Math.max(0,l-40)}}
@@ -436,7 +437,7 @@ let DRAFT=null;
 const VOEG=['Wegdek','Greppel','Zandcement','Asfalt (KWS)','Andere'];
 const fmtDay=d=>new Date(d+'T12:00').toLocaleDateString('nl-BE',{weekday:'short',day:'2-digit',month:'2-digit'});
 const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-const taskBadges=v=>`${v.spoed?'<span class="badge r">🔥 Spoed</span> ':''}${v.uren?`<span class="badge n">⏱ ${v.uren} u</span> `:''}<span class="badge ${v.taak==='Signalisatie'?'ks':v.taak==='Boren'?'kb':'kv'}">${esc(v.taak)}${v.taak==='Signalisatie'&&v.actie?' '+v.actie:''}</span>${v.voeg?` <span class="badge b">${esc(v.voeg)}</span>`:''}${v.lengte?` <span class="badge b">${esc(v.lengte)} m</span>`:''}${v.gepland?' '+dayBadge(v):''}`;
+const taskBadges=v=>`${v.spoed?'<span class="badge r">🔥 Spoed</span> ':''}${v.uren?`<span class="badge n">⏱ ${v.uren} u</span> `:''}<span class="badge ${v.taak==='Signalisatie'?'ks':v.taak==='Boren'?'kb':v.taak==='Overige'?'ko':'kv'}">${esc(v.taak)}${(v.taak==='Signalisatie'||v.taak==='Overige')&&v.actie?' '+v.actie:''}</span>${v.voeg?` <span class="badge b">${esc(v.voeg)}</span>`:''}${v.lengte?` <span class="badge b">${esc(v.lengte)} m</span>`:''}${v.gepland?' '+dayBadge(v):''}`;
 const dayDiff=d=>Math.round((new Date(d+'T12:00')-new Date(todayISO()+'T12:00'))/864e5);
 const dayCls=v=>{if(!v.gepland||v.gedaan)return '';const n=dayDiff(v.gepland);return n<=0?'d-rood':n<=2?'d-oranje':''};
 const dayBadge=v=>{const n=dayDiff(v.gepland),wens=v.kind==='vak'&&!v.genomen&&!v.gedaan,c=wens?'n':v.gedaan?'g':n<=0?'r':n<=2?'d-or':'g',dt=n===0&&!v.gedaan?'Vandaag':n===1&&!v.gedaan?'Morgen':fmtDay(v.gepland);return `<span class="badge ${c}">📅 ${wens?'Gewenst: '+dt.toLowerCase().replace(/^(ma|di|wo|do|vr|za|zo) /,'$1 ')+(n<0?' · te laat':'')+' · niet ingepland':dt+(n<0&&!v.gedaan?' · te laat':'')+(v.genomenNaam?' · '+esc(v.genomenNaam):'')}</span>`};
@@ -573,7 +574,7 @@ function taskCard({p,v}){
   return `<div class="card ${vcls(v)} ${v.gedaan?'done':''} ${dayCls(v)}" ${v.spoed&&!v.gedaan?'style="border-color:#f0b4b4"':''}><div class="row">
     ${v.lat!=null&&!v.gedaan?`<input type="checkbox" style="width:26px;height:26px;flex:none" ${V.selT[v.id]?'checked':''} onchange="selTask('${v.id}',this.checked)" aria-label="Selecteer voor route">`:''}
     ${v.taak==='Boren'?'':`<img class="thumb" src="${v.foto}" data-lb data-cap="${esc(p.naam)}">`}
-    <div class="col"><b>${esc(p.naam)}</b><div style="margin:2px 0">${taskBadges(v)}${noSaw(v)&&v.taak!=='Signalisatie'&&v.taak!=='Boren'?' <span class="badge n">Niet zagen</span>':zaagBadge(v)}${v.gedaan?' <span class="badge g">✔ Gedaan</span>':''}${!v.gedaan&&kmOf(v)!=null&&V.tab!=='project'?` <span class="badge n">📍 ${kmTxt(kmOf(v))}</span>`:''}${v.genomen?` <span class="badge rb-werfleider">👤 ${isMijnGen(v)?'Jij':esc(v.genomenNaam||'genomen')}</span>`:''}</div>${adresHtml(v)}<div class="mut">${esc(v.nota||'')} ${fmt(v.aangevraagd||v.tijd)}${v.door?` · <span data-uid="${esc(v.door)}">…</span>`:''}</div>${v.lat==null?'<div class="mut">📍 geen locatie</div>':''}</div></div>
+    <div class="col"><b>${esc(p.naam)}</b><div style="margin:2px 0">${taskBadges(v)}${noSaw(v)&&v.taak!=='Signalisatie'&&v.taak!=='Boren'&&v.taak!=='Overige'?' <span class="badge n">Niet zagen</span>':zaagBadge(v)}${v.gedaan?' <span class="badge g">✔ Gedaan</span>':''}${!v.gedaan&&kmOf(v)!=null&&V.tab!=='project'?` <span class="badge n">📍 ${kmTxt(kmOf(v))}</span>`:''}${v.genomen?` <span class="badge rb-werfleider">👤 ${isMijnGen(v)?'Jij':esc(v.genomenNaam||'genomen')}</span>`:''}</div>${adresHtml(v)}<div class="mut">${esc(v.nota||'')} ${fmt(v.aangevraagd||v.tijd)}${v.door?` · <span data-uid="${esc(v.door)}">…</span>`:''}</div>${v.lat==null?'<div class="mut">📍 geen locatie</div>':''}</div></div>
     ${planLink(v)}${timerHtml(v)}${!v.gedaan&&(hasPlan()||isStaff())?`<div class="row" style="margin-top:10px">${isMijnGen(v)?`<button class="btn sec sm col" onclick="geefTerug('${v.id}')">↩ Uit mijn planning</button>`:v.genomen&&isStaff()?`<button class="btn sec sm col" onclick="geefTerug('${v.id}')">↩ Uit planning${v.genomenNaam?' van '+esc(v.genomenNaam):''}</button>`:!v.genomen&&hasPlan()?`<button class="btn sm col" onclick="neemOp('${v.id}')">📅 ${isStaff()?'Zelf nemen':'Opdracht nemen'}</button>`:''}${isStaff()?`<button class="btn sec sm col" onclick="toewijzen('${v.id}')">👤 ${v.genomen?'Andere persoon':'Toewijzen'}</button>`:''}</div>`:''}${v.taak==='Boren'?boorBody(p,v):''}
     ${!v.gedaan&&v.taak!=='Boren'&&String(v.foto||'').startsWith('data:image/svg')?`<button class="btn sec sm" style="margin-top:10px;width:100%" onclick="addFotoTo('${v.id}')">📷 Foto toevoegen</button>`:''}
     ${!v.gedaan&&!isUitv()?`<div class="row" style="margin-top:10px;align-items:center"><span class="mut">Uitvoeren op</span><input type="date" value="${v.gepland||''}" onchange="setDag('${v.id}',this.value)" style="flex:1;padding:8px 10px">${v.gepland?`<button class="btn sec sm" onclick="setDag('${v.id}','')" aria-label="Datum wissen" title="Nog geen datum">Wissen</button>`:''}</div>`:''}
@@ -583,8 +584,8 @@ const planLink=v=>v.plan?`<div style="margin-top:8px"><a class="btn sec sm" targ
 function setDag(id,d){updItem(id,{gepland:/^\d{4}-\d{2}-\d{2}$/.test(d)?d:null});toast(d?'Datum aangepast':'Datum gewist')}
 async function addFotoTo(id){const fs=await takePhoto(false,false);if(!fs)return;const f=fs[0],patch={foto:await storeFoto(f.d)};const v=RAW.items.find(x=>x.id===id);if(v&&v.lat==null&&f.gps){patch.lat=f.gps.lat;patch.lng=f.gps.lng}await updItem(id,patch);toast('Foto toegevoegd')}
 /* ============ Calculatie: tijd per opdracht + uurtarief ============ */
-const CATS=[['zagen','Zagen (incl. krimpzagen)'],['boren','Boren'],['signa','Signalisatie (losse man)'],['voeg','Voegvullen']];
-const catOf=v=>v.taak==='Boren'?'boren':v.taak==='Signalisatie'?'signa':(v.taak==='Zagen'||v.taak==='Krimpzagen')?'zagen':'voeg';
+const CATS=[['zagen','Zagen (incl. krimpzagen)'],['boren','Boren'],['signa','Signalisatie (losse man)'],['voeg','Voegvullen'],['overig','Overige']];
+const catOf=v=>v.taak==='Overige'?'overig':v.taak==='Boren'?'boren':v.taak==='Signalisatie'?'signa':(v.taak==='Zagen'||v.taak==='Krimpzagen')?'zagen':'voeg';
 const tarieven=()=>{const c=RAW.items.find(i=>i.id==='cfg-tarieven');return (c&&c.tarieven)||{}};
 const duurMin=v=>v.duurMan!=null?+v.duurMan:(v.duur!=null?+v.duur:(v.startOp&&v.eindOp?Math.max(0,Math.round((v.eindOp-v.startOp)/60000)):null));
 const fmtDuur=m=>m==null?'–':`${Math.floor(m/60)}u${String(Math.round(m%60)).padStart(2,'0')}`;
@@ -875,11 +876,12 @@ const WERK=[
   {k:'a',naam:'Boringen',cls:'kb',n:p=>(p.boor||[]).length+p.cores.filter(c=>!c.bron).length,html:p=>pCores(p)},
   {k:'b',naam:'Betonvakken',cls:'kv',n:p=>p.vakken.length,html:p=>pVakken(p)},
   {k:'s',naam:'Signalisatie',cls:'ks',n:p=>nSg(p),html:p=>pSig(p,'s'),uitv:1},
+  {k:'o',naam:'Overige',cls:'ko',n:p=>(p.overig||[]).length,html:p=>pOverig(p),uitv:1,hide0:1},
   {k:'k',naam:'Afgewerkt werk',cls:'n',n:p=>nAfg(p),html:p=>pSig(p,'k'),uitv:1,hide0:1}
 ];
-const vcls=v=>v.taak==='Signalisatie'?'k-sig':v.taak==='Boren'?'k-boring':'k-vak';
-const noSaw=v=>v.taak==='Signalisatie'||v.taak==='Boren'||v.zagen===false;
-const zaagBadge=v=>v.taak==='Signalisatie'||v.taak==='Boren'?'':v.zagen===false?'<span class="badge n">Niet zagen</span> ':v.gezaagd?`<span class="badge g">${SAW} ${v.zaagType==='breed'?'Breed gezaagd':v.zaagType==='krimp'?'Krimp gezaagd':'Gezaagd'}</span> `:`<span class="badge r">${SAW} ${v.zaagType==='breed'?'Nog breed te zagen':v.zaagType==='krimp'?'Nog krimp te zagen':'Nog te zagen'}</span> `;
+const vcls=v=>v.taak==='Signalisatie'?'k-sig':v.taak==='Boren'?'k-boring':v.taak==='Overige'?'k-ov':'k-vak';
+const noSaw=v=>v.taak==='Signalisatie'||v.taak==='Boren'||v.taak==='Overige'||v.zagen===false;
+const zaagBadge=v=>v.taak==='Signalisatie'||v.taak==='Boren'||v.taak==='Overige'?'':v.zagen===false?'<span class="badge n">Niet zagen</span> ':v.gezaagd?`<span class="badge g">${SAW} ${v.zaagType==='breed'?'Breed gezaagd':v.zaagType==='krimp'?'Krimp gezaagd':'Gezaagd'}</span> `:`<span class="badge r">${SAW} ${v.zaagType==='breed'?'Nog breed te zagen':v.zaagType==='krimp'?'Nog krimp te zagen':'Nog te zagen'}</span> `;
 const nSg=p=>(p.fotos||[]).filter(f=>f.soort!=='afgewerkt').length+(p.sigop||[]).length;
 function pcard(p){const a=allV(p);const d=a.filter(v=>v.gedaan||!v.taak).length;const op=a.filter(v=>!v.gedaan&&v.taak).length;
   const bad=WERK.filter(w=>w.n(p)).map(w=>`<span class="badge ${w.cls}">${w.n(p)} ${w.naam.toLowerCase()}</span>`).join(' ');
@@ -977,7 +979,7 @@ const curType=()=>TYPES.includes(S.settings.lastType)?S.settings.lastType:TYPES[
 
 /* ===== Toevoegen aan project (alles in 1 keer kiezen) ===== */
 let AS=null;
-const ASOPT=[['vg','Voegvullen'],['zg','Zagen'],['kz','Krimpzagen'],['ws','Werfsignalisatie'],['bo','Boren']];
+const ASOPT=[['vg','Voegvullen'],['zg','Zagen'],['kz','Krimpzagen'],['ws','Werfsignalisatie'],['bo','Boren'],['ov','Overige']];
 function addSheet(pid){AS={pid,k:null,zt:S.settings.lastZaagType||'normaal',zagen:S.settings.lastZagen==='nee'?'nee':(S.settings.lastZaagType||'normaal'),sw:S.settings.lastSigWeg==='ja',useProj:false,wa:'plaatsen',dag:todayISO()};renderAS()}
 function asPick(k){AS.k=k;renderAS()}
 function renderAS(){
@@ -988,6 +990,7 @@ function renderAS(){
   if(k==='kz')body=`<div class="mut" style="margin-top:10px">Krimpvoegen zagen in het beton.</div>`;
   if(k==='zg')body=`<label>Hoe moet er gezaagd worden?</label><div class="chips"><button class="chip ${AS.zt!=='breed'?'on':''}" onclick="AS.zt='normaal';renderAS()">Normaal zagen</button><button class="chip ${AS.zt==='breed'?'on':''}" onclick="AS.zt='breed';renderAS()">Breed zagen</button></div>`;
   if(k==='ws')body=`<label>Wat moet er gebeuren?</label><div class="chips"><button class="chip ${AS.wa==='plaatsen'?'on':''}" onclick="AS.wa='plaatsen';renderAS()">Plaatsen</button><button class="chip ${AS.wa==='weghalen'?'on':''}" onclick="AS.wa='weghalen';renderAS()">Ophalen / weghalen</button></div>`;
+  if(k==='ov')body=`<label>Wat moet er gebeuren?</label><div class="chips">${['Ophalen','Afhalen','Andere'].map(x=>`<button class="chip ${AS.ova===x?'on':''}" onclick="AS.ova=AS.ova==='${x}'?null:'${x}';renderAS()">${x}</button>`).join('')}</div><label>Commentaar</label><textarea id="asov" placeholder="Bv. container ophalen, materiaal afhalen bij de leverancier…" oninput="AS.ovn=this.value">${esc(AS.ovn||'')}</textarea>`;
   const tom=(()=>{const d=new Date(Date.now()+864e5);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();
   if(k==='bv')body=`<div class="mut" style="margin-top:10px">Een betonvak zonder opdracht: enkel een foto en de locatie, bv. om iets vast te leggen.</div>`;
   const uren=k&&k!=='bv'?`<label>Geschatte tijd</label><div class="chips">${[1,2,3,4,5,6,7,8].map(u=>`<button class="chip ${AS.uren===u?'on':''}" onclick="AS.uren=AS.uren===${u}?null:${u};renderAS()">${u} u</button>`).join('')}</div>`:'';
@@ -1043,6 +1046,7 @@ async function doAS(gal,nofoto,plan){
     else if(k==='kz')it={...base,taak:'Krimpzagen',zagen:true,zaagType:'krimp'};
     else if(k==='bv')it={...base,taak:null,zagen:false};
     else if(k==='ws')it={...base,taak:'Signalisatie',actie:st.wa==='weghalen'?'weghalen':'plaatsen',zagen:false};
+    else if(k==='ov')it={...base,taak:'Overige',actie:st.ova&&st.ova!=='Andere'?st.ova.toLowerCase():null,nota:(st.ovn||'').trim(),zagen:false};
     else it={...base,taak:'Boren',foto:NOFOTO,zagen:false};
     await putItem(it);fillAdres(it);
     if(k==='vg'&&st.sw){const w=sigWegItem(it);await putItem(w);fillAdres(w)}
@@ -1164,6 +1168,10 @@ async function eiProj(id){const v=RAW.items.find(x=>x.id===id),p=v&&proj(v.pid);
   eiSet(id,pl,'Locatie van project gebruikt')}
 async function delItem(id){const it0=RAW.items.find(i=>i.id===id),kids=it0&&it0.taak==='Boren'?RAW.items.filter(i=>i.kind==='core'&&i.bron===id):[];if(await ask(kids.length?`Deze boorsessie en ${kids.length} boorkern${kids.length>1?'en':''} verwijderen?`:'Dit item verwijderen?')){const it=it0;if(it)await delFotoFiles([it.foto,it.foto2,...kids.flatMap(k=>[k.foto,k.foto2])]);kids.forEach(k=>delDoc('items/'+k.id));delDoc('items/'+id)}}
 
+/* Overige opdrachten (ophalen, afhalen, ...) */
+function pOverig(p){const U=isUitv(),L=p.overig||[];
+  return L.length?L.map(v=>`<div class="card k-ov ${v.gedaan?'done':''}"><div class="row">${String(v.foto||'').startsWith('data:image/svg')?'':`<img class="thumb" src="${v.foto}" data-lb data-cap="Overige">`}<div class="col">${gedaanBadge(p,v)}${taskBadges(v)}${adresHtml(v)}<div class="mut">${fmt(v.tijd)}${v.door?` · <span data-uid="${esc(v.door)}">…</span>`:''}</div></div></div>${noteBox(v)}${pPlanRow(v)}
+    <div class="row" style="margin-top:8px">${v.lat==null&&!U?`<button class="btn sec sm col" onclick="setLoc('${v.id}')">📍 Locatie invullen</button>`:'<span class="col"></span>'}${U?'':`<button class="btn sec sm" onclick="editItem('${v.id}')" aria-label="Aanpassen">✎</button><button class="btn danger sm" onclick="delItem('${v.id}')">🗑</button>`}</div></div>`).join(''):'<div class="empty">Nog geen overige opdrachten.</div>'}
 /* Signalisatie-project */
 function sigOpdrHtml(p){
   const U=isUitv(),L=p.sigop||[];
@@ -1336,8 +1344,8 @@ async function reportPdfGo(pid,sel){
   const who=id=>names[id]||'';
   const adr=i=>i.adres||(i.lat!=null?`${(+i.lat).toFixed(5)}, ${(+i.lng).toFixed(5)}`:'');
   const status=v=>v.gedaan?'Gedaan'+(v.klaarOp?' '+fmt(v.klaarOp):'')+(who(v.klaarDoor)?' door '+who(v.klaarDoor):'')+(v.klaarNota?' - Commentaar: '+v.klaarNota:''):'Open';
-  const soort=v=>v.taak==='Signalisatie'?'Signalisatie '+(v.actie||'plaatsen'):v.taak==='Boren'?'Boorsessie':v.taak==='Zagen'?'Zagen'+(v.zaagType==='breed'?' (breed)':''):v.taak==='Krimpzagen'?'Krimpzagen':(v.taak||'Betonvak');
-  const zaag=v=>v.taak==='Signalisatie'||v.taak==='Boren'?'':v.zagen===false?'Niet zagen':(v.zaagType==='breed'?'Breed zagen':v.zaagType==='krimp'?'Krimpzagen':'Normaal zagen')+(v.gezaagd?' - gezaagd':' - nog te zagen');
+  const soort=v=>v.taak==='Overige'?'Overige'+(v.actie?' - '+v.actie:''):v.taak==='Signalisatie'?'Signalisatie '+(v.actie||'plaatsen'):v.taak==='Boren'?'Boorsessie':v.taak==='Zagen'?'Zagen'+(v.zaagType==='breed'?' (breed)':''):v.taak==='Krimpzagen'?'Krimpzagen':(v.taak||'Betonvak');
+  const zaag=v=>v.taak==='Signalisatie'||v.taak==='Boren'||v.taak==='Overige'?'':v.zagen===false?'Niet zagen':(v.zaagType==='breed'?'Breed zagen':v.zaagType==='krimp'?'Krimpzagen':'Normaal zagen')+(v.gezaagd?' - gezaagd':' - nog te zagen');
   const sec=n=>{need(48);y+=3;font(12.5,true);col(INK);doc.text(t(n),M,y);doc.setDrawColor(...ACC);doc.setLineWidth(1);doc.line(M,y+2.2,M+18,y+2.2);y+=9};
   // Titel + gegevens
   head();
