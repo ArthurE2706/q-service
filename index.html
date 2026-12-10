@@ -436,7 +436,7 @@ let DRAFT=null;
 const VOEG=['Wegdek','Greppel','Zandcement','Asfalt (KWS)','Andere'];
 const fmtDay=d=>new Date(d+'T12:00').toLocaleDateString('nl-BE',{weekday:'short',day:'2-digit',month:'2-digit'});
 const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-const taskBadges=v=>`${v.spoed?'<span class="badge r">🔥 Spoed</span> ':''}<span class="badge ${v.taak==='Signalisatie'?'ks':v.taak==='Boren'?'kb':'kv'}">${esc(v.taak)}${v.taak==='Signalisatie'&&v.actie?' '+v.actie:''}</span>${v.voeg?` <span class="badge b">${esc(v.voeg)}</span>`:''}${v.lengte?` <span class="badge b">${esc(v.lengte)} m</span>`:''}${v.gepland?' '+dayBadge(v):''}`;
+const taskBadges=v=>`${v.spoed?'<span class="badge r">🔥 Spoed</span> ':''}${v.uren?`<span class="badge n">⏱ ${v.uren} u</span> `:''}<span class="badge ${v.taak==='Signalisatie'?'ks':v.taak==='Boren'?'kb':'kv'}">${esc(v.taak)}${v.taak==='Signalisatie'&&v.actie?' '+v.actie:''}</span>${v.voeg?` <span class="badge b">${esc(v.voeg)}</span>`:''}${v.lengte?` <span class="badge b">${esc(v.lengte)} m</span>`:''}${v.gepland?' '+dayBadge(v):''}`;
 const dayDiff=d=>Math.round((new Date(d+'T12:00')-new Date(todayISO()+'T12:00'))/864e5);
 const dayCls=v=>{if(!v.gepland||v.gedaan)return '';const n=dayDiff(v.gepland);return n<=0?'d-rood':n<=2?'d-oranje':''};
 const dayBadge=v=>{const n=dayDiff(v.gepland),c=v.gedaan?'g':n<=0?'r':n<=2?'d-or':'g';return `<span class="badge ${c}">📅 ${n===0&&!v.gedaan?'Vandaag':n===1&&!v.gedaan?'Morgen':fmtDay(v.gepland)}${n<0&&!v.gedaan?' · te laat':''}</span>`};
@@ -673,7 +673,7 @@ function vPlanning(){
   [...new Set(open.filter(x=>x.d&&x.d>=t).map(x=>x.d))].forEach(d=>G.push([d===t?'Vandaag · '+fmtDay(d):d===isoPlus(1)?'Morgen · '+fmtDay(d):fmtDay(d),open.filter(x=>x.d===d),d===t?'r':d<=isoPlus(2)?'d-or':'g',d]));
   const nd=open.filter(x=>!x.d);if(nd.length)G.push(['Zonder datum',nd,'n','nd']);
   if(!G.length)return h+`<div class="empty">${other?'Deze planning is leeg.':'Je planning is leeg.'}</div>`;
-  return h+G.map(([tl,l,c,key])=>`<h2 style="margin-top:18px"><span class="badge ${c}" style="font-size:13px">${tl}</span> <span class="mut">${l.length}</span></h2>`+dayList(l,key,true)).join('');
+  return h+G.map(([tl,l,c,key])=>`<h2 style="margin-top:18px"><span class="badge ${c}" style="font-size:13px">${tl}</span> <span class="mut">${l.length}${(()=>{const u=l.filter(x=>!x.done).reduce((a,x)=>a+urenVan(x.i),0);return key!=='nd'&&key!=='late'?` · <b style="color:${u>MAXUUR?'var(--rd)':'inherit'}">${u} / ${MAXUUR} u</b>`:''})()}</span></h2>`+dayList(l,key,true)).join('');
 }
 function ordBtns(o){return o?`<div style="display:flex;flex-direction:column;gap:4px;margin-left:6px"><button class="btn sec sm" style="padding:4px 10px" ${o.n===0?'disabled':''} onclick="planMoveUp('${o.key}',${o.n},-1)" aria-label="Hoger">▲</button><button class="btn sec sm" style="padding:4px 10px" ${o.n===o.len-1?'disabled':''} onclick="planMoveUp('${o.key}',${o.n},1)" aria-label="Lager">▼</button></div>`:''}
 function planCard(x,o){const i=x.i,num=o?`<div class="num" style="margin-right:4px">${o.n+1}</div>`:'';
@@ -689,16 +689,17 @@ let ASG=null;
 function toewijzen(id){const v=RAW.items.find(x=>x.id===id);if(!v)return;const g=V.plw&&V.plw!=='mij'?V.plw:(roster().find(x=>x.role==='uitvoerder')||{}).k||'';ASG={id,k:g,d:v.gepland||todayISO()};asgRender()}
 function asgRender(){const v=RAW.items.find(x=>x.id===ASG.id),p=v&&proj(v.pid),R=roster();
   modal(`<h3 style="margin-top:0">Opdracht toewijzen</h3><div class="mut">${esc(v.taak||'')}${v.actie?' '+esc(v.actie):''} · ${esc(p?p.naam:'')}</div>
-  <label>Aan wie?</label>${R.length?`<div class="chips">${R.map(g=>`<button class="chip ${ASG.k===g.k?'on':''}" onclick="ASG.k='${esc(g.k)}';asgRender()">${esc(g.naam)}</button>`).join('')}</div>`:'<div class="mut">Nog geen gebruikers gevonden. (Heb je planning2.sql uitgevoerd?)</div>'}
+  <label>Aan wie?</label>${R.length?`<div class="chips">${R.map(g=>{const u=dagItems(g.ids,g.naam,ASG.d,ASG.id).reduce((a,i)=>a+urenVan(i),0);return `<button class="chip ${ASG.k===g.k?'on':''}" onclick="ASG.k='${esc(g.k)}';asgRender()">${esc(g.naam)}${u?` <span style="opacity:.7;color:${u>=MAXUUR?'#c92a2a':'inherit'}">· ${u} u</span>`:''}</button>`}).join('')}</div>`:'<div class="mut">Nog geen gebruikers gevonden. (Heb je planning2.sql uitgevoerd?)</div>'}
   <label>Wanneer?</label>${dagChips(ASG.d,'asgDag')}
   <div class="row" style="margin-top:16px"><button class="btn sec col" onclick="closeModal()">Annuleer</button><button class="btn col" onclick="asgGo()" ${ASG.k?'':'disabled'}>Toewijzen</button></div>`)}
 function asgDag(d){ASG.d=d;asgRender()}
 /* Hoeveel staat er al op een dag in iemands planning */
-const MAXDAG=6;
-function dagAantal(ids,naam,d,skip){const n=(naam||'').trim().toLowerCase(),is=(id,nm)=>ids.includes(id)||(!!n&&(nm||'').trim().toLowerCase()===n);
-  return RAW.items.filter(i=>i.id!==skip&&!i.gedaan&&((i.kind==='vak'&&i.genomen&&i.gepland===d&&is(i.genomen,i.genomenNaam))||(i.kind==='plan'&&i.datum===d&&is(i.voor||i.door,i.voorNaam||i.doorNaam)))).length}
-async function volCheck(ids,naam,d,skip,wie){const n=dagAantal(ids,naam,d,skip);if(n<MAXDAG)return true;
-  return ask(`${wie==='Je'?'Je hebt':wie+' heeft'} al ${n} opdrachten op ${fmtDay(d)}. Ben je zeker dat dit nog uitgevoerd kan worden op die dag?`,'Ja, toch inplannen')}
+const MAXUUR=8,urenVan=i=>+i.uren||1;
+function dagItems(ids,naam,d,skip){const n=(naam||'').trim().toLowerCase(),is=(id,nm)=>ids.includes(id)||(!!n&&(nm||'').trim().toLowerCase()===n);
+  return RAW.items.filter(i=>i.id!==skip&&!i.gedaan&&((i.kind==='vak'&&i.genomen&&i.gepland===d&&is(i.genomen,i.genomenNaam))||(i.kind==='plan'&&i.datum===d&&is(i.voor||i.door,i.voorNaam||i.doorNaam))))}
+async function volCheck(ids,naam,d,skip,wie){const L=dagItems(ids,naam,d,skip),u=L.reduce((a,i)=>a+urenVan(i),0),v=RAW.items.find(x=>x.id===skip),nu=v?urenVan(v):1;if(u+nu<=MAXUUR)return true;
+  const zonder=L.filter(i=>!i.uren).length;
+  return ask(`${wie==='Je'?'Je hebt':wie+' heeft'} al ${u} u ingepland op ${fmtDay(d)} (${L.length} opdracht${L.length===1?'':'en'}${zonder?`, waarvan ${zonder} zonder geschatte tijd, geteld als 1 u`:''}). Met deze opdracht (${nu} u${v&&v.uren?'':', geschat 1 u'}) wordt dat ${u+nu} u, meer dan ${MAXUUR} u. Ben je zeker dat dit nog uitgevoerd kan worden op die dag?`,'Ja, toch inplannen')}
 function opdrTekst(v,d,kop){const p=proj(v.pid),a=v.adres||(v.lat!=null?`${(+v.lat).toFixed(5)}, ${(+v.lng).toFixed(5)}`:''),m=mapsPin(v),zt=v.taak&&!noSaw(v)?(v.zaagType==='breed'?' (breed zagen)':v.zaagType==='krimp'?' (krimpzagen)':' (zagen)'):'';
   return `*${kop}${d?' - '+fmtDay(d):''}*\nProject: ${p?p.naam:''}\nOpdracht: ${v.taak||''}${v.actie?' '+v.actie:''}${zt}${v.spoed?' - SPOED':''}\n${a?'Adres: '+a+'\n':''}${v.nota?'Commentaar: '+v.nota+'\n':''}Ingepland door ${myName()||'werfleider'}\n${m?'Maps: '+m+'\n':''}App: ${appLink()}`}
 async function asgGo(){const g=roster().find(x=>x.k===ASG.k);if(!g)return;const d=/^\d{4}-\d{2}-\d{2}$/.test(ASG.d)?ASG.d:todayISO();const id=ASG.id;closeModal();
@@ -707,8 +708,9 @@ async function asgGo(){const g=roster().find(x=>x.k===ASG.k);if(!g)return;const 
   const v=RAW.items.find(x=>x.id===id);if(!v)return;let tel='';for(const i of [...g.ids].reverse()){tel=await telOf(i);if(tel)break}
   const txt=opdrTekst(v,d,'Nieuwe opdracht voor jou');
   modal(`<h3 style="margin-top:0">Toegewezen aan ${esc(g.naam)}</h3><div class="mut">${esc(g.naam)} krijgt een melding in de app. Stuur ook een WhatsApp met de opdracht en het commentaar:</div><textarea readonly style="min-height:150px;margin-top:10px">${esc(txt.replace(/\*/g,''))}</textarea>${tel?`<div class="mut">Naar ${esc(fmtTel(tel))}</div>`:'<div class="mut">Geen telefoonnummer bekend: je kiest in WhatsApp zelf de ontvanger.</div>'}<a class="btn wa big" style="margin-top:10px" target="_blank" rel="noopener" href="https://wa.me/${tel||''}?text=${encodeURIComponent(txt)}" onclick="setTimeout(closeModal,300)">WhatsApp sturen</a><button class="btn sec big" style="margin-top:8px" onclick="closeModal()">Niet nodig</button>`)}
-function assignPick(){const L=openTasks().filter(x=>!x.v.genomen).sort((a,b)=>String(a.v.gepland||'9999').localeCompare(String(b.v.gepland||'9999')));
-  modal(`<h3 style="margin-top:0">Welke opdracht?</h3>${L.length?`<div style="max-height:60vh;overflow:auto">${L.map(({p,v})=>`<button class="btn sec" style="width:100%;justify-content:flex-start;text-align:left;margin-bottom:6px;flex-wrap:wrap;gap:6px" onclick="toewijzen('${v.id}')"><b>${esc(p.naam)}</b> ${taskBadges(v)}</button>`).join('')}</div>`:'<div class="empty">Geen open opdrachten die nog niet ingepland zijn.</div>'}<button class="btn sec big" style="margin-top:10px" onclick="closeModal()">Sluiten</button>`)}
+function assignPick(){V.apq=V.apq||'';modal(`<h3 style="margin-top:0">Welke opdracht?</h3><input type="search" id="apq" placeholder="🔍 Zoek op project, adres, soort of commentaar" value="${esc(V.apq)}" oninput="V.apq=this.value;$('#apl').innerHTML=apList()" style="margin-bottom:10px"><div id="apl" style="max-height:58vh;overflow:auto">${apList()}</div><button class="btn sec big" style="margin-top:10px" onclick="closeModal()">Sluiten</button>`);setTimeout(()=>{const i=$('#apq');i&&i.focus()},80)}
+function apList(){const q=(V.apq||'').trim().toLowerCase();const L=openTasks().filter(x=>!x.v.genomen&&!x.v.gedaan).filter(({p,v})=>!q||(p.naam+' '+(v.adres||'')+' '+(v.taak||'')+' '+(v.actie||'')+' '+(v.nota||'')).toLowerCase().includes(q)).sort((a,b)=>(!!b.v.spoed-!!a.v.spoed)||String(a.v.gepland||'9999').localeCompare(String(b.v.gepland||'9999')));
+  return L.length?L.map(({p,v})=>`<button class="btn sec" style="width:100%;justify-content:flex-start;text-align:left;margin-bottom:6px;flex-wrap:wrap;gap:6px" onclick="toewijzen('${v.id}')"><b>${esc(p.naam)}</b> ${taskBadges(v)}${v.gepland?`<span class="badge n">${fmtDay(v.gepland)}</span>`:''}${v.nota?`<span class="mut" style="width:100%;font-weight:400">${esc(v.nota)}</span>`:''}</button>`).join(''):`<div class="empty">${q?'Geen opdrachten gevonden.':'Geen open opdrachten die nog niet ingepland zijn.'}</div>`}
 /* Dashboard van de uitvoerder: planning van de dag + alle opdrachten */
 function vHome(){
   const d=V.hd||todayISO(),t=todayISO(),L=myPlan(true),day=L.filter(x=>x.d===d),late=d===t?L.filter(x=>x.d&&x.d<t&&!x.done):[];
@@ -978,6 +980,7 @@ function renderAS(){
   if(k==='ws')body=`<label>Wat moet er gebeuren?</label><div class="chips"><button class="chip ${AS.wa==='plaatsen'?'on':''}" onclick="AS.wa='plaatsen';renderAS()">Plaatsen</button><button class="chip ${AS.wa==='weghalen'?'on':''}" onclick="AS.wa='weghalen';renderAS()">Ophalen / weghalen</button></div>`;
   const tom=(()=>{const d=new Date(Date.now()+864e5);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();
   if(k==='bv')body=`<div class="mut" style="margin-top:10px">Een betonvak zonder opdracht: enkel een foto en de locatie, bv. om iets vast te leggen.</div>`;
+  const uren=k&&k!=='bv'?`<label>Geschatte tijd</label><div class="chips">${[1,2,3,4,5,6,7,8].map(u=>`<button class="chip ${AS.uren===u?'on':''}" onclick="AS.uren=AS.uren===${u}?null:${u};renderAS()">${u} u</button>`).join('')}</div>`:'';
   const dag=k&&k!=='bv'?`<label>Wanneer uitvoeren?</label><div class="chips" style="align-items:center"><button class="chip ${AS.dag===todayISO()?'on':''}" onclick="AS.dag=todayISO();renderAS()">Vandaag</button><button class="chip ${AS.dag===tom?'on':''}" onclick="AS.dag='${tom}';renderAS()">Morgen</button><button class="chip ${!AS.dag?'on':''}" onclick="AS.dag=null;renderAS()">Nog geen datum</button><input type="date" id="asd" value="${AS.dag||''}" onchange="AS.dag=this.value||null;renderAS()" style="width:auto;flex:1;min-width:150px;padding:9px 12px"></div>${AS.dag?'':'<div class="mut" style="margin-top:-4px">Je kan de datum later kiezen bij de opdracht of in de planning.</div>'}`:'';
   const lm=AS.adrMode?'adres':AS.useProj?'proj':'foto';
   const loc=k?`<label>Locatie</label><div class="chips"><button class="chip ${lm==='foto'?'on':''}" onclick="AS.useProj=false;AS.adrMode=false;renderAS()">${k==='bo'?'Waar ik sta':'Van de foto / waar ik sta'}</button><button class="chip ${lm==='proj'?'on':''}" onclick="AS.useProj=true;AS.adrMode=false;renderAS()">Locatie van project gebruiken</button><button class="chip ${lm==='adres'?'on':''}" onclick="AS.adrMode=true;AS.useProj=false;renderAS();setTimeout(()=>$('#aq')&&$('#aq').focus(),50)">📍 Adres zoeken</button></div>
@@ -989,7 +992,7 @@ function renderAS(){
   <label style="margin-top:0">Wat wil je toevoegen?</label>
   <div class="chips">${ASOPT.map(([x,l])=>`<button class="chip ${k===x?'on':''}" onclick="asPick('${x}')">${l}</button>`).join('')}</div>
   <div class="row" style="margin-top:2px;align-items:center"><div class="mut col">Elke keuze wordt een aparte opdracht in dit project.</div><button class="btn sec sm ${k==='bv'?'on':''}" style="${k==='bv'?'background:#0b0b0c;color:var(--or);border-color:#0b0b0c;':''}padding:6px 10px;font-size:13px" onclick="asPick('bv')">＋ Betonvak</button></div>
-  ${body}${dag}${loc}${foto}
+  ${body}${uren}${dag}${loc}${foto}
   <button class="btn sec big" style="margin-top:8px" onclick="closeModal()">Annuleer</button>`);
   wireAdrQ();
 }
@@ -1022,7 +1025,7 @@ async function doAS(gal,nofoto,plan){
   const k=st.k;
   for(const f of fs){
     const g=(uL&&pl)?pl:(f.gps||fb),foto=await storeFoto(f.d);
-    const base={id:uid(),pid:st.pid,foto,nota:'',lat:g?g.lat:null,lng:g?g.lng:null,adres:g?g.adres||null:null,tijd:f.tijd||Date.now(),door:AUTH.id,kind:'vak',gedaan:false,aangevraagd:Date.now(),spoed:!!(p&&p.spoed),gepland:st.k!=='bv'&&/^\d{4}-\d{2}-\d{2}$/.test(st.dag||'')?st.dag:null};
+    const base={id:uid(),pid:st.pid,foto,nota:'',lat:g?g.lat:null,lng:g?g.lng:null,adres:g?g.adres||null:null,tijd:f.tijd||Date.now(),door:AUTH.id,kind:'vak',gedaan:false,aangevraagd:Date.now(),spoed:!!(p&&p.spoed),gepland:st.k!=='bv'&&/^\d{4}-\d{2}-\d{2}$/.test(st.dag||'')?st.dag:null,uren:st.k!=='bv'&&st.uren?st.uren:null};
     if(planUrl){base.plan=planUrl;base.planNaam=planNaam}
     let it;
     if(k==='vg')it={...base,taak:'Voegvullen',zagen:st.zagen!=='nee',zaagType:st.zagen==='nee'?null:st.zagen};
@@ -1129,7 +1132,7 @@ function editItem(id){
   <label>Foto</label><div class="row" style="align-items:center"><img class="thumb" src="${v.foto}" ${nf?'':'data-lb'}><div class="col"><button class="btn sec sm" style="width:100%" onclick="eiFoto('${id}',false)">📷 ${nf?'Foto toevoegen':'Nieuwe foto'}</button><button class="btn sec sm" style="width:100%;margin-top:6px" onclick="eiFoto('${id}',true)">🖼 Uit galerij</button></div></div>
   ${sig?`<label>Plan</label><div class="row" style="align-items:center">${v.plan?`<a class="btn sec sm col" target="_blank" rel="noopener" href="${esc(v.plan==='foto'?v.foto:v.plan)}">📄 Bekijken</a>`:'<span class="mut col">Nog geen plan</span>'}<button class="btn sec sm" onclick="eiPlan('${id}')">${v.plan?'Vervangen':'📄 Plan uploaden'}</button></div>
   <label>Wat moet er gebeuren?</label><div class="chips"><button class="chip ${v.actie!=='weghalen'?'on':''}" onclick="eiSet('${id}',{actie:'plaatsen'})">Plaatsen</button><button class="chip ${v.actie==='weghalen'?'on':''}" onclick="eiSet('${id}',{actie:'weghalen'})">Ophalen / weghalen</button></div>`:''}
-  ${v.taak&&v.taak!=='Boren'?`<label>Uitvoeren op</label><div class="chips" style="align-items:center"><button class="chip ${v.gepland===todayISO()?'on':''}" onclick="eiSet('${id}',{gepland:todayISO()})">Vandaag</button><button class="chip ${v.gepland===isoPlus(1)?'on':''}" onclick="eiSet('${id}',{gepland:isoPlus(1)})">Morgen</button><button class="chip ${v.gepland?'':'on'}" onclick="eiSet('${id}',{gepland:null})">Nog geen datum</button></div><input type="date" value="${v.gepland||''}" onchange="eiSet('${id}',{gepland:/^\\d{4}-\\d{2}-\\d{2}$/.test(this.value)?this.value:null})" style="width:100%;min-height:48px">${v.gepland?'':'<div class="mut" style="margin-top:4px">Tik op Vandaag, Morgen of kies een dag in het veld.</div>'}`:''}
+  ${v.taak&&v.taak!=='Boren'?`<label>Uitvoeren op</label><div class="chips" style="align-items:center"><button class="chip ${v.gepland===todayISO()?'on':''}" onclick="eiSet('${id}',{gepland:todayISO()})">Vandaag</button><button class="chip ${v.gepland===isoPlus(1)?'on':''}" onclick="eiSet('${id}',{gepland:isoPlus(1)})">Morgen</button><button class="chip ${v.gepland?'':'on'}" onclick="eiSet('${id}',{gepland:null})">Nog geen datum</button></div><input type="date" value="${v.gepland||''}" onchange="eiSet('${id}',{gepland:/^\\d{4}-\\d{2}-\\d{2}$/.test(this.value)?this.value:null})" style="width:100%;min-height:48px">${v.gepland?'':'<div class="mut" style="margin-top:4px">Tik op Vandaag, Morgen of kies een dag in het veld.</div>'}<label>Geschatte tijd</label><div class="chips">${[1,2,3,4,5,6,7,8].map(u=>`<button class="chip ${v.uren===u?'on':''}" onclick="eiSet('${id}',{uren:${v.uren===u?'null':u}})">${u} u</button>`).join('')}</div>`:''}
   <label>Locatie</label><div class="mut" style="font-size:15px;color:var(--ink)">📍 ${v.adres?esc(v.adres):v.lat!=null?(+v.lat).toFixed(5)+', '+(+v.lng).toFixed(5):'Geen locatie'}</div>
   <div class="chips" style="margin-top:8px"><button class="chip" onclick="eiHere('${id}')">📍 Waar ik sta</button>${p&&(p.lat!=null||p.naam)?`<button class="chip" onclick="eiProj('${id}')">Locatie van project</button>`:''}</div>
   <input type="text" id="eiq" placeholder="Of zoek een adres: straat en huisnummer, gemeente" autocomplete="off"><div id="eis" style="margin-top:6px"></div>
