@@ -994,7 +994,7 @@ function renderAS(){
   if(k==='kz')body=`<div class="mut" style="margin-top:10px">Krimpvoegen zagen in het beton.</div>`;
   if(k==='zg')body=`<label>Hoe moet er gezaagd worden?</label><div class="chips"><button class="chip ${AS.zt!=='breed'?'on':''}" onclick="AS.zt='normaal';renderAS()">Normaal zagen</button><button class="chip ${AS.zt==='breed'?'on':''}" onclick="AS.zt='breed';renderAS()">Breed zagen</button></div>`;
   if(k==='ws')body=`<label>Wat moet er gebeuren?</label><div class="chips"><button class="chip ${AS.wa==='plaatsen'?'on':''}" onclick="AS.wa='plaatsen';renderAS()">Plaatsen</button><button class="chip ${AS.wa==='weghalen'?'on':''}" onclick="AS.wa='weghalen';renderAS()">Ophalen / weghalen</button></div>`;
-  if(k==='ov')body=`<label>Wat moet er gebeuren?</label><div class="chips">${['Ophalen','Afhalen','Andere'].map(x=>`<button class="chip ${AS.ova===x?'on':''}" onclick="AS.ova=AS.ova==='${x}'?null:'${x}';renderAS()">${x}</button>`).join('')}</div><label>Commentaar</label><textarea id="asov" placeholder="Bv. container ophalen, materiaal afhalen bij de leverancier…" oninput="AS.ovn=this.value">${esc(AS.ovn||'')}</textarea>`;
+  if(k==='ov')body=`<label>Wat moet er gebeuren?</label><div class="chips">${['Ophalen','Afhalen','Andere'].map(x=>`<button class="chip ${AS.ova===x?'on':''}" onclick="AS.ova=AS.ova==='${x}'?null:'${x}';renderAS()">${x}</button>`).join('')}</div>`;
   const tom=(()=>{const d=new Date(Date.now()+864e5);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();
   if(k==='bv')body=`<div class="mut" style="margin-top:10px">Een betonvak zonder opdracht: enkel een foto en de locatie, bv. om iets vast te leggen.</div>`;
   const uren=k&&k!=='bv'?`<label>Geschatte tijd</label><div class="chips">${[1,2,3,4,5,6,7,8].map(u=>`<button class="chip ${AS.uren===u?'on':''}" onclick="AS.uren=AS.uren===${u}?null:${u};renderAS()">${u} u</button>`).join('')}</div>`:'';
@@ -1009,7 +1009,7 @@ function renderAS(){
   <label style="margin-top:0">Wat wil je toevoegen?</label>
   <div class="chips">${ASOPT.map(([x,l])=>`<button class="chip ${k===x?'on':''}" onclick="asPick('${x}')">${l}</button>`).join('')}</div>
   <div class="row" style="margin-top:2px;align-items:center"><div class="mut col">Elke keuze wordt een aparte opdracht in dit project.</div><button class="btn sec sm ${k==='bv'?'on':''}" style="${k==='bv'?'background:#0b0b0c;color:var(--or);border-color:#0b0b0c;':''}padding:6px 10px;font-size:13px" onclick="asPick('bv')">＋ Betonvak</button></div>
-  ${body}${uren}${dag}${loc}${foto}
+  ${body}${k?`<label>Opmerking <span style="font-weight:400">(niet verplicht)</span></label><textarea id="asn" placeholder="${k==='ov'?'Bv. container ophalen, materiaal afhalen bij de leverancier…':'Bv. let op kabels, sleutel bij de buren, enkel voormiddag…'}" oninput="AS.nota=this.value" style="min-height:70px">${esc(AS.nota||'')}</textarea>`:''}${uren}${dag}${loc}${foto}
   <button class="btn sec big" style="margin-top:8px" onclick="closeModal()">Annuleer</button>`);
   wireAdrQ();
 }
@@ -1042,7 +1042,7 @@ async function doAS(gal,nofoto,plan){
   const k=st.k;
   for(const f of fs){
     const g=(uL&&pl)?pl:(f.gps||fb),foto=await storeFoto(f.d);
-    const base={id:uid(),pid:st.pid,foto,nota:'',lat:g?g.lat:null,lng:g?g.lng:null,adres:g?g.adres||null:null,tijd:f.tijd||Date.now(),door:AUTH.id,kind:'vak',gedaan:false,aangevraagd:Date.now(),spoed:!!(p&&p.spoed),gepland:st.k!=='bv'&&/^\d{4}-\d{2}-\d{2}$/.test(st.dag||'')?st.dag:null,uren:st.k!=='bv'&&st.uren?st.uren:null};
+    const base={id:uid(),pid:st.pid,foto,nota:(st.nota||'').trim(),lat:g?g.lat:null,lng:g?g.lng:null,adres:g?g.adres||null:null,tijd:f.tijd||Date.now(),door:AUTH.id,kind:'vak',gedaan:false,aangevraagd:Date.now(),spoed:!!(p&&p.spoed),gepland:st.k!=='bv'&&/^\d{4}-\d{2}-\d{2}$/.test(st.dag||'')?st.dag:null,uren:st.k!=='bv'&&st.uren?st.uren:null};
     if(planUrl){base.plan=planUrl;base.planNaam=planNaam}
     let it;
     if(k==='vg')it={...base,taak:'Voegvullen',zagen:st.zagen!=='nee',zaagType:st.zagen==='nee'?null:st.zagen};
@@ -1050,7 +1050,7 @@ async function doAS(gal,nofoto,plan){
     else if(k==='kz')it={...base,taak:'Krimpzagen',zagen:true,zaagType:'krimp'};
     else if(k==='bv')it={...base,taak:null,zagen:false};
     else if(k==='ws')it={...base,taak:'Signalisatie',actie:st.wa==='weghalen'?'weghalen':'plaatsen',zagen:false};
-    else if(k==='ov')it={...base,taak:'Overige',actie:st.ova&&st.ova!=='Andere'?st.ova.toLowerCase():null,nota:(st.ovn||'').trim(),zagen:false};
+    else if(k==='ov')it={...base,taak:'Overige',actie:st.ova&&st.ova!=='Andere'?st.ova.toLowerCase():null,zagen:false};
     else it={...base,taak:'Boren',foto:NOFOTO,zagen:false};
     await putItem(it);fillAdres(it);
     if(k==='vg'&&st.sw){const w=sigWegItem(it);await putItem(w);fillAdres(w)}
