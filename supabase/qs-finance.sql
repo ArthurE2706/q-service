@@ -2,6 +2,41 @@
 -- Prerequisite: existing schema / alles.sql, including public.is_leiding().
 -- Apply in Supabase SQL Editor on the intended database after backup.
 begin;
+-- Existing installations may have items.id without a primary/unique key.
+-- PostgreSQL requires a non-partial, immediate unique index for a foreign key.
+-- Never delete or rewrite existing items to make the migration succeed.
+do $
+declare
+  item_id_att smallint;
+begin
+  select attnum into item_id_att
+  from pg_catalog.pg_attribute
+  where attrelid = 'public.items'::regclass
+    and attname = 'id' and not attisdropped;
+
+  if item_id_att is null then
+    raise exception 'Q Service: public.items.id ontbreekt; controleer het databaseschema.';
+  end if;
+
+  if not exists (
+    select 1
+    from pg_catalog.pg_index i
+    where i.indrelid = 'public.items'::regclass
+      and i.indisunique and i.indisvalid and i.indisready and i.indimmediate
+      and i.indpred is null and i.indexprs is null
+      and i.indnkeyatts = 1 and i.indkey[0] = item_id_att
+  ) then
+    if exists (select 1 from public.items where id is null) then
+      raise exception 'Q Service: items.id bevat NULL-waarden. Migratie gestopt zonder gegevens te wijzigen.';
+    end if;
+    if exists (select 1 from public.items group by id having count(*) > 1) then
+      raise exception 'Q Service: items.id bevat dubbele waarden. Migratie gestopt zonder gegevens te wijzigen.';
+    end if;
+    -- The unique index also checks for duplicates created by concurrent writes.
+    create unique index qs_items_id_unique on public.items (id);
+  end if;
+end $;
+
 create table if not exists public.qs_costs (
   item_id text primary key references public.items(id) on delete cascade,
   materiaal numeric(12,2) check (materiaal >= 0 and materiaal <= 999999999),
