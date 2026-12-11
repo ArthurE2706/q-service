@@ -1,0 +1,3 @@
+# 1.6 — Capaciteitsbeheer
+
+Per persoon/datum 0–24 beschikbare uren, standaard 8. Weekbord, daglijst, toewijzingswaarschuwingen gebruiken de ingestelde norm. Machinekenmerk signaleert mogelijke dubbele inzet per dag (geen exacte uur-overlap). Geen machine-inventaris, reistijden, harde serverlimiet of automatische optimalisatie. Vier modelcontroles en 22 eerdere modelcontroles geslaagd in geïsoleerde JS-runtime; echte database en browser niet getest. Geen SQL-migratie.
