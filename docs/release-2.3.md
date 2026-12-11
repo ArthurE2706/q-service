@@ -1,0 +1,3 @@
+# 2.3 — Zagen en opdrachtkaarten
+
+Nieuwe zaagopdrachten gebruiken dezelfde zone-engine als Voegvullen, met normaal/breed/krimp, beton/asfalt/klinkers/kasseien/overige, markering, optionele geschatte en werkelijke meters/diepte, signalisatie, tijdregistratie en opdrachtdossier. Krimpzagen verdwijnt uit aanmaakmenu; bestaande opdrachten blijven ongewijzigd. Zelfde rol-, opslag- en concurrencybeperkingen als 2.2. Professionele kaarten in opdrachtlijst en agenda: rustige rand, status, typografie, metriekblokken en compacte bediening. Geen SQL. PDF/route per zone nog niet uitgebreid. Browser/DB niet getest. Gesimuleerde tests: {"testTypeMenu":11,"testDossier":20,"testVoegGroup":26,"testVoegEdit":9,"saw":17}.

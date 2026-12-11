@@ -9,7 +9,7 @@ function testTypeMenu(html){
  ${code}
  let n=0;const assert=(ok,m)=>{if(!ok)throw Error(m);n++};
  renderAS();assert(out.includes('Opdracht toevoegen')&&out.includes('as-type-list'),'menu first');
- const keys=[...out.matchAll(/onclick="asPick\\('([^']+)'\\)"/g)].map(m=>m[1]);assert(keys.join(',')==='vg,zg,kz,ws,bo,ov,bv','all choices and order');
+ const keys=[...out.matchAll(/onclick="asPick\\('([^']+)'\\)"/g)].map(m=>m[1]);assert(keys.join(',')==='vg,zg,ws,bo,ov,bv','all choices and order');
  assert(!out.includes('Geschatte tijd')&&!out.includes('Foto toevoegen'),'no form until choice');
  assert(out.indexOf('Registratie zonder opdracht')>out.indexOf('Overige werkzaamheden'.replace(' werkzaamheden','')),'separate concrete registration');
  for(const [k,l] of ASOPT){AS.k=k;renderAS();assert(out.includes(l+' toevoegen')&&out.includes('Terug naar keuze')&&!out.includes('as-type-list'),'detail '+k)}
