@@ -326,6 +326,7 @@ input[type=text],input[type=password],input[type=search],input[type=date],textar
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .plan-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0;padding:10px;border:1px solid var(--line);border-radius:12px}.plan-summary div{min-width:0}.plan-summary span{display:block;color:var(--mut);font-size:11px}.plan-summary b{display:block;font-size:13px;overflow-wrap:anywhere}@media(min-width:700px){.plan-summary{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .qs-ops{margin-top:10px;padding:10px 0;border-top:1px solid var(--line)}.qs-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}.qs-meta span{display:block;color:var(--mut);font-size:12px}.qs-meta b{display:block;overflow-wrap:anywhere}
+.qs-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.qs-kpis .card{margin:0 0 4px}.qs-kpis b{display:block;font-size:23px;margin-top:3px}.qs-week{display:grid;grid-template-columns:55px minmax(0,1fr) 80px;gap:12px;align-items:center;margin-top:14px;font-size:12px}.qs-bar{height:8px;background:var(--line);border-radius:8px;overflow:hidden;margin:4px 0}.qs-bar i{display:block;height:100%;background:#7897db;border-radius:8px}.qs-bar i.qs-done{background:var(--ok)}@media(min-width:760px){.qs-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -516,6 +517,7 @@ $('#brand').innerHTML=LOGO(34)+'<span>SERVICE</span>';
 const isDesk=()=>window.matchMedia('(min-width:1200px)').matches;
 let DESK0=null;window.addEventListener('resize',()=>{const d=isDesk();if(DESK0!==null&&d!==DESK0){DESK0=d;render()}});
 function render(){
+  opsFinanceState();
   DESK0=isDesk();document.body.classList.toggle('desk',DESK0);
   const login=AUTH.state!=='ok';
   document.body.classList.toggle('login',login);
@@ -730,7 +732,74 @@ function qsReopen(v,now,who){
   return {gedaan:false,klaarOp:null,klaarDoor:null,klaarNaam:null,startOp:null,startDoor:null,startNaam:null,eindOp:null,duurMan:null,duur:m,qsVorigMin:m,qsReviewOp:null,qsReviewDoor:null,qsReviewNaam:null,qsHold:null,qsHoldReason:null,qsPrepared:true,qsStatusOp:now,qsTimeHistory:[...history,{type:'reopen',at:now,by:who,previousMinutes:m,previousCompletedAt:v.klaarOp??null,previousReviewAt:v.qsReviewOp??null}],...(v.gezaagdAuto?{gezaagd:false,gezaagdAuto:null}:{})};
 }
 function qsCapacity(items,ids,day){if(!day)return 8;const row=items.find(i=>i.kind==='cfg'&&i.qsCapacityDate===day&&ids.includes(i.qsCapacityFor));return qsNumber(row?.qsCapacityHours)??8}
+function qsRate(v,rates,category){return qsNumber(v.qsTarief)??qsNumber(rates[category])}
+function qsCosts(v,rates,category,c={}){
+  const m=qsMinutes(v),r=qsRate(v,rates,category),labor=m===null||r===null?null:m/60*r;
+  const extras=['materiaal','machine','transport','overig'].map(k=>qsNumber(c[k])),invoice=qsNumber(c.omzet);
+  const extra=extras.reduce((a,x)=>a+(x??0),0),known=(labor??0)+extra,complete=labor!==null&&extras.every(x=>x!==null);
+  return {labor,extra,known,complete,invoice,result:complete&&invoice!==null?invoice-known:null,rate:r};
+}
+function qsMetrics(projects,tasks,today){
+  const open=tasks.filter(v=>!v.gedaan),done=tasks.filter(v=>v.gedaan);
+  return {projects:projects.filter(p=>p.status!=='klaar').length,open:open.length,done:done.length,unassigned:open.filter(v=>!v.genomen).length,held:open.filter(v=>!!v.qsHold).length,late:open.filter(v=>v.gepland&&v.gepland<today).length,review:done.filter(v=>!v.qsReviewOp).length,deadline:projects.filter(p=>p.status!=='klaar'&&p.qsDeadline&&p.qsDeadline<today).length,percent:tasks.length?Math.round(done.length/tasks.length*100):null};
+}
 /* QS operational UI */
+let QFIN={owner:null,state:'idle',rows:new Map()};
+function opsFinanceOwner(){return AUTH.state==='ok'&&isStaff()?AUTH.id:null}
+function opsFinanceState(){
+  const owner=opsFinanceOwner();if(!owner||QFIN.owner!==owner)QFIN={owner,state:'idle',rows:new Map()};
+  return QFIN;
+}
+function opsFinanceMessage(){
+  return `<div class="mut">Uitgebreide kosten gebruiken een afzonderlijke afgeschermde tabel. Laat eerst <a href="https://github.com/ArthurE2706/q-service/blob/main/supabase/qs-finance.sql" target="_blank" rel="noopener">supabase/qs-finance.sql</a> uitvoeren door de Supabase-beheerder, indien nog niet gebeurd. Bij een verbindingsfout: probeer opnieuw.</div>`;
+}
+async function opsFinanceRefresh(){
+  const st=opsFinanceState();if(!st.owner||st.state==='loading')return;st.state='loading';if(V.tab==='calc')render();
+  try{
+    const rows=new Map();let last=null;
+    for(;;){let q=SB.from('qs_costs').select('item_id,materiaal,machine,transport,overig,omzet,updated_at').order('item_id',{ascending:true}).limit(250);if(last!==null)q=q.gt('item_id',last);const {data,error}=await q;if(error||!Array.isArray(data))throw error||Error('onvolledig');if(!data.length)break;data.forEach(r=>rows.set(r.item_id,r));const next=data[data.length-1].item_id;if(!next||next===last)throw Error('onvolledig');last=next}
+    if(QFIN!==st||opsFinanceOwner()!==st.owner)return;st.rows=rows;st.state='ready';
+  }catch(e){if(QFIN===st){st.rows=new Map();st.state='error'}}
+  if(QFIN===st&&V.tab==='calc'&&opsFinanceOwner()===st.owner)render();
+}
+function opsHasCosts(v){return opsFinanceOwner()&&QFIN.owner===AUTH.id&&QFIN.state==='ready'&&QFIN.rows.has(v.id)}
+async function opsCostEdit(id){
+  const v=RAW.items.find(x=>x.id===id),owner=opsFinanceOwner();if(!owner||!v||!v.taak)return;
+  let c;
+  try{const {data,error}=await SB.from('qs_costs').select('item_id,materiaal,machine,transport,overig,omzet,updated_at').eq('item_id',id).maybeSingle();if(error)throw error;c=data||{}}
+  catch(e){if(opsFinanceOwner()===owner)modal(`<h3>Uitgebreide nacalculatie niet beschikbaar</h3>${opsFinanceMessage()}<button class="btn big" style="margin-top:12px" onclick="closeModal()">Sluiten</button>`);return}
+  if(opsFinanceOwner()!==owner)return;
+  const fields=[['materiaal','Materiaal'],['machine','Machinegebruik'],['transport','Transport'],['overig','Slijtage / overige'],['omzet','Gefactureerd (excl. btw)']];
+  modal(`<h3>Nacalculatie</h3><div class="mut">${esc(v.taak)} · ${esc(proj(v.pid)?.naam||'')}<p>Bedragen excl. btw. Laat onbekende posten leeg; gebruik 0 indien niet van toepassing. Arbeid wordt berekend uit de geregistreerde tijd. Alleen leiding heeft toegang tot deze aanvullende kosten.</p>Uurtarief: ${qsRate(v,tarieven(),catOf(v))===null?'Niet ingesteld':eur(qsRate(v,tarieven(),catOf(v)))}/u · ${v.qsTarief!=null?'vast':'actueel'}</div>${fields.map(([k,l])=>`<label>${l} (€)</label><input type="number" min="0" max="999999999" step="0.01" id="qc-${k}" value="${qsNumber(c[k])??''}">`).join('')}<button class="btn big" id="qcostSave" style="margin-top:12px">Opslaan</button>`);
+  const btn=$('#qcostSave');btn.onclick=async()=>{if(btn.disabled||opsFinanceOwner()!==owner)return;const vals=fields.map(([k])=>[k,$('#qc-'+k).value]);if(vals.some(([,s])=>s!==''&&(qsNumber(s)===null||qsNumber(s)>999999999)))return toast('Vul geldige niet-negatieve bedragen in');btn.disabled=true;const values={...Object.fromEntries(vals.map(([k,s])=>[k,qsNumber(s)])),updated_by:owner,updated_at:new Date().toISOString()};
+    try{let q=c.item_id?SB.from('qs_costs').update(values).eq('item_id',id).eq('updated_at',c.updated_at):SB.from('qs_costs').insert({item_id:id,...values});const {data,error}=await q.select('item_id,materiaal,machine,transport,overig,omzet,updated_at');if(error||!data||data.length!==1)throw error||Error('gewijzigd');if(opsFinanceOwner()!==owner)return;const st=opsFinanceState();if(st.state==='ready')st.rows.set(id,data[0]);closeModal();toast('Nacalculatie opgeslagen');if(V.tab==='calc')render()}
+    catch(e){btn.disabled=false;toast('Kosten niet opgeslagen. Mogelijk gewijzigd; open het formulier opnieuw.')}
+  };
+}
+function opsFinanceRows(list){
+  const st=opsFinanceState();if(st.state!=='ready')return [];const T=tarieven();
+  return list.filter(x=>st.rows.has(x.v.id)).map(({p,v})=>({p,v,c:qsCosts(v,T,catOf(v),st.rows.get(v.id)),input:st.rows.get(v.id)}));
+}
+function opsFinancialCard(list){
+  if(!opsFinanceOwner())return '';
+  const st=opsFinanceState();
+  if(st.state!=='ready')return `<div class="card"><b>Uitgebreide nacalculatie</b><div class="mut" style="margin-top:6px">${st.state==='loading'?'Kostengegevens laden…':'Materiaal, machine, transport, overige kosten en omzet.'}</div>${st.state==='error'?opsFinanceMessage():''}<button class="btn sec big" style="margin-top:10px" onclick="opsFinanceRefresh()" ${st.state==='loading'?'disabled':''}>Kostengegevens laden</button></div>`;
+  const data=opsFinanceRows(list),total=data.reduce((a,x)=>a+x.c.known,0),extra=data.reduce((a,x)=>a+x.c.extra,0),complete=data.filter(x=>x.c.result!==null);
+  return `<div class="card"><div class="row"><b class="col">Uitgebreide nacalculatie</b><button class="btn sec sm" onclick="opsFinanceRefresh()">Vernieuwen</button></div><div class="mut">Alleen opdrachten met aanvullende kosten. Ontbrekende posten worden niet als volledig resultaat beschouwd.</div><div class="qs-meta"><div><span>Geregistreerde kosten</span><b>${eur(total)}</b></div><div><span>Extra kosten</span><b>${eur(extra)}</b></div><div><span>Volledige resultaten</span><b>${complete.length}/${data.length}</b></div><div><span>Resultaat (volledige dossiers)</span><b>${complete.length?eur(complete.reduce((a,x)=>a+x.c.result,0)):'—'}</b></div></div>${data.map(({p,v,c})=>`<div class="row" style="margin-top:8px"><div class="col"><b>${esc(p.naam)}</b><div class="mut">${esc(v.taak)} · ${c.complete?'Kosten volledig':'Kosten onvolledig'} · ${v.qsTarief!=null?'Vast tarief':'Actueel tarief'}</div></div><div><b>${eur(c.known)}</b><div class="mut">${c.result===null?'Resultaat —':eur(c.result)}</div></div><button class="btn sec sm" onclick="opsCostEdit('${v.id}')">✎</button></div>`).join('')||'<div class="mut">Voeg materiaal, machines, transport en omzet toe via de opdrachtkaart.</div>'}${data.length?'<button class="btn sec big" style="margin-top:12px" onclick="opsFinanceCsv()">Uitgebreide CSV exporteren</button>':''}</div>`;
+}
+function opsFinanceCsv(){
+  if(!opsFinanceOwner())return;
+  const data=opsFinanceRows(calcList().filter(({v})=>v.gedaan||!v.startOp||v.eindOp));if(!data.length)return;
+  const dec=n=>n===null||n===undefined?'':Number(n).toFixed(2).replace('.',','),safe=s=>/^[\s]*[=+\-@]/.test(String(s??''))?"'"+s:String(s??'');
+  const rows=[['Project','Opdracht','Datum','Minuten','Tarief','Tariefbron','Arbeid','Materiaal','Machine','Transport','Overig','Omzet','Geregistreerde kosten','Volledig resultaat'],...data.map(({p,v,c,input})=>[safe(p.naam),safe(v.taak),fmtD(v.klaarOp||v.eindOp||v.tijd),qsMinutes(v)??'',dec(c.rate),v.qsTarief!=null?'Vast':'Actueel',dec(c.labor),...['materiaal','machine','transport','overig','omzet'].map(k=>dec(qsNumber(input[k]))),dec(c.known),dec(c.result)])];
+  const csv='\ufeff'+rows.map(row=>row.map(x=>`"${String(x??'').replace(/"/g,'""')}"`).join(';')).join('\r\n'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='uitgebreide-nacalculatie-'+todayISO()+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+function opsDashboard(){
+  const tasks=S.projects.flatMap(projectWork),m=qsMetrics(S.projects,tasks,todayISO()),now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),1).getTime(),T=tarieven(),month=tasks.filter(v=>v.gedaan&&(v.klaarOp||v.eindOp||0)>=start),mins=month.reduce((a,v)=>a+(qsMinutes(v)??0),0),labor=month.reduce((a,v)=>a+(qsCosts(v,T,catOf(v)).labor??0),0);
+  const weeks=Array.from({length:4},(_,j)=>{const a=now.getTime()-(28-j*7)*864e5,b=a+7*864e5;return {label:new Date(a).toLocaleDateString('nl-BE',{day:'numeric',month:'numeric'}),requested:tasks.filter(v=>(v.aangevraagd||v.tijd||0)>=a&&(v.aangevraagd||v.tijd||0)<b).length,done:tasks.filter(v=>v.gedaan&&(v.klaarOp||0)>=a&&(v.klaarOp||0)<b).length}});
+  const mx=Math.max(1,...weeks.flatMap(w=>[w.requested,w.done])),breakdown=CATS.map(([k,label])=>({label,count:tasks.filter(v=>catOf(v)===k).length}));
+  return `<h2>Operationeel dashboard</h2><div class="qs-kpis">${[['Actieve projecten',m.projects],['Open opdrachten',m.open],['Uitvoeringsgraad',m.percent===null?'—':m.percent+'%'],['Niet toegewezen',m.unassigned],['Te laat',m.late],['Onderbroken',m.held],['Te controleren',m.review],['Deadline verstreken',m.deadline],['Uren afgerond deze maand',fmtDuur(mins)],['Arbeid afgerond deze maand',eur(labor)]].map(([l,v])=>`<div class="card"><span class="mut">${l}</span><b>${v}</b></div>`).join('')}</div><div class="card"><b>Activiteit afgelopen 28 dagen</b><div class="mut">Aangevraagd / momenteel uitgevoerd, op basis van beschikbare datums.</div>${weeks.map(w=>`<div class="qs-week"><span>${w.label}</span><div><div class="qs-bar"><i style="width:${w.requested/mx*100}%"></i></div><div class="qs-bar"><i class="qs-done" style="width:${w.done/mx*100}%"></i></div></div><b>${w.requested} / ${w.done}</b></div>`).join('')}</div><div class="card"><b>Verdeling werkzaamheden</b>${breakdown.map(x=>`<div class="row" style="margin-top:8px"><span class="col">${esc(x.label)}</span><b>${x.count}</b></div><div class="qs-bar"><i class="qs-done" style="width:${tasks.length?100*x.count/tasks.length:0}%"></i></div>`).join('')}</div>`;
+}
 function opsCapacityFor(ids,day){return qsCapacity(RAW.items,ids,day)}
 function opsCapacityEdit(){
   if(!isStaff())return;
@@ -756,7 +825,7 @@ function opsCanEdit(v){return !!v&&v.kind==='vak'&&!!v.taak&&(isStaff()||isMijnG
 function opsControls(v){
   if(!v.taak)return '';
   const label=opsLabel(v),can=opsCanEdit(v);
-  return `<div class="qs-ops"><div class="row"><span class="badge ${v.gedaan?'g':opsPaused(v)||sigWacht(v)?'r':'b'}">${esc(label)}</span>${v.qsMachine?`<span class="mut">Machine: ${esc(v.qsMachine)}</span>`:''}${v.qsActualQty!=null?`<span class="mut">${esc(v.qsActualQty)} ${esc(v.qsQtyUnit||'')} uitgevoerd</span>`:''}</div>${opsPaused(v)?`<div class="mut" style="margin-top:5px">${esc(v.qsHoldReason||'')}</div>`:''}${v.qsReviewOp?`<div class="mut">Gecontroleerd door ${esc(v.qsReviewNaam||'werfleider')} · ${fmtD(v.qsReviewOp)}</div>`:''}${can?`<div class="acts" style="margin-top:8px">${!v.gedaan?`<button class="btn sec sm" onclick="opsStateEdit('${v.id}')">${opsPaused(v)?'Werk hervatten / status':'Status aanpassen'}</button>`:''}${v.gedaan&&isStaff()&&!v.qsReviewOp?`<button class="btn sec sm" onclick="opsReview('${v.id}')">✓ Controleren</button>`:''}${isStaff()?`<button class="btn sec sm" onclick="opsJobEdit('${v.id}')">Werkgegevens</button>`:''}</div>`:''}</div>`;
+  return `<div class="qs-ops"><div class="row"><span class="badge ${v.gedaan?'g':opsPaused(v)||sigWacht(v)?'r':'b'}">${esc(label)}</span>${v.qsMachine?`<span class="mut">Machine: ${esc(v.qsMachine)}</span>`:''}${v.qsActualQty!=null?`<span class="mut">${esc(v.qsActualQty)} ${esc(v.qsQtyUnit||'')} uitgevoerd</span>`:''}</div>${opsPaused(v)?`<div class="mut" style="margin-top:5px">${esc(v.qsHoldReason||'')}</div>`:''}${v.qsReviewOp?`<div class="mut">Gecontroleerd door ${esc(v.qsReviewNaam||'werfleider')} · ${fmtD(v.qsReviewOp)}</div>`:''}${can?`<div class="acts" style="margin-top:8px">${!v.gedaan?`<button class="btn sec sm" onclick="opsStateEdit('${v.id}')">${opsPaused(v)?'Werk hervatten / status':'Status aanpassen'}</button>`:''}${v.gedaan&&isStaff()&&!v.qsReviewOp?`<button class="btn sec sm" onclick="opsReview('${v.id}')">✓ Controleren</button>`:''}${isStaff()?`<button class="btn sec sm" onclick="opsJobEdit('${v.id}')">Werkgegevens</button><button class="btn sec sm" onclick="opsCostEdit('${v.id}')">Nacalculatie</button>`:''}</div>`:''}</div>`;
 }
 function opsStateEdit(id){
   const v=RAW.items.find(x=>x.id===id);if(!opsCanEdit(v)||v.gedaan)return;
@@ -796,40 +865,41 @@ function timerHtml(v){if(v.gedaan||v.kind!=='vak')return '';if(!v.startOp)return
 async function saveTarieven(){const t={};CATS.forEach(([k])=>{const e=$('#tr-'+k);t[k]=e?Math.max(0,parseFloat(String(e.value).replace(',','.'))||0):0});
   await AUTH.db.doc('items/cfg-tarieven').set({kind:'cfg',tarieven:t,door:AUTH.id,tijd:Date.now()}).then(()=>toast('Uurtarieven opgeslagen'),()=>toast('Opslaan mislukt'))}
 function calcList(){const per=V.cper||'maand',pr=V.cprj||'',now=new Date(),m0=new Date(now.getFullYear(),now.getMonth(),1).getTime(),pm0=new Date(now.getFullYear(),now.getMonth()-1,1).getTime();
-  return S.projects.flatMap(p=>allV(p).filter(v=>v.taak&&(v.startOp||v.duurMan!=null||v.duur!=null||v.gedaan)).map(v=>({p,v}))).filter(({p,v})=>{if(pr&&p.id!==pr)return false;const t=v.eindOp||v.klaarOp||v.startOp||v.tijd||0;
+  return S.projects.flatMap(p=>allV(p).filter(v=>v.taak&&(v.startOp||v.duurMan!=null||v.duur!=null||v.gedaan||opsHasCosts(v))).map(v=>({p,v}))).filter(({p,v})=>{if(pr&&p.id!==pr)return false;const t=v.eindOp||v.klaarOp||v.startOp||v.tijd||0;
     if(per==='maand')return t>=m0;if(per==='vorige')return t>=pm0&&t<m0;return true}).sort((a,b)=>(b.v.eindOp||b.v.klaarOp||b.v.startOp||0)-(a.v.eindOp||a.v.klaarOp||a.v.startOp||0))}
-function projKost(p){const T=tarieven();let m=0,e=0,n=0,z=0;allV(p).filter(v=>v.taak&&v.gedaan).forEach(v=>{const d=duurMin(v);if(d==null){z++;return}m+=d;n++;e+=d/60*(+T[catOf(v)]||0)});return {m,e,n,z}}
+function projKost(p){const T=tarieven();let m=0,e=0,n=0,z=0;allV(p).filter(v=>v.taak&&v.gedaan).forEach(v=>{const d=duurMin(v);if(d==null){z++;return}m+=d;n++;e+=d/60*(qsRate(v,T,catOf(v))??0)});return {m,e,n,z}}
 function kostCard(p){const k=projKost(p);if(!k.n&&!k.z)return '';return `<div class="card" style="margin-bottom:12px;display:flex;align-items:center;gap:10px"><div class="col"><div class="mut">Kostprijs gewerkte uren</div><b style="font-size:22px">${eur(k.e)}</b> <span class="mut">· ${fmtDuur(k.m)}${k.z?` · ${k.z} zonder tijd`:''}</span></div><button class="btn sec sm" onclick="V.cprj='${p.id}';V.cper='alles';go('calc')">🧮 Details</button></div>`}
 function vCalc(){
   const T=tarieven(),L=calcList(),bezig=L.filter(x=>x.v.startOp&&!x.v.eindOp&&!x.v.gedaan),klaar=L.filter(x=>x.v.gedaan||!x.v.startOp||x.v.eindOp);
-  const tot={};CATS.forEach(([k])=>tot[k]={m:0,n:0});let geenTijd=0;
-  klaar.forEach(({v})=>{const m=duurMin(v);if(m==null){geenTijd++;return}const c=catOf(v);tot[c].m+=m;tot[c].n++});
-  const sumM=CATS.reduce((a,[k])=>a+tot[k].m,0),sumE=CATS.reduce((a,[k])=>a+tot[k].m/60*(+T[k]||0),0);
-  let h=`<div class="card"><b>Uurtarieven</b><div class="mut" style="margin:2px 0 8px">Per uur, excl. btw. Signalisatie wordt gerekend als losse man.</div>
+  const tot={};CATS.forEach(([k])=>tot[k]={m:0,n:0,e:0});let geenTijd=0;
+  klaar.forEach(({v})=>{const m=duurMin(v);if(m==null){geenTijd++;return}const c=catOf(v);tot[c].m+=m;tot[c].n++;tot[c].e+=m/60*(qsRate(v,T,c)??0)});
+  const sumM=CATS.reduce((a,[k])=>a+tot[k].m,0),sumE=CATS.reduce((a,[k])=>a+tot[k].e,0);
+  let h=`<div class="card"><b>Uurtarieven</b><div class="mut" style="margin:2px 0 8px">Per uur, excl. btw. Nieuwe afgeronde opdrachten bewaren het ingestelde tarief; oudere opdrachten zonder vast tarief gebruiken het actuele tarief. Signalisatie wordt gerekend als losse man.</div>
   ${CATS.map(([k,l])=>`<div class="row" style="margin-top:6px;align-items:center"><span class="col">${l}</span><span class="mut">€</span><input type="text" inputmode="decimal" id="tr-${k}" value="${T[k]!=null?String(T[k]).replace('.',','):''}" placeholder="0,00" style="width:110px;text-align:right"><span class="mut">/u</span></div>`).join('')}
   <button class="btn sec big" style="margin-top:10px" onclick="saveTarieven()">Tarieven opslaan</button></div>`;
   h+=`<div class="chips">${[['maand','Deze maand'],['vorige','Vorige maand'],['alles','Alles']].map(([k,l])=>`<button class="chip ${(V.cper||'maand')===k?'on':''}" onclick="V.cper='${k}';render()">${l}</button>`).join('')}</div>
   <select onchange="V.cprj=this.value;render()" style="margin-bottom:12px"><option value="">Alle projecten</option>${S.projects.map(p=>`<option value="${p.id}" ${V.cprj===p.id?'selected':''}>${esc(p.naam)}</option>`).join('')}</select>`;
   h+=`<div class="stat"><div><b>${fmtDuur(sumM)}</b>gewerkt</div><div><b style="font-size:22px">${eur(sumE)}</b>totaal</div><div><b>${klaar.length-geenTijd}</b>opdrachten</div></div>`;
-  h+=`<div class="card">${CATS.map(([k,l])=>`<div class="row" style="margin:4px 0"><span class="col">${l} <span class="mut">(${tot[k].n})</span></span><span style="width:70px;text-align:right">${fmtDuur(tot[k].m)}</span><b style="width:100px;text-align:right">${eur(tot[k].m/60*(+T[k]||0))}</b></div>`).join('')}${geenTijd?`<div class="mut" style="margin-top:6px">${geenTijd} gedane opdracht${geenTijd>1?'en':''} zonder tijd: vul de tijd in met ✎.</div>`:''}</div>`;
-  const PK=S.projects.filter(p=>!V.cprj||p.id===V.cprj).map(p=>{let m=0,e=0;klaar.filter(x=>x.p.id===p.id).forEach(({v})=>{const d=duurMin(v)||0;m+=d;e+=d/60*(+T[catOf(v)]||0)});return {p,m,e}}).filter(x=>x.m>0).sort((a,b)=>b.e-a.e);
+  h+=`<div class="card">${CATS.map(([k,l])=>`<div class="row" style="margin:4px 0"><span class="col">${l} <span class="mut">(${tot[k].n})</span></span><span style="width:70px;text-align:right">${fmtDuur(tot[k].m)}</span><b style="width:100px;text-align:right">${eur(tot[k].e)}</b></div>`).join('')}${geenTijd?`<div class="mut" style="margin-top:6px">${geenTijd} gedane opdracht${geenTijd>1?'en':''} zonder tijd: vul de tijd in met ✎.</div>`:''}</div>`;
+  const PK=S.projects.filter(p=>!V.cprj||p.id===V.cprj).map(p=>{let m=0,e=0;klaar.filter(x=>x.p.id===p.id).forEach(({v})=>{const d=duurMin(v)||0;m+=d;e+=d/60*(qsRate(v,T,catOf(v))??0)});return {p,m,e}}).filter(x=>x.m>0).sort((a,b)=>b.e-a.e);
   if(PK.length)h+=`<h2>Kostprijs per project</h2><div class="card">${PK.map(({p,m,e})=>`<div class="row" style="margin:6px 0;align-items:center"><a href="#" class="col" style="color:inherit;font-weight:600" onclick="event.preventDefault();go('project','${p.id}')">${esc(p.naam)}</a><span class="mut" style="width:70px;text-align:right">${fmtDuur(m)}</span><b style="width:110px;text-align:right">${eur(e)}</b></div>`).join('')}</div>`;
+  h+=opsFinancialCard(klaar);
   if(bezig.length)h+=`<h2>Nu bezig</h2>`+bezig.map(({p,v})=>`<div class="card"><b>${esc(p.naam)}</b> ${taskBadges(v)}<div class="mut">⏱ Sinds ${hm(v.startOp)} · ${fmtDuur(Math.round((Date.now()-v.startOp)/60000))}${v.startNaam?' · '+esc(v.startNaam):''}</div>${kanWerken(v)?`<button class="btn ok sm" style="margin-top:8px" onclick="doneVak('${p.id}','${v.id}')">⏹ Werk gedaan</button>`:''}</div>`).join('');
   const G={};klaar.forEach(x=>(G[x.p.id]=G[x.p.id]||{p:x.p,l:[]}).l.push(x));
   h+=`<div class="row" style="margin-top:18px"><h2 class="col" style="margin:0">Per project</h2>${klaar.length?`<button class="btn sec sm" onclick="calcCsv()">⬇ Excel (CSV)</button>`:''}</div>`;
-  h+=Object.values(G).map(({p,l})=>{const pm=l.reduce((a,{v})=>a+(duurMin(v)||0),0),pe=l.reduce((a,{v})=>a+(duurMin(v)||0)/60*(+T[catOf(v)]||0),0);
+  h+=Object.values(G).map(({p,l})=>{const pm=l.reduce((a,{v})=>a+(duurMin(v)||0),0),pe=l.reduce((a,{v})=>a+(duurMin(v)||0)/60*(qsRate(v,T,catOf(v))??0),0);
     return `<div class="card"><div class="row"><b class="col">${esc(p.naam)}</b><span class="mut">${fmtDuur(pm)}</span><b style="margin-left:10px">${eur(pe)}</b></div>`+l.map(({v})=>{const m=duurMin(v),c=catOf(v);
-      return `<div class="row" style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line);align-items:center"><div class="col"><span class="badge ${c==='boren'?'kb':c==='signa'?'ks':'kv'}">${esc(v.taak)}${v.actie?' '+esc(v.actie):''}</span><div class="mut">${fmtD(v.eindOp||v.klaarOp||v.startOp||v.tijd)}${v.startOp?' · '+hm(v.startOp)+'–'+hm(v.eindOp):''}${v.duurMan!=null?' · aangepast':''}${v.startNaam||v.klaarNaam?' · '+esc(v.startNaam||v.klaarNaam):''}</div></div><div style="text-align:right"><b>${fmtDuur(m)}</b><div class="mut">${m==null?'':eur(m/60*(+T[c]||0))}</div></div><button class="btn sec sm" style="margin-left:8px" onclick="calcEdit('${v.id}')" aria-label="Tijd aanpassen">✎</button></div>`}).join('')+`</div>`}).join('')||'<div class="empty">Nog geen gewerkte uren in deze periode.<br>Gebruik ▶ Start en ✔ Werk gedaan bij een opdracht.</div>';
+      return `<div class="row" style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line);align-items:center"><div class="col"><span class="badge ${c==='boren'?'kb':c==='signa'?'ks':'kv'}">${esc(v.taak)}${v.actie?' '+esc(v.actie):''}</span><div class="mut">${fmtD(v.eindOp||v.klaarOp||v.startOp||v.tijd)}${v.startOp?' · '+hm(v.startOp)+'–'+hm(v.eindOp):''}${v.duurMan!=null?' · aangepast':''}${v.startNaam||v.klaarNaam?' · '+esc(v.startNaam||v.klaarNaam):''}</div></div><div style="text-align:right"><b>${fmtDuur(m)}</b><div class="mut">${m==null?'':eur(m/60*(qsRate(v,T,c)??0))}</div></div><button class="btn sec sm" style="margin-left:8px" onclick="calcEdit('${v.id}')" aria-label="Tijd aanpassen">✎</button></div>`}).join('')+`</div>`}).join('')||'<div class="empty">Nog geen gewerkte uren in deze periode.<br>Gebruik ▶ Start en ✔ Werk gedaan bij een opdracht.</div>';
   return h;
 }
-function calcEdit(id){const v=RAW.items.find(x=>x.id===id);if(!v)return;const m=duurMin(v);
+function calcEdit(id){const v=RAW.items.find(x=>x.id===id);if(!isStaff()||!v)return;const m=duurMin(v);
   modal(`<h3 style="margin-top:0">Gewerkte tijd</h3><div class="mut">${esc(v.taak||'')}${v.startOp?' · gemeten '+hm(v.startOp)+'–'+hm(v.eindOp):''}</div>
   <div class="row" style="margin-top:10px"><div class="col"><label>Uren</label><input type="text" inputmode="numeric" id="ceh" value="${m==null?'':Math.floor(m/60)}"></div><div class="col"><label>Minuten</label><input type="text" inputmode="numeric" id="cem" value="${m==null?'':Math.round(m%60)}"></div></div>
   ${v.duurMan!=null&&v.startOp&&v.eindOp?`<button class="btn sec sm" style="margin-top:8px" onclick="updItem('${id}',{duurMan:null});closeModal();toast('Gemeten tijd terug gebruikt')">Gemeten tijd gebruiken</button>`:''}
   <div class="row" style="margin-top:14px"><button class="btn sec col" onclick="closeModal()">Annuleer</button><button class="btn col" id="ces">Opslaan</button></div>`);
-  $('#ces').onclick=()=>{const mm=(parseInt($('#ceh').value)||0)*60+(parseInt($('#cem').value)||0);updItem(id,{duurMan:mm});closeModal();toast('Tijd opgeslagen')}}
+  $('#ces').onclick=async()=>{const btn=$('#ces');if(btn.disabled)return;const hh=qsNumber($('#ceh').value||0),min=qsNumber($('#cem').value||0);if(hh===null||min===null||!Number.isInteger(hh)||!Number.isInteger(min)||min>=60)return toast('Vul hele uren en 0–59 minuten in');btn.disabled=true;try{await planWrite(id,planExpected(v),{duurMan:hh*60+min,qsMetaOp:Date.now()});closeModal();toast('Tijd opgeslagen')}catch(e){btn.disabled=false;planError(e)}}}
 function calcCsv(){const T=tarieven(),rows=[['Project','Opdracht','Datum','Start','Einde','Minuten','Uren','Tarief','Bedrag','Door']];
-  calcList().filter(x=>!(x.v.startOp&&!x.v.gedaan)).forEach(({p,v})=>{const m=duurMin(v),c=catOf(v),t=+T[c]||0;rows.push([p.naam,v.taak+(v.actie?' '+v.actie:''),fmtD(v.eindOp||v.klaarOp||v.tijd),hm(v.startOp),hm(v.eindOp),m??'',m==null?'':(m/60).toFixed(2).replace('.',','),String(t).replace('.',','),m==null?'':(m/60*t).toFixed(2).replace('.',','),v.startNaam||v.klaarNaam||''])});
+  calcList().filter(x=>!(x.v.startOp&&!x.v.gedaan)).forEach(({p,v})=>{const m=duurMin(v),c=catOf(v),t=qsRate(v,T,c)??0;rows.push([p.naam,v.taak+(v.actie?' '+v.actie:''),fmtD(v.eindOp||v.klaarOp||v.tijd),hm(v.startOp),hm(v.eindOp),m??'',m==null?'':(m/60).toFixed(2).replace('.',','),String(t).replace('.',','),m==null?'':(m/60*t).toFixed(2).replace('.',','),v.startNaam||v.klaarNaam||''])});
   const csv='﻿'+rows.map(r=>r.map(x=>`"${String(x??'').replace(/"/g,'""')}"`).join(';')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='nacalculatie-'+todayISO()+'.csv';document.body.appendChild(a);a.click();a.remove()}
 
 /* ============ Planning ============ */
@@ -1664,7 +1734,7 @@ function routeHtml(r){
 }
 
 /* ============ Dashboard ============ */
-function vDash(){return vDash0()+(isStaff()?logSection():'')}
+function vDash(){return (isStaff()?opsDashboard():'')+vDash0()+(isStaff()?logSection():'')}
 function logSection(){setTimeout(loadLog,0);return `<h2 style="margin-top:28px">📜 Logboek projecten</h2><div class="mut" style="margin:-6px 2px 8px">Elk aangemaakt en verwijderd project, met wie en wanneer.</div><div id="plog"><span class="mut">Laden…</span></div>`}
 async function loadLog(){
   const box=$('#plog');if(!box)return;
@@ -1925,7 +1995,7 @@ async function initAuth(){
   const {data:{session}}=await SB.auth.getSession();
   if(session)startSession(session);else{AUTH.state='anon';render()}
 }
-const signOut=async()=>{closeModal();if(!SB)return;try{await SB.rpc('sign_off')}catch(e){}SB.auth.signOut()};
+const signOut=async()=>{QFIN={owner:null,state:'idle',rows:new Map()};closeModal();if(!SB)return;try{await SB.rpc('sign_off')}catch(e){}SB.auth.signOut()};
 let LROLE=null;
 const pickRole=r=>{LROLE=r;render();setTimeout(()=>{const i=$('#cn');if(i&&!i.value)i.focus();else{const c=$('#cc');c&&c.focus()}},50)};
 function codeForm(){
