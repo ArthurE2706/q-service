@@ -1,0 +1,8 @@
+# 2.4 — Werfsignalisatie
+
+- Plaatsen, weghalen en aanpassen; één actietype per gegroepeerde opdracht, meerdere locaties, afzonderlijke tijdregistratie en opdrachtdossier.
+- 61 materiaalopties met code, omschrijving, zoekfunctie en aantallen per zone. Geen voorraadbeheer of werkelijk materiaalverbruik. Ook in de gekoppelde pop-ups voor Voegvullen en Zagen.
+- Voorbereidings- en afwerkingsfoto's, signalisatieplan PDF/JPG/PNG tot 10 MB optioneel. Plannen via bestaande opslag (geen nieuwe private bucket). Geen nieuwe SQL. Bestaande opdrachten behouden.
+- Koppelingen aan werkzones: plaatsen eerst, weghalen pas na afwerking; client-side regels, niet transactioneel of gegarandeerd bij gelijktijdige wijzigingen/oudere clients. Geen automatische goedkeuring van signalisatieplannen. Foto's en plannen kunnen bij afgebroken upload achterblijven. Werkzoneplannen worden nog niet mee in de ZIP-backup gekopieerd. Oudere losse signalisatieopdrachten blijven in hun bestaande model.
+- Broncodes: https://www.wegcode.be/nl/regelgeving/1975120109~hra8v386pu en https://www.wegcode.be/nl/regelgeving/1976101105/vlaams-gewest~j6siwtihko . Bronafbeeldingen waar gecontroleerd, eenvoudige richting/snelheidspictogrammen en codekaartjes elders. Combinaties tonen hoofdbord plus tekst; externe afbeeldingen kunnen onbeschikbaar zijn.
+- JavaScript-syntax en gesimuleerde checks: {"testTypeMenu":11,"testVoegGroup":26,"testVoegEdit":9,"testSaw":17,"testLifecycle":8,"testOperations":22,"capacityTests":4,"testFinPlanning":9,"testProjectDocs":15,"testDossier":20,"testSignal":20}. Geen echte browser- of Supabase-test.
