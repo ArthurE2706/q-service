@@ -478,8 +478,8 @@ const FD={};
 async function fotoData(u){if(!u||String(u).startsWith('data:'))return u;if(FD[u])return FD[u];try{const b=await (await fetch(u)).blob();return FD[u]=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)})}catch(e){return u}}
 const myName=()=>((AUTH.members||[]).find(m=>m.id===AUTH.id)||{}).naam||S.settings.lastNaam||'';
 async function putItem(it,strict=false){const {id,nr,...r}=it;if(r.door===AUTH.id&&!r.doorNaam&&myName())r.doorNaam=myName();if(r.foto)r.foto=await storeFoto(r.foto);if(r.foto2)r.foto2=await storeFoto(r.foto2);const write=AUTH.db.doc('items/'+id).set(clean(r));return strict?write:write.catch(fail)}
-function updItem(id,patch){return AUTH.db.doc('items/'+id).update(clean(patch)).catch(fail)}
-function updProj(id,patch){return AUTH.db.doc('projects/'+id).update(clean(patch)).catch(fail)}
+function updItem(id,patch,strict=false){const write=AUTH.db.doc('items/'+id).update(clean(patch));return strict?write:write.catch(fail)}
+function updProj(id,patch,strict=false){const write=AUTH.db.doc('projects/'+id).update(clean(patch));return strict?write:write.catch(fail)}
 function delDoc(path){return AUTH.db.doc(path).delete().catch(fail)}
 let unsubs=[],subKey=null,purgedOld=false;
 function softRender(){const a=document.activeElement;if(a&&/INPUT|TEXTAREA/.test(a.tagName)&&a.type!=='checkbox'&&$('#main').contains(a)){a.addEventListener('blur',()=>setTimeout(render,60),{once:true});return}render()}
@@ -992,9 +992,16 @@ function routeFromSel(){makeRoute();go('route')}
 function doneVak(pid,vid){const v=RAW.items.find(x=>x.id===vid)||{},p=proj(pid);if(wachtToast(v))return;if(v.genomen&&!isMijnGen(v))return toast('Deze opdracht is niet aan jou toegewezen');DV={pid,vid};
   modal(`<h3 style="margin-top:0">Opdracht afronden?</h3><div class="mut">${esc(v.taak||'')}${v.actie?' '+esc(v.actie):''}${p?' · '+esc(p.naam):''}</div><label>Commentaar bij de afwerking <span style="font-weight:400">(niet verplicht)</span></label><textarea id="dvt" placeholder="bv. extra voeg gedaan, materiaal achtergelaten, klant was niet thuis…" style="min-height:90px">${esc(v.klaarNota||'')}</textarea><div class="row" style="margin-top:12px"><button class="btn sec col" onclick="DV=null;closeModal()">Annuleren</button><button class="btn ok col" onclick="dvGo()">✓ Gedaan</button></div>`)}
 let DV=null;
-async function dvGo(){if(!DV)return;const {pid,vid}=DV,t=($('#dvt').value||'').trim();DV=null;closeModal();doneVak0(pid,vid,t)}
-function doneVak0(pid,vid,nota){const p=proj(pid),v0=RAW.items.find(x=>x.id===vid),now=Date.now(),tp=v0&&v0.startOp?{eindOp:now,duur:Math.max(0,Math.round((now-v0.startOp)/60000))}:{};const zg=v0&&!noSaw(v0)&&!v0.gezaagd?{gezaagd:true,gezaagdOp:now,gezaagdDoor:AUTH.id,gezaagdAuto:true}:{};updItem(vid,{gedaan:true,klaarOp:now,klaarDoor:AUTH.id,klaarNaam:myName(),...tp,...zg,...(nota?{klaarNota:nota,klaarNotaDoor:myName()}:{})});toast('Aangeduid als gedaan',{t:'Ongedaan maken',f:()=>undoVak(pid,vid)});
-  (()=>{if(isStaff()&&p&&p.status!=='klaar'&&!allV(p).some(x=>x.id!==vid&&!x.gedaan&&x.taak)){modal(`<h3 style="margin-top:0">Alle taken van “${esc(p.naam)}” zijn gedaan</h3><p>Project afwerken en naar het dashboard verplaatsen?</p><div class="row"><button class="btn sec col" onclick="closeModal()">Later</button><button class="btn ok col" onclick="finish('${p.id}')">Afwerken</button></div>`)}})()}
+async function dvGo(){if(!DV||DV.busy)return;const draft=DV,{pid,vid}=draft,t=($('#dvt').value||'').trim();draft.busy=true;const btn=document.querySelector('[onclick="dvGo()"]');if(btn)btn.disabled=true;const ok=await doneVak0(pid,vid,t);draft.busy=false;if(!ok&&btn)btn.disabled=false;if(ok&&DV===draft)DV=null}
+async function doneVak0(pid,vid,nota){
+  const v0=RAW.items.find(x=>x.id===vid);if(!v0||v0.pid!==pid||v0.gedaan||wachtToast(v0)||(v0.genomen&&!isMijnGen(v0))){toast('Opdracht niet beschikbaar om af te ronden');return false}
+  const now=Date.now(),tp=v0.startOp?{eindOp:now,duur:Math.max(0,Math.round((now-v0.startOp)/60000))}:{},zg=!noSaw(v0)&&!v0.gezaagd?{gezaagd:true,gezaagdOp:now,gezaagdDoor:AUTH.id,gezaagdAuto:true}:{};
+  try{await updItem(vid,{gedaan:true,klaarOp:now,klaarDoor:AUTH.id,klaarNaam:myName(),...tp,...zg,...(nota?{klaarNota:nota,klaarNotaDoor:myName()}:{})},true)}catch(e){toast('Opdracht niet afgerond. Probeer opnieuw.');return false}
+  closeModal();toast('Aangeduid als gedaan',{t:'Ongedaan maken',f:()=>undoVak(pid,vid)});
+  const p=proj(pid);
+  if(isStaff()&&p&&p.status!=='klaar'&&!unfinishedWork(p).length){modal(`<h3>Alle taken van “${esc(p.naam)}” zijn gedaan</h3><p>Project afwerken en naar het dashboard verplaatsen?</p><div class="row"><button class="btn sec col" onclick="closeModal()">Later</button><button class="btn ok col" onclick="finish('${p.id}')">Afwerken</button></div>`)}
+  return true;
+}
 /* Commentaar bij een afgeronde opdracht */
 let KN=null;
 function klaarNota(vid,then){const v=RAW.items.find(x=>x.id===vid)||{};KN={vid,then:then||null};
@@ -1094,10 +1101,35 @@ function editProject(id){
   $('#esv').onclick=async()=>{const patch={naam:$('#en').value.trim()||p.naam},sp=$('#es1').classList.contains('on');if(sp!==!!p.spoed){patch.spoed=sp;allV(p).filter(v=>!v.gedaan&&!!v.spoed!==sp).forEach(v=>updItem(v.id,{spoed:sp}))}
     const dt=new Date($('#ed').value+'T12:00');if(!isNaN(dt)){if(p.status==='klaar')patch.klaarOp=+dt;else patch.datum=+dt}
     closeModal();await updProj(id,patch);toast('Opgeslagen')};
-  $('#ere').onclick=()=>{closeModal();if(p.status==='klaar')reopen(id);else updProj(id,{status:'klaar',klaarOp:Date.now(),klaarDoor:AUTH.id,klaarNaam:myName()})};
+  $('#ere').onclick=()=>{closeModal();if(proj(id)?.status==='klaar')reopen(id);else confirmFinish(id)};
   $('#edl').onclick=async()=>{closeModal();if(await ask('Project naar de prullenbak? Je kan het 30 dagen terugzetten.','Naar prullenbak')){await trashProject(id);toast('In de prullenbak')}};
 }
-async function confirmFinish(id){if(await ask('Project als klaar markeren? Alle open opdrachten (ook zagen) worden dan als gedaan aangeduid. Je kan het later heropenen.','Ja, klaar'))finish(id)}
+/* QS-002: afsluiten verandert alleen de projectstatus, nooit de opdrachten. */
+const projectWork=p=>allV(p).filter(v=>v.taak);
+const unfinishedWork=p=>projectWork(p).filter(v=>!v.gedaan);
+let PROJECT_STATUS_BUSY=new Set();
+function showOpenWork(p,items){
+  const groups={};items.forEach(v=>{const k=v.taak||'Opdracht';groups[k]=(groups[k]||0)+1});
+  modal(`<h3>Project nog niet klaar</h3><p class="mut">${esc(p.naam)} heeft nog ${items.length} open opdracht(en). Rond deze eerst af. Er wordt niets automatisch afgevinkt.</p><div class="card">${Object.entries(groups).map(([k,n])=>`<div class="row"><span class="col">${esc(k)}</span><b>${n}</b></div>`).join('')}</div><button class="btn big" onclick="closeModal();openProject('${p.id}')">Bekijk project</button><button class="btn sec big" style="margin-top:8px" onclick="closeModal()">Sluiten</button>`);
+}
+async function confirmFinish(id){
+  const p=proj(id);if(!isStaff()||!p||p.status==='klaar'||PROJECT_STATUS_BUSY.has(id))return;
+  const open=unfinishedWork(p);if(open.length)return showOpenWork(p,open);
+  if(await ask('Project afsluiten? De bestaande opdrachtstatussen en geregistreerde uren blijven ongewijzigd.','Project afsluiten'))await finish(id);
+}
+// Controleer ook buiten de lokale cache; pagineer op stabiele ID.
+async function serverOpenWork(id){
+  if(!SB)throw Error('Geen databaseverbinding');
+  const open=[];let last=null;
+  for(;;){
+    let q=SB.from('items').select('id,data').eq('data->>pid',id).order('id',{ascending:true}).limit(100);
+    if(last!==null)q=q.gt('id',last);
+    const {data,error}=await q;if(error||!Array.isArray(data))throw error||Error('Onvolledige controle');
+    if(!data.length)return open;
+    for(const row of data){const v=row.data||{};if(v.kind==='vak'&&v.taak&&!v.gedaan)open.push({...v,id:row.id})}
+    const next=data[data.length-1].id;if(!next||next===last)throw Error('Onvolledige controle');last=next;
+  }
+}
 function mergeProject(id){
   const p=proj(id);if(!p)return;const others=S.projects.filter(x=>x.id!==id);let target=null;
   if(!others.length){toast('Er is geen ander project om mee samen te voegen');return}
@@ -1112,8 +1144,27 @@ function mergeProject(id){
 }
 const klaarWie=p=>{if(p.klaarNaam)return p.klaarNaam;if(!p.klaarDoor)return '';if(p.klaarDoor===AUTH.id)return myName()||'jij';const m=(AUTH.members||[]).find(x=>x.id===p.klaarDoor);if(m&&m.naam)return m.naam;const i=RAW.items.find(x=>(x.door===p.klaarDoor&&x.doorNaam)||(x.klaarDoor===p.klaarDoor&&x.klaarNaam));return i?(i.door===p.klaarDoor?i.doorNaam:i.klaarNaam):''};
 const doorKlaar=p=>klaarWie(p)?' door '+esc(klaarWie(p)):'';
-function finish(id){const pp=proj(id),now=Date.now();if(pp)allV(pp).filter(v=>v.taak&&!v.gedaan).forEach(v=>updItem(v.id,{gedaan:true,klaarOp:now,klaarDoor:AUTH.id,klaarNaam:myName(),...(v.startOp?{eindOp:now,duur:Math.max(0,Math.round((now-v.startOp)/60000))}:{}),...(!noSaw(v)&&!v.gezaagd?{gezaagd:true,gezaagdOp:now,gezaagdDoor:AUTH.id,gezaagdAuto:true}:{})}));updProj(id,{status:'klaar',klaarOp:now,klaarDoor:AUTH.id,klaarNaam:myName()});closeModal();waShare(id,true);go('dash')}
-function reopen(id){updProj(id,{status:'open',klaarOp:null,klaarDoor:null,klaarNaam:null});toast('Project staat terug open. Zet opdrachten terug open met ↩ Ongedaan maken.')}
+async function finish(id){
+  const p=proj(id);if(!isStaff()||!p||p.status==='klaar'||PROJECT_STATUS_BUSY.has(id))return false;
+  PROJECT_STATUS_BUSY.add(id);
+  try{
+    const open=unfinishedWork(p);if(open.length){showOpenWork(p,open);return false}
+    const serverOpen=await serverOpenWork(id);if(serverOpen.length){showOpenWork(p,serverOpen);return false}
+    const latest=proj(id);if(!latest||latest.status==='klaar')return false;
+    const localOpen=unfinishedWork(latest);if(localOpen.length){showOpenWork(latest,localOpen);return false}
+    await updProj(id,{status:'klaar',klaarOp:Date.now(),klaarDoor:AUTH.id,klaarNaam:myName()},true);
+  }catch(e){toast('Project niet afgesloten. Controleer je verbinding en probeer opnieuw.');return false}
+  finally{PROJECT_STATUS_BUSY.delete(id)}
+  closeModal();go('dash');toast('Project afgesloten');waShare(id,true).catch(()=>toast('Project afgesloten; WhatsApp kon niet geopend worden.'));return true;
+}
+async function reopen(id){
+  const p=proj(id);if(!isStaff()||!p||p.status!=='klaar'||PROJECT_STATUS_BUSY.has(id))return false;
+  PROJECT_STATUS_BUSY.add(id);
+  try{await updProj(id,{status:'open',klaarOp:null,klaarDoor:null,klaarNaam:null},true)}
+  catch(e){toast('Project niet heropend. Probeer opnieuw.');return false}
+  finally{PROJECT_STATUS_BUSY.delete(id)}
+  toast('Project staat terug open. Opdrachten en uren blijven ongewijzigd.');return true;
+}
 const trashProject=id=>updProj(id,{verwijderd:true,verwijderdOp:Date.now(),verwijderdDoor:AUTH.id});
 const restoreProject=id=>{updProj(id,{verwijderd:false});toast('Project hersteld')};
 async function purgeProject(id){const its=RAW.items.filter(i=>i.pid===id);await delFotoFiles(its.flatMap(i=>[i.foto,i.foto2]));await Promise.all(its.map(i=>delDoc('items/'+i.id)));await delDoc('projects/'+id)}
@@ -1126,7 +1177,11 @@ function vProject(){
   const U=isUitv(),W=WERK.filter(w=>U?(w.uitv&&(!w.hide0||w.n(p))):w.n(p)>0);
   let h=U?`<div class="mut" style="margin-bottom:10px">${fmtD(p.datum)}${p.status==='klaar'?' · Afgewerkt'+doorKlaar(p):''}</div>`:`<div class="row" style="margin-bottom:10px"><span class="mut col">${fmtD(p.datum)}${p.status==='klaar'?` · <b style="color:var(--ok)">Afgewerkt${doorKlaar(p)}</b>`:''}</span>${p.status==='klaar'?`<button class="btn sec sm" onclick="reopen('${p.id}')">Heropenen</button>`:`<button class="btn ok sm" onclick="confirmFinish('${p.id}')">✔ Project klaar</button>`}</div>`;
   if(!U)h=`<div class="acts" style="display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px"><button class="btn sec sm" onclick="editProject('${p.id}')">✎ Aanpassen</button><button class="btn sec sm" onclick="reportPdf('${p.id}')">📄 Rapport (PDF)</button><button class="btn wa sm" onclick="waShare('${p.id}')">WhatsApp</button><button class="btn sec sm" onclick="mergeProject('${p.id}')">Samenvoegen</button><button class="btn danger sm" onclick="delProject('${p.id}')">🗑 Verwijderen</button></div>`+h;
-  if(isStaff())h+=kostCard(p);
+  if(isStaff()){
+    const total=projectWork(p).length,open=unfinishedWork(p).length,done=total-open,pct=total?Math.round(done/total*100):0;
+    h+=`<div class="card" style="margin-bottom:12px"><div class="row"><b class="col">Projectvoortgang</b><b>${done}/${total}</b></div><div style="height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:10px 0"><div role="progressbar" aria-label="Uitgevoerde opdrachten" aria-valuenow="${pct}" style="height:100%;width:${pct}%;background:var(--ok);border-radius:99px"></div></div><div class="mut">${total?done+' uitgevoerd · '+open+' openstaand':'Nog geen opdrachten'}${open?' · Eerst alle opdrachten afronden':''}</div>${p.status==='klaar'&&open?'<div style="margin-top:8px;color:var(--rd);font-weight:600">Dit afgesloten project bevat nog open werk. Heropen het project om dit te corrigeren.</div>':''}</div>`;
+    h+=kostCard(p);
+  }
   if(!U)h+=`<button class="btn big" style="margin-bottom:12px" onclick="addSheet('${p.id}')">＋ Toevoegen</button>`;
   if(!W.length){h+=`<div class="empty">Dit project is nog leeg.<br>Tik op Toevoegen om voegvullen, zagen, signalisatie of boren toe te voegen.</div>`}else{
   if(!W.some(w=>w.k===V.ptab))V.ptab=W[0].k;
@@ -1650,7 +1705,7 @@ function pdfDown(){const o=PDFOUT;if(!o)return;const a=document.createElement('a
 /* ============ WhatsApp ============ */
 function appLink(){try{return location.href.split('#')[0]}catch(e){return ''}}
 async function waShare(id,afterFinish){
-  const p=proj(id);const ctel=p.doorTel||await telOf(p.door),cn=p.doorNaam||'de aanmaker';const txt=`Project "${p.naam}" is klaar (${fmtD(p.klaarOp||Date.now())}).\nBekijk het in de Q Service-app: ${appLink()}#project-${p.id}`;
+  const p=proj(id);if(!p)return;const ctel=p.doorTel||await telOf(p.door),cn=p.doorNaam||'de aanmaker';const txt=`Project "${p.naam}" ${p.status==='klaar'?'is klaar ('+fmtD(p.klaarOp||Date.now())+').':'is nog in uitvoering.'}\nBekijk het in de Q Service-app: ${appLink()}#project-${p.id}`;
   const num=ctel||(S.settings.wa||'').replace(/[^\d]/g,'');
   const url=`https://wa.me/${num}?text=${encodeURIComponent(txt)}`;
   modal(`<h3 style="margin-top:0">${afterFinish?'Project afgewerkt 🎉':'WhatsApp-melding'}</h3><label style="margin-top:0">Bericht</label><textarea readonly style="min-height:110px">${esc(txt)}</textarea>${ctel?`<p class="mut">Naar <b>${esc(cn)}</b> (aanmaker van het project) · ${esc(fmtTel(ctel))}</p>`:num?'<p class="mut">De aanmaker heeft geen telefoonnummer. Het bericht gaat naar het nummer uit de instellingen.</p>':'<p class="mut">Geen telefoonnummer van de aanmaker bekend: je kiest in WhatsApp zelf de ontvanger.</p>'}<a class="btn wa big" style="margin-top:10px" target="_blank" rel="noopener" href="${url}">Verstuur via WhatsApp</a><button class="btn sec big" style="margin-top:8px" onclick="closeModal()">${afterFinish?'Overslaan':'Sluiten'}</button>`);
