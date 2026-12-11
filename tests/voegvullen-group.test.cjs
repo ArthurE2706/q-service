@@ -13,7 +13,7 @@ function testVoegGroup(html){
  const running={...z,startedAt:60000,startedBy:'u'},pause=vgPauseZone(running,180000,'u');eq(pause.minutes,22,'pause accumulates');eq(pause.startedAt,null,'pause clears');eq(pause.history[0].by,'u','history actor');
  eq(vgSignalReady({...z,placeId:'s'},[],'p'),false,'missing sign blocks');eq(vgSignalReady({...z,placeId:'s'},[{id:'s',pid:'p',kind:'vak',taak:'Signalisatie',actie:'plaatsen',gedaan:true}],'p'),true,'linked sign ready');
  const remove={id:'r',pid:'p',taak:'Signalisatie',actie:'weghalen',qsGroupId:'v'};eq(vgSignalBlocked(remove,[]),true,'missing parent blocks');eq(vgSignalBlocked(remove,[{...v,qsZones:[z,{...z2,done:false}]}]),true,'removal waits');eq(vgSignalBlocked(remove,[v]),false,'linked zone complete');
- eq(vgSignalBlocked({...remove,actie:'plaatsen'},[v]),false,'placement allowed');eq(vgCanWork(v),true,'assigned can work');eq(vgCanWork({...v,genomen:'other'}),false,'wrong executor');eq(vgQty([z,z2],'length'),100,'length sum');return n;
+ eq(vgSignalBlocked({...remove,actie:'plaatsen'},[v]),true,'unlinked placement blocked');eq(vgSignalBlocked({...remove,actie:'plaatsen'},[{...v,qsZones:[{...z,placeId:'r'},z2]}]),false,'linked placement allowed');eq(vgCanWork(v),true,'assigned can work');eq(vgCanWork({...v,genomen:'other'}),false,'wrong executor');eq(vgQty([z,z2],'length'),100,'length sum');return n;
  }`)()();
 }
 test('Grouped voegvullen model',()=>testVoegGroup(fs.readFileSync(path.join(__dirname,'../index.html'),'utf8')));

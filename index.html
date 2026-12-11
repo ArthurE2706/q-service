@@ -1450,7 +1450,7 @@ function vProject(){
   if(staff){
     if(V.ptab!=='all'&&!W.some(w=>w.k===V.ptab))V.ptab='all';
     h+=`<div class="chips" style="margin-top:2px"><button class="chip ${V.ptab==='all'?'on':''}" onclick="V.ptab='all';render()">Alle opdrachten (${total})</button>${W.map(w=>`<button class="chip ${V.ptab===w.k?'on':''}" onclick="V.ptab='${w.k}';render()">${w.naam} (${w.n(p)})</button>`).join('')}</div>`;
-    if(V.ptab==='all')h+=tasks.length?`<div class="pgrid">${tasks.map(v=>`<div>${taskCard({p,v})}<div class="acts" style="margin:-6px 0 12px"><button class="btn sec sm" onclick="editItem('${v.id}')">✎ Aanpassen</button><button class="btn danger sm" onclick="delItem('${v.id}')">Verwijderen</button></div></div>`).join('')}</div>`:'<div class="empty">Nog geen opdrachten. Voeg werkzaamheden toe via Opdracht toevoegen.</div>';
+    if(V.ptab==='all')h+=tasks.length?`<div class="pgrid">${tasks.map(v=>vgGrouped(v)?vgCard(p,v):`<div>${taskCard({p,v})}<div class="acts" style="margin:-6px 0 12px"><button class="btn sec sm" onclick="editItem('${v.id}')">✎ Aanpassen</button><button class="btn danger sm" onclick="delItem('${v.id}')">Verwijderen</button></div></div>`).join('')}</div>`:'<div class="empty">Nog geen opdrachten. Voeg werkzaamheden toe via Opdracht toevoegen.</div>';
     else h+=`<div class="pgrid">${W.find(w=>w.k===V.ptab).html(p)}</div>`;
   }else{
     // Assigned tasks are usable from the planning; do not extend the older project scope.
@@ -1479,7 +1479,7 @@ function vgPauseZone(z,now,who){if(!z.startedAt)return {...z};const n=Math.max(0
 function vgAggregate(v,zones,now,who,rate){const done=zones.length>0&&zones.every(z=>z.done),active=zones.find(z=>z.startedAt),mins=zones.reduce((s,z)=>s+(Number(z.minutes)||0),0),loc=zones.find(z=>!z.done)||zones[0];
  return {qsZones:zones,qsZoneRev:(Number(v.qsZoneRev)||0)+1,qsStatusOp:now,duur:mins,duurMan:null,qsVorigMin:mins,startOp:active?.startedAt||null,startDoor:active?.startedBy||null,eindOp:done?now:null,gedaan:done,klaarOp:done?(v.gedaan?v.klaarOp||now:now):null,klaarDoor:done?(v.gedaan?v.klaarDoor||who:who):null,qsReviewOp:null,qsReviewDoor:null,qsReviewNaam:null,qsActualQty:vgQty(zones,'actual'),qsQtyUnit:'m',lengte:vgQty(zones,'length'),lat:loc?.lat??null,lng:loc?.lng??null,adres:loc?.adres||null,foto:loc?.photos?.[0]||NOFOTO,gezaagd:zones.every(z=>z.sawn),...(qsNumber(v.qsTarief)!==null?{qsTarief:v.qsTarief}:mins>0&&qsNumber(rate)!==null?{qsTarief:qsNumber(rate)}:{})}}
 function vgSignalReady(zone,items,pid){return !zone.placeId||items.some(s=>s.id===zone.placeId&&s.pid===pid&&s.kind==='vak'&&s.taak==='Signalisatie'&&s.actie!=='weghalen'&&s.gedaan)}
-function vgSignalBlocked(v,items){if(v?.taak!=='Signalisatie')return false;if(v.qsGroupId&&!items.some(p=>p.id===v.qsGroupId&&vgGrouped(p)&&p.pid===v.pid))return true;if(v.actie!=='weghalen')return false;return items.some(p=>vgGrouped(p)&&p.pid===v.pid&&p.qsZones.some(z=>z.removeId===v.id&&!z.done))}
+function vgSignalBlocked(v,items){if(v?.taak!=='Signalisatie')return false;if(v.qsGroupId&&!items.some(p=>p.id===v.qsGroupId&&vgGrouped(p)&&p.pid===v.pid&&p.qsZones.some(z=>(v.actie==='weghalen'?z.removeId:z.placeId)===v.id)))return true;if(v.actie!=='weghalen')return false;return items.some(p=>vgGrouped(p)&&p.pid===v.pid&&p.qsZones.some(z=>z.removeId===v.id&&!z.done))}
 function vgMine(v){return !!v&&v.genomen===AUTH.id}
 function vgCanView(v){return vgGrouped(v)&&(isStaff()||vgMine(v))}
 function vgCanWork(v){return vgCanView(v)&&vgMine(v)&&!v.gedaan&&!v.qsHold&&proj(v.pid)?.status==='open'}
@@ -1489,23 +1489,66 @@ function vgLabel(z){return z.type==='betonvak'?'Betonvak':'Overige voegen'}
 function vgLocation(g){return !!g&&Number.isFinite(g.lat)&&Number.isFinite(g.lng)&&Math.abs(g.lat)<=90&&Math.abs(g.lng)<=180}
 function vgValidZone(z){return ['betonvak','overige'].includes(z.type)&&typeof z.breed==='boolean'&&vgLocation(z)&& (z.type!=='overige'||!!String(z.nota||'').trim())&&(z.length==null||qsNumber(z.length)!==null)&&(!z.needPlace||!!z.placeId)&&(!z.needRemove||!!z.removeId)}
 function vgNewZone(){return {id:uid(),type:'',breed:null,length:null,nota:'',lat:null,lng:null,adres:'',photos:[],afterPhotos:[],needPlace:false,needRemove:false,placeId:null,removeId:null,signalDraft:[],sawn:false,done:false,minutes:0,history:[]}}
+
+/* QS 2.2.1: complete order editor */
+function vgHasHistory(z){return !!(z&&(z.done||z.startedAt||z.sawn||z.minutes>0||z.actual!=null||z.workNote||(z.history||[]).length||(z.afterPhotos||[]).length))}
+function vgOriginalZone(z){return VG?.original?.qsZones?.find(x=>x.id===z.id)}
+function vgSameLoc(a,b){return a.lat===b.lat&&a.lng===b.lng}
+function vgLinks(zones){return new Set(zones.flatMap(z=>[z.placeId,z.removeId].filter(Boolean)))}
+function vgEditProblem(o,zones,items){
+ const by=new Map(zones.map(z=>[z.id,z]));
+ if(by.size!==zones.length)return 'Dubbele werkzone';
+ for(const old of o.qsZones){const z=by.get(old.id);
+ if(!z&&vgHasHistory(old))return 'Werkzone met uitvoeringshistorie kan niet worden verwijderd';
+ if(!z)continue;
+ if(old.done&&JSON.stringify({...old,signalDraft:[]})!==JSON.stringify({...z,signalDraft:[]}))return 'Heropen eerst de afgewerkte werkzone';
+ if(old.startedAt)return 'Pauzeer eerst de actieve werkzone';
+ if(vgHasHistory(old)&&!vgSameLoc(old,z))return 'Locatie met uitvoeringshistorie blijft behouden; voeg een nieuwe werkzone toe';
+ }
+ const after=vgLinks(zones);
+ for(const id of vgLinks(o.qsZones)){if(after.has(id))continue;const s=items.find(x=>x.id===id);if(s?.qsGroupId===o.id&&(s.genomen||s.gedaan||s.startOp||s.eindOp||s.duur>0||s.duurMan>0))return 'Beheer ingeplande of uitgevoerde signalisatie eerst afzonderlijk'}
+ return '';
+}
+function vgEditFresh(st){const v=RAW.items.find(x=>x.id===st.id);return vgGrouped(v)&&!vgActive(v)&&Object.keys(st.expected).every(k=>(v[k]??null)===(st.expected[k]??null))}
+function vgEditOrder(id){
+ const v=RAW.items.find(x=>x.id===id);if(!isStaff()||!vgGrouped(v)||VG_BUSY)return;
+ if(proj(v.pid)?.status==='klaar')return toast('Heropen eerst het project');
+ if(vgActive(v))return toast('Pauzeer eerst de actieve werkzone');
+ if(VG?.batch){if(VG.id===id)vgPending();else toast('Rond eerst de vorige opslag af');return}
+ if(VG?.mode==='edit'&&VG.id===id&&VG.owner===AUTH.id)return vgDraftView();
+ if(VG?.zones?.length&&VG.owner===AUTH.id){ask('Vorig niet-opgeslagen concept vervangen?','Vervangen').then(ok=>{if(ok&&!VG_BUSY&&!VG?.batch){VG=null;vgEditOrder(id)}});return}
+ VG={mode:'edit',owner:AUTH.id,id,pid:v.pid,createdAt:v.tijd||Date.now(),original:clean(v),expected:{...planExpected(v),nota:v.nota??null,spoed:v.spoed??null},zones:clean(v.qsZones).map(z=>({...z,signalDraft:[]})),hours:v.uren??'',day:v.gepland||'',urgent:!!v.spoed,note:v.nota||'',editing:null,batch:null,signals:[],planAfter:false};vgDraftView();
+}
+async function vgAbortEdit(){
+ if(VG_BUSY||VG?.mode!=='edit')return;
+ if(!await ask(VG.batch?'Bewerking verwerpen? Nieuw aangemaakte, nog niet gekoppelde signalisatie blijft geblokkeerd. Controleer de actuele opdracht.':'Niet-opgeslagen wijzigingen wissen?','Verwerpen'))return;
+ VG=null;closeModal();
+}
+async function vgFlushEdit(){
+ const st=VG,b=st?.batch;if(!b||VG_BUSY||!isStaff()||st.owner!==AUTH.id)return;
+ if(!vgEditFresh(st)||proj(st.pid)?.status!=='open'){vgPending();return toast('Opdracht gewijzigd. Verwerp de bewerking en open opnieuw.')}
+ VG_BUSY=true;modal('<h3>Wijzigingen opslaan…</h3>','saving');
+ try{while(b.next<b.rows.length){await putItem(b.rows[b.next],true);b.next++}await planWrite(st.id,st.expected,b.patch);
+ const id=st.id,pid=st.pid,plan=st.planAfter;VG=null;AS=null;closeModal();openProject(pid);toast(b.detached?'Opdracht aangepast. Losgekoppelde signalisatie blijft geblokkeerd.':'Volledige opdracht aangepast');if(plan&&!b.patch.gedaan)toewijzen(id)
+ }catch(e){vgPending();toast('Wijzigingen niet volledig bevestigd')}finally{VG_BUSY=false}
+}
+
 function vgOpenDraft(pid){
  if(!isStaff()||!proj(pid)||proj(pid).status==='klaar')return;
  if(VG_BUSY)return toast('Bezig met opslaan');
  if(VG&&VG.pid!==pid&&VG.batch)return toast('Rond eerst de vorige voegvullingsopdracht af');
- if(!VG||VG.pid!==pid||VG.owner!==AUTH.id)VG={pid,owner:AUTH.id,id:uid(),createdAt:Date.now(),zones:[],hours:'',day:'',urgent:false,note:'',editing:null,batch:null,signals:[],planAfter:false};
+ if(VG?.mode==='edit'){if(VG.owner===AUTH.id){ask('Bewerking verwerpen om nieuwe opdracht te maken?','Nieuwe opdracht').then(ok=>{if(ok&&!VG_BUSY&&!VG?.batch){VG=null;vgOpenDraft(pid)}});return}VG=null}if(!VG||VG.pid!==pid||VG.owner!==AUTH.id)VG={mode:'create',pid,owner:AUTH.id,id:uid(),createdAt:Date.now(),zones:[],hours:'',day:'',urgent:false,note:'',editing:null,batch:null,signals:[],planAfter:false};
  vgDraftView();
 }
 function vgDraftView(){
- const st=VG;if(!st||st.owner!==AUTH.id)return;
- if(st.batch)return vgPending();
- const known=st.zones.reduce((s,z)=>s+(qsNumber(z.length)||0),0),missing=st.zones.filter(z=>z.length==null).length;
- modal('<div class="row"><button class="btn sec sm" onclick="vgBackTypes()">‹ Opdrachttypes</button></div><h3>Voegvullingsopdracht</h3><div class="mut">'+esc(proj(st.pid)?.naam||'')+'</div><div class="card" style="margin-top:12px"><b>'+st.zones.length+' werkzone(s)</b> · '+esc(known)+' m'+(missing?' (onvolledige schatting)':'')+'</div>'+st.zones.map((z,i)=>'<div class="card"><div class="row"><div class="col"><b>Werkzone '+(i+1)+' · '+vgLabel(z)+'</b><div class="mut">'+esc(z.adres||z.lat+', '+z.lng)+'</div><div class="mut">'+(z.breed?'Breed zagen':'Niet breed zagen')+' · '+(z.length??'—')+' m · '+z.photos.length+' foto(s)</div><div class="mut">'+(z.needPlace?'Signalisatie plaatsen ':'')+(z.needRemove?'· Weghalen':'')+'</div></div><button class="btn sec sm" onclick="vgZoneEdit('+i+')">Aanpassen</button><button class="btn danger sm" onclick="vgDraftDelete('+i+')">Verwijder</button></div></div>').join('')+'<button class="btn sec big" onclick="vgZoneEdit(-1)">＋ Werkzone toevoegen</button><label>Geschatte totale werkduur (uur, optioneel)</label><input type="number" min="0.1" step="0.1" value="'+esc(st.hours)+'" oninput="VG.hours=this.value"><label>Gewenste datum (optioneel)</label><input type="date" value="'+esc(st.day)+'" onchange="VG.day=this.value"><label class="row"><input type="checkbox" '+(st.urgent?'checked':'')+' onchange="VG.urgent=this.checked"> Spoedopdracht</label><label>Algemene opmerkingen</label><textarea oninput="VG.note=this.value">'+esc(st.note)+'</textarea><button class="btn sec big" style="margin-top:12px" onclick="vgSave(false)">Opdracht opslaan</button><button class="btn big" style="margin-top:8px" onclick="vgSave(true)">Opslaan en inplannen</button><button class="btn sec big" style="margin-top:8px" onclick="vgDiscard()">Annuleren</button>','nobg');
+ const st=VG;if(!st||st.owner!==AUTH.id)return;if(st.batch)return vgPending();
+ const edit=st.mode==='edit',known=st.zones.reduce((s,z)=>s+(qsNumber(z.length)||0),0),missing=st.zones.filter(z=>z.length==null).length;
+ modal((edit?'':'<div class="row"><button class="btn sec sm" onclick="vgBackTypes()">‹ Opdrachttypes</button></div>')+'<h3>'+(edit?'Opdracht aanpassen':'Voegvullingsopdracht')+'</h3><div class="mut">Voegvullen · '+esc(proj(st.pid)?.naam||'')+'</div>'+(edit?'<p class="mut">Bewerk de volledige opdracht. Reeds geregistreerde uitvoering en uren blijven behouden.</p>':'')+'<div class="card" style="margin-top:12px"><b>'+st.zones.length+' werkzone(s)</b> · '+esc(known)+' m'+(missing?' (onvolledige schatting)':'')+'</div>'+st.zones.map((z,i)=>'<div class="card"><b>Werkzone '+(i+1)+' · '+vgLabel(z)+'</b><div class="mut">'+esc(z.adres||z.lat+', '+z.lng)+'</div><div class="mut">'+(z.breed?'Breed zagen':'Niet breed zagen')+' · '+(z.length??'—')+' m · '+z.photos.length+' foto(s)</div><div class="mut">'+(z.needPlace?'Signalisatie plaatsen ':'')+(z.needRemove?'· Weghalen':'')+'</div>'+(z.nota?'<p class="mut">'+esc(z.nota)+'</p>':'')+'<div class="acts" style="margin-top:8px">'+(z.done?'<span class="badge g">Afgewerkt</span><span class="mut">Heropen via Uitvoering om te wijzigen.</span>':'<button class="btn sec sm" onclick="vgZoneEdit('+i+')">✎ Werkzone aanpassen</button>')+(!vgHasHistory(z)?'<button class="btn danger sm" onclick="vgDraftDelete('+i+')">Verwijderen</button>':'')+'</div></div>').join('')+'<button class="btn sec big" onclick="vgZoneEdit(-1)">＋ Werkzone toevoegen</button><label>Geschatte totale werkduur (uur, optioneel)</label><input type="number" min="0.1" step="0.1" value="'+esc(st.hours)+'" oninput="VG.hours=this.value"><label>Gewenste datum (optioneel)</label><input type="date" value="'+esc(st.day)+'" onchange="VG.day=this.value"><label class="row"><input type="checkbox" '+(st.urgent?'checked':'')+' onchange="VG.urgent=this.checked"> Spoedopdracht</label><label>Algemene opmerkingen</label><textarea oninput="VG.note=this.value">'+esc(st.note)+'</textarea><button class="btn big" style="margin-top:12px" onclick="vgSave(false)">'+(edit?'Wijzigingen opslaan':'Opdracht opslaan')+'</button><button class="btn sec big" style="margin-top:8px" onclick="vgSave(true)">Opslaan en inplannen</button><button class="btn sec big" style="margin-top:8px" onclick="'+(edit?'vgAbortEdit()':'vgDiscard()')+'">Annuleren</button>','nobg');
 }
 function vgBackTypes(){if(VG_BUSY||VG?.batch)return;AS.k=null;renderAS()}
 async function vgDiscard(){if(VG_BUSY||!VG||VG.batch)return;if(VG.zones.length&&!await ask('Concept en nog niet opgeslagen werkzones wissen?','Concept wissen'))return;VG=null;closeModal()}
-async function vgDraftDelete(i){if(VG_BUSY||!VG||VG.batch)return;if(await ask('Deze werkzone uit het concept verwijderen?','Verwijderen')){VG.zones.splice(i,1);vgDraftView()}}
-function vgZoneEdit(i){if(!VG||VG_BUSY||VG.batch)return;VG.editIndex=i;VG.editing=i<0?vgNewZone():clean(VG.zones[i]);vgZoneView()}
+async function vgDraftDelete(i){if(VG_BUSY||!VG||VG.batch)return;if(vgHasHistory(VG.zones[i]))return toast('Uitvoeringshistorie blijft behouden');if(await ask('Deze werkzone uit het concept verwijderen?','Verwijderen')){VG.zones.splice(i,1);vgDraftView()}}
+function vgZoneEdit(i){if(!VG||VG_BUSY||VG.batch)return;if(i>=0&&(VG.zones[i]?.done||VG.zones[i]?.startedAt))return toast('Heropen of pauzeer eerst deze werkzone');VG.editIndex=i;VG.editing=i<0?vgNewZone():clean(VG.zones[i]);vgZoneView()}
 function vgZoneView(){
  const z=VG?.editing;if(!z)return;
  const yesNo=(key)=>'<div class="chips">'+[true,false].map(b=>'<button class="chip '+(z[key]===b?'on':'')+'" onclick="vgZoneChoice(\''+key+'\','+b+')">'+(b?'Ja':'Nee')+'</button>').join('')+'</div>';
@@ -1513,13 +1556,13 @@ function vgZoneView(){
 }
 function vgZoneChoice(key,value){if(!VG?.editing||VG_BUSY)return;const z=VG.editing;z[key]=value;if(key==='needPlace'&&!value){z.placeId=null;z.signalDraft=z.signalDraft.filter(s=>s.actie!=='plaatsen')}if(key==='needRemove'&&!value){z.removeId=null;z.signalDraft=z.signalDraft.filter(s=>s.actie!=='weghalen')}if((key==='needPlace'||key==='needRemove')&&value){vgSignalForm();return}vgZoneView()}
 async function vgLocate(mode){
- const st=VG,z=st?.editing;if(!z||VG_BUSY)return;VG_BUSY=true;
+ const st=VG,z=st?.editing;if(!z||VG_BUSY)return;if(vgHasHistory(vgOriginalZone(z)))return toast('Locatie met uitvoering blijft behouden');VG_BUSY=true;
  try{const p=proj(st.pid),typed=$('#vgAddress')?.value?.trim()||'';const g=mode==='gps'?await getLoc():mode==='project'?(p?.lat!=null?{lat:p.lat,lng:p.lng}:await fwdGeo(p?.naam||'')):await resolveLoc(typed);
- if(VG!==st||st.editing!==z)return;if(!vgLocation(g))return toast('Locatie niet gevonden. Gebruik GPS, adres of coördinaten.');Object.assign(z,{lat:g.lat,lng:g.lng,adres:mode==='address'?typed:mode==='project'?p.adres||p.naam:''});vgZoneView();
+ if(VG!==st||st.editing!==z)return;if(!vgLocation(g))return toast('Locatie niet gevonden. Gebruik GPS, adres of coördinaten.');if(!vgSameLoc(z,g)){z.placeId=null;z.removeId=null;z.signalDraft=[]}Object.assign(z,{lat:g.lat,lng:g.lng,adres:mode==='address'?typed:mode==='project'?p.adres||p.naam:''});vgZoneView();
  }catch(e){toast('Locatie ophalen mislukt')}finally{VG_BUSY=false}
 }
 async function vgDraftPhotos(gal){const st=VG,z=st?.editing;if(!z||VG_BUSY)return;VG_BUSY=true;try{const fs=await takePhoto(gal,gal);if(!fs||VG!==st||st.editing!==z)return;if(z.photos.length+fs.length>10)return toast('Maximaal 10 foto’s per werkzone');z.photos.push(...fs.map(f=>f.d));if(!vgLocation(z)){const g=fs.find(f=>vgLocation(f.gps))?.gps;if(g)Object.assign(z,{lat:g.lat,lng:g.lng,adres:g.adres||''})}vgZoneView()}finally{VG_BUSY=false}}
-function vgSignalChoices(z,action,pid){if(!vgLocation(z))return [];return RAW.items.filter(s=>s.pid===pid&&s.kind==='vak'&&s.taak==='Signalisatie'&&(s.actie==='weghalen'?'weghalen':'plaatsen')===action&&!(action==='weghalen'&&s.gedaan)&&vgLocation(s)&&Math.abs(s.lat-z.lat)<0.00005&&Math.abs(s.lng-z.lng)<0.00005&&!s.qsGroupId)}
+function vgSignalChoices(z,action,pid){const old=vgOriginalZone(z),key=action==='plaatsen'?'placeId':'removeId';if(!vgLocation(z))return [];return RAW.items.filter(s=>s.pid===pid&&s.kind==='vak'&&s.taak==='Signalisatie'&&(s.actie==='weghalen'?'weghalen':'plaatsen')===action&&((old&&old[key]===s.id&&vgSameLoc(old,z))||(!(action==='weghalen'&&s.gedaan)&&vgLocation(s)&&Math.abs(s.lat-z.lat)<0.00005&&Math.abs(s.lng-z.lng)<0.00005&&!s.qsGroupId)))}
 function vgSignalForm(){
  const z=VG?.editing;if(!z)return;const field=(a,id)=>{const prev=z.signalDraft.find(s=>s.actie===a),choices=vgSignalChoices(z,a,VG.pid),picked=z[id]&&choices.some(s=>s.id===z[id])?z[id]:'new';return '<div class="card"><b>Signalisatie '+a+'</b><label>Opdracht</label><select id="vgs-'+a+'"><option value="new">Nieuwe opdracht aanmaken</option>'+choices.map(s=>'<option value="'+esc(s.id)+'" '+(picked===s.id?'selected':'')+'>'+esc((s.gedaan?'Geplaatst · ':'Open · ')+(s.nota||s.adres||s.id))+'</option>').join('')+'</select><label>Locatie (leeg = werkzone)</label><input id="vgsl-'+a+'" value="'+esc(prev?.otherLoc||'')+'" placeholder="Ander adres of coördinaten"><label>Opmerkingen / benodigd materiaal</label><textarea id="vgsn-'+a+'">'+esc(prev?.nota||'')+'</textarea><label>Signalisatieplan (optioneel)</label><input type="file" id="vgsf-'+a+'" accept=".pdf,image/jpeg,image/png"><div class="mut">'+(prev?.planName?'Geselecteerd: '+esc(prev.planName)+' · ':'')+'Algemene projectdocumenten blijven beschikbaar.</div><label class="row"><input type="checkbox" id="vgsp-'+a+'" '+(prev?.urgent?'checked':'')+'> Spoed</label></div>'};
  modal('<h3>Signalisatieopdracht aanmaken</h3><p class="mut">Gekoppeld aan deze werkzone. Afzonderlijke opdrachten voor plaatsen en weghalen.</p>'+(z.needPlace?field('plaatsen','placeId'):'')+(z.needRemove?field('weghalen','removeId'):'')+'<button class="btn big" onclick="vgSignalSave()">Koppelingen bevestigen</button><button class="btn sec big" style="margin-top:8px" onclick="vgZoneView()">Terug naar werkzone</button>','nobg');
@@ -1540,7 +1583,7 @@ async function vgSignalSave(){
  }finally{VG_BUSY=false}
 }
 function vgZoneSave(){
- const z=VG?.editing;if(!z||VG_BUSY)return;if(z.length!==null&&String(z.length).trim()!==''&&qsNumber(z.length)===null)return toast('Vul geldige lopende meters in');z.length=qsNumber(z.length);z.nota=z.nota.trim();
+ const z=VG?.editing;if(!z||VG_BUSY)return;if(z.length!==null&&String(z.length).trim()!==''&&qsNumber(z.length)===null)return toast('Vul geldige lopende meters in');z.length=qsNumber(z.length);z.nota=z.nota.trim();const old=vgOriginalZone(z);if(old&&old.breed!==z.breed&&z.sawn){z.sawn=false;z.history=[...(z.history||[]),{type:'saw-method-change',at:Date.now(),by:AUTH.id,from:old.breed,to:z.breed}]}
  if(!vgValidZone(z)){if(!z.type||typeof z.breed!=='boolean')return toast('Kies het type en breed zagen ja/nee');if(z.type==='overige'&&!z.nota)return toast('Omschrijf de overige voegen');if(!vgLocation(z))return toast('Locatie is verplicht');return vgSignalForm()}
  for(const [id,a] of [[z.placeId,'plaatsen'],[z.removeId,'weghalen']])if(id&&!z.signalDraft.some(s=>s.id===id)&&!vgSignalChoices(z,a,VG.pid).some(s=>s.id===id))return toast('Controleer de signalisatiekoppeling opnieuw');
  if(VG.editIndex<0){if(VG.zones.length>=30)return toast('Maximaal 30 werkzones per opdracht');VG.zones.push(z)}else VG.zones[VG.editIndex]=z;VG.editing=null;vgDraftView();
@@ -1548,24 +1591,28 @@ function vgZoneSave(){
 async function vgSave(planAfter){
  const st=VG;if(!st||VG_BUSY||!isStaff()||AUTH.id!==st.owner||proj(st.pid)?.status!=='open')return;
  if(st.batch)return vgFlush();
+ if(st.mode==='edit'){if(!vgEditFresh(st))return toast('Opdracht gewijzigd. Annuleer en open opnieuw.');const problem=vgEditProblem(st.original,st.zones,RAW.items);if(problem)return toast(problem)}
  if(!st.zones.length||st.zones.some(z=>!vgValidZone(z)))return toast('Voeg minstens één geldige werkzone toe');
  const hrs=qsNumber(st.hours);if(st.hours!==''&&(hrs===null||hrs<=0))return toast('Vul een geldige werkduur in');
  VG_BUSY=true;st.planAfter=!!planAfter;
  try{
+ if(st.mode==='edit'&&st.original.genomen&&st.day&&(st.day!==st.original.gepland||hrs!==st.original.uren)){const o=st.original,cap=opsCapacityFor([o.genomen],st.day),total=dagItems([o.genomen],o.genomenNaam,st.day,o.id).reduce((a,i)=>a+urenVan(i),0)+(hrs||1);if(total>cap&&!await ask('Planning: '+hourText(total)+' u voor '+cap+' u beschikbaar. Toch opslaan?','Toch opslaan')){vgDraftView();return}}
  for(const z of st.zones){for(let i=0;i<z.photos.length;i++){if(String(z.photos[i]).startsWith('data:'))z.photos[i]=await uploadFoto(z.photos[i])}}
  const zones=st.zones.map(z=>{const {signalDraft,...data}=z;return data}),signals=[];
  for(const z of st.zones){for(const s of z.signalDraft||[]){const g=s.loc||z;signals.push({id:s.id,pid:st.pid,kind:'vak',taak:'Signalisatie',actie:s.actie,qsGroupId:st.id,qsZoneId:z.id,nota:s.nota,spoed:s.urgent,lat:g.lat,lng:g.lng,adres:g.adres||null,foto:NOFOTO,zagen:false,gedaan:false,gepland:null,uren:null,tijd:st.createdAt,aangevraagd:st.createdAt,door:AUTH.id,qsPrepared:true,...(s.plan?{plan:s.plan,planNaam:s.planName}:{})})}
  for(const [id,a] of [[z.placeId,'plaatsen'],[z.removeId,'weghalen']])if(id&&!signals.some(s=>s.id===id)&&!vgSignalChoices(z,a,st.pid).some(s=>s.id===id))throw Error('Signalisatiekoppeling gewijzigd')}
  const v={id:st.id,pid:st.pid,kind:'vak',taak:'Voegvullen',zagen:false,spoed:st.urgent,nota:st.note.trim(),uren:hrs,gepland:/^\d{4}-\d{2}-\d{2}$/.test(st.day)?st.day:null,tijd:st.createdAt,aangevraagd:st.createdAt,door:AUTH.id,qsPrepared:true,...vgAggregate({},zones,st.createdAt,AUTH.id,null)};
- st.batch={rows:[...signals,v],next:0};
+ if(st.mode==='edit'){const o=st.original,now=Date.now(),patch={...vgAggregate(o,zones,now,AUTH.id,tarieven()[catOf(o)]),nota:st.note.trim(),spoed:st.urgent,uren:hrs,gepland:v.gepland,qsMetaOp:now};if(patch.gedaan){patch.klaarNaam=o.klaarNaam||myName();if(o.gedaan){patch.klaarOp=o.klaarOp;patch.eindOp=o.eindOp;patch.qsReviewOp=o.qsReviewOp??null;patch.qsReviewDoor=o.qsReviewDoor??null;patch.qsReviewNaam=o.qsReviewNaam??null}}const detached=[...vgLinks(o.qsZones)].some(id=>!vgLinks(zones).has(id)&&RAW.items.some(s=>s.id===id&&s.qsGroupId===o.id));st.batch={rows:signals,next:0,patch,detached}}else st.batch={rows:[...signals,v],next:0};
  }catch(e){toast('Niet opgeslagen: '+String(e?.message||'upload mislukt').slice(0,120));vgDraftView();return}finally{VG_BUSY=false}
  await vgFlush();
 }
-function vgPending(){const st=VG,b=st?.batch;if(!b)return;modal('<h3>Opslaan niet volledig bevestigd</h3><p class="mut">'+b.next+' van '+b.rows.length+' onderdelen bevestigd. Dezelfde IDs worden bij een nieuwe poging gebruikt. Houd de app geopend; reeds opgeslagen onderdelen blijven bestaan.</p><button class="btn big" onclick="vgFlush()">Opnieuw proberen</button><button class="btn sec big" style="margin-top:8px" onclick="closeModal()">Later</button>','nobg')}
-async function vgFlush(){const st=VG,b=st?.batch;if(!b||VG_BUSY||AUTH.id!==st.owner||!isStaff())return;VG_BUSY=true;modal('<h3>Voegvullingsopdracht opslaan…</h3><p class="mut">Opdracht en signalisatiekoppelingen worden bewaard.</p>','saving');try{while(b.next<b.rows.length){await putItem(b.rows[b.next],true);b.next++}const id=st.id,pid=st.pid,plan=st.planAfter;VG=null;AS=null;closeModal();openProject(pid);toast('Voegvullingsopdracht opgeslagen');if(plan)toewijzen(id)}catch(e){vgPending();toast('Opslaan niet volledig bevestigd')}finally{VG_BUSY=false}}
+function vgPending(){const st=VG,b=st?.batch;if(!b)return;modal('<h3>Opslaan niet volledig bevestigd</h3><p class="mut">'+b.next+' van '+b.rows.length+' onderdelen bevestigd. Dezelfde IDs worden bij een nieuwe poging gebruikt. Houd de app geopend; reeds opgeslagen onderdelen blijven bestaan.</p><button class="btn big" onclick="vgFlush()">Opnieuw proberen</button><button class="btn sec big" style="margin-top:8px" onclick="closeModal()">Later</button>'+(st.mode==='edit'?'<button class="btn danger big" style="margin-top:8px" onclick="vgAbortEdit()">Bewerking verwerpen</button>':'') ,'nobg')}
+async function vgFlush(){if(VG?.mode==='edit')return vgFlushEdit();const st=VG,b=st?.batch;if(!b||VG_BUSY||AUTH.id!==st.owner||!isStaff())return;VG_BUSY=true;modal('<h3>Voegvullingsopdracht opslaan…</h3><p class="mut">Opdracht en signalisatiekoppelingen worden bewaard.</p>','saving');try{while(b.next<b.rows.length){await putItem(b.rows[b.next],true);b.next++}const id=st.id,pid=st.pid,plan=st.planAfter;VG=null;AS=null;closeModal();openProject(pid);toast('Voegvullingsopdracht opgeslagen');if(plan)toewijzen(id)}catch(e){vgPending();toast('Opslaan niet volledig bevestigd')}finally{VG_BUSY=false}}
 function vgSummary(v){const zs=v.qsZones,done=vgCount(zs),known=zs.reduce((a,z)=>a+(qsNumber(z.length)||0),0),mins=zs.reduce((a,z)=>a+vgElapsed(z,Date.now()),0);return '<div class="qs-project-stats"><div><b>'+done+'/'+zs.length+'</b><span>Werkzones</span></div><div><b>'+known+' m</b><span>'+(zs.some(z=>z.length==null)?'Bekende lengte':'Geschatte lengte')+'</span></div><div><b>'+fmtDuur(mins)+'</b><span>Gewerkt</span></div></div>'}
 function vgCard(p,v,order=''){
- return '<div class="card '+vcls(v)+' '+(v.gedaan?'done':'')+'"><div class="row">'+order+'<div class="col"><b>'+esc(p.naam)+'</b><div>'+taskBadges(v)+'</div></div></div>'+vgSummary(v)+planSummary(v)+(v.nota?'<p class="mut">'+esc(v.nota)+'</p>':'')+'<button class="btn big" onclick="vgWork('+vgArg(v.id)+')">Open werkzones</button><div class="acts" style="margin-top:8px">'+pdButton(p.id)+(isStaff()&&!v.gedaan?'<button class="btn sec sm" onclick="toewijzen('+vgArg(v.id)+')">Inplannen / toewijzen</button>':'')+(!v.gedaan&&vgMine(v)?'<button class="btn sec sm" onclick="vgPartial('+vgArg(v.id)+')">Resterend werk verzetten</button>':'')+(isStaff()&&v.gedaan&&!v.qsReviewOp?'<button class="btn sec sm" onclick="opsReview('+vgArg(v.id)+')">✓ Controleren</button>':'')+(isBeheer()?'<button class="btn sec sm" onclick="opsCostEdit('+vgArg(v.id)+')">Nacalculatie</button>':'')+'</div></div>';
+ const management=isStaff()&&V.tab==='project',arg=vgArg(v.id),locked=p.status==='klaar';
+ const overview=management?'<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:8px">'+v.qsZones.map((z,i)=>'<div class="row" style="padding:6px 0"><div class="col"><b>'+(i+1)+'. '+vgLabel(z)+'</b><div class="mut">'+esc(z.adres||z.lat+', '+z.lng)+' · '+(z.breed?'Breed zagen':'Niet breed zagen')+(z.length!=null?' · '+esc(z.length)+' m':'')+'</div></div><span class="badge '+(z.done?'g':'n')+'">'+(z.done?'Afgewerkt':z.startedAt?'Bezig':'Open')+'</span></div>').join('')+'</div>':'';
+ return '<div class="card '+vcls(v)+' '+(v.gedaan?'done':'')+'"><div class="row">'+order+'<div class="col"><b>'+esc(management?'Voegvullen':p.naam)+'</b><div>'+taskBadges(v)+'</div></div></div>'+vgSummary(v)+planSummary(v)+(v.nota?'<p class="mut">'+esc(v.nota)+'</p>':'')+overview+'<div class="acts" style="margin-top:10px">'+(management&&!locked?'<button class="btn sm" onclick="vgEditOrder('+arg+')">✎ Opdracht aanpassen</button>':'')+'<button class="btn '+(management?'sec sm':'big')+'" onclick="vgWork('+arg+')">'+(management?'Uitvoering':'Opdracht openen')+'</button>'+pdButton(p.id)+(isStaff()&&!v.gedaan&&!locked?'<button class="btn sec sm" onclick="toewijzen('+arg+')">Inplannen / toewijzen</button>':'')+(!v.gedaan&&vgMine(v)?'<button class="btn sec sm" onclick="vgPartial('+arg+')">Resterend werk verzetten</button>':'')+(isStaff()&&v.gedaan&&!v.qsReviewOp?'<button class="btn sec sm" onclick="opsReview('+arg+')">✓ Controleren</button>':'')+(isBeheer()?'<button class="btn sec sm" onclick="opsCostEdit('+arg+')">Nacalculatie</button>':'')+'</div></div>';
 }
 function vgWork(id){
  const v=RAW.items.find(x=>x.id===id);if(!vgCanView(v))return toast('Opdracht niet beschikbaar');const p=proj(v.pid),can=vgCanWork(v),active=v.qsZones.find(z=>z.startedAt),arg=vgArg(id);
@@ -1603,7 +1650,6 @@ function vgPartial(id){
  modal('<h3>Resterende werkzones</h3><p class="mut">'+vgCount(v.qsZones)+' van '+v.qsZones.length+' afgewerkt. Afgewerkte werkzones, foto’s en uren blijven bewaard.</p><label>Actie</label><select id="vgRemain"><option value="move">Andere uitvoeringsdatum</option><option value="return">Terug naar open planning</option></select><label>Nieuwe datum (bij verzetten)</label><input type="date" id="vgRemainDay" value="'+esc(v.gepland||todayISO())+'"><label>Resterende geschatte uren (optioneel)</label><input type="number" min="0.1" step="0.1" id="vgRemainHours"><label>Reden *</label><textarea id="vgRemainReason"></textarea><button class="btn big" style="margin-top:12px" id="vgRemainSave">Bevestigen</button><button class="btn sec big" onclick="vgWork('+vgArg(id)+')">Terug</button>','nobg');
  const btn=$('#vgRemainSave');btn.onclick=async()=>{if(btn.disabled||!vgCanView(v))return;const action=$('#vgRemain').value,d=$('#vgRemainDay').value,r=$('#vgRemainReason').value.trim(),raw=$('#vgRemainHours').value,hrs=qsNumber(raw);if(!r||(action==='move'&&!/^\d{4}-\d{2}-\d{2}$/.test(d))||(raw!==''&&(hrs===null||hrs<=0)))return toast('Vul een geldige reden, datum en werkduur in');btn.disabled=true;const now=Date.now(),zones=v.qsZones.map(z=>vgPauseZone(z,now,AUTH.id));try{if(action==='move'&&v.genomen&&!await volCheck([v.genomen],v.genomenNaam,d,id,v.genomenNaam||'Uitvoerder')){vgPartial(id);return}await vgCommit(v,zones,{...(action==='return'?clearAssignment():{gepland:d}),...(raw!==''?{uren:hrs}:{}),qsHold:null,qsHoldReason:null,terugReden:r,terugNaam:myName(),terugOp:now,terugGezien:false,qsPartialHistory:[...(v.qsPartialHistory||[]),{at:now,by:AUTH.id,action,reason:r,day:action==='move'?d:null}]});closeModal();toast('Resterend werk opnieuw te plannen; uren behouden')}catch(e){btn.disabled=false;planError(e)}};
 }
-function vgEditOrder(id){const v=RAW.items.find(x=>x.id===id);if(!isStaff()||!vgGrouped(v)||v.gedaan)return;modal('<h3>Voegvullingsopdracht aanpassen</h3><label>Geschatte uren (resterend)</label><input type="number" min="0.1" step="0.1" id="vgEditHours" value="'+esc(v.uren??'')+'"><label>Algemene opmerkingen</label><textarea id="vgEditNote">'+esc(v.nota||'')+'</textarea><label class="row"><input type="checkbox" id="vgEditUrgent" '+(v.spoed?'checked':'')+'> Spoed</label><button class="btn big" id="vgEditSave">Opslaan</button><button class="btn sec big" onclick="vgWork('+vgArg(id)+')">Terug</button>','nobg');const btn=$('#vgEditSave');btn.onclick=async()=>{if(btn.disabled)return;const raw=$('#vgEditHours').value,n=qsNumber(raw);if(raw!==''&&(n===null||n<=0))return toast('Ongeldige werkduur');btn.disabled=true;try{await planWrite(id,planExpected(v),{uren:n,nota:$('#vgEditNote').value.trim(),spoed:$('#vgEditUrgent').checked,qsMetaOp:Date.now()});vgWork(id)}catch(e){btn.disabled=false;planError(e)}}}
 
 function asTypeMenu(){
   const descriptions={vg:'Voegen vullen, eventueel met zaagwerk',zg:'Normaal of breed zagen',kz:'Krimpvoegen zagen',ws:'Signalisatie plaatsen of weghalen',bo:'Boorsessie en boorkernen',ov:'Andere werkzaamheden of transport'};
@@ -1801,7 +1847,7 @@ function setLoc(id){
 }
 /* Opdracht achteraf aanpassen (locatie, foto, plan, datum, signalisatie) */
 let EI=null;
-function editItem(id){const v=RAW.items.find(x=>x.id===id);if(vgGrouped(v))return vgWork(id);EI={id,patch:{}};eiRender()}
+function editItem(id){const v=RAW.items.find(x=>x.id===id);if(vgGrouped(v))return vgEditOrder(id);EI={id,patch:{}};eiRender()}
 const eiDirty=()=>!!EI&&Object.keys(EI.patch).length>0;
 function eiRender(){if(!EI)return;const id=EI.id,v0=RAW.items.find(x=>x.id===id);if(!v0)return;const v={...v0,...EI.patch};const p=proj(v.pid),sig=v.taak==='Signalisatie',nf=String(v.foto||'').startsWith('data:image/svg');
   modal(`<h3 style="margin-top:0">Aanpassen</h3><div class="mut" style="margin-top:-6px">${esc(v.taak||'Betonvak')}${sig&&v.actie?' '+esc(v.actie):''} · ${esc(p?p.naam:'')}</div>
