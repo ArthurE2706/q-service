@@ -328,6 +328,7 @@ input[type=text],input[type=password],input[type=search],input[type=date],textar
 .qs-ops{margin-top:10px;padding:10px 0;border-top:1px solid var(--line)}.qs-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}.qs-meta span{display:block;color:var(--mut);font-size:12px}.qs-meta b{display:block;overflow-wrap:anywhere}
 .qs-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.qs-kpis .card{margin:0 0 4px}.qs-kpis b{display:block;font-size:23px;margin-top:3px}.qs-week{display:grid;grid-template-columns:55px minmax(0,1fr) 80px;gap:12px;align-items:center;margin-top:14px;font-size:12px}.qs-bar{height:8px;background:var(--line);border-radius:8px;overflow:hidden;margin:4px 0}.qs-bar i{display:block;height:100%;background:#7897db;border-radius:8px}.qs-bar i.qs-done{background:var(--ok)}@media(min-width:760px){.qs-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .qs-project-head{padding:18px}.qs-project-head>.row b{font-size:20px;overflow-wrap:anywhere}.qs-project-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}.qs-project-stats>div{background:var(--or2);border-radius:12px;padding:12px;text-align:center}.qs-project-stats b{display:block;font-size:23px}.qs-project-stats span{font-size:11px;color:var(--mut)}.qs-doc-row{display:flex;gap:8px;align-items:center;padding:12px 0;border-top:1px solid var(--line);flex-wrap:wrap}.qs-doc-row .col{flex:1 1 160px;overflow-wrap:anywhere}.qs-project-tabs{margin-top:12px}
+.as-type-list{display:flex;flex-direction:column;gap:8px;margin-top:8px}.as-type-row{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;background:#f4f6f2;color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:13px 15px;min-height:62px;font:inherit;cursor:pointer;transition:background .15s,border-color .15s}.as-type-row:hover,.as-type-row:focus-visible{background:var(--or2);border-color:var(--or)}.as-type-row:active{transform:scale(.99)}.as-type-copy{display:flex;flex-direction:column;gap:3px;min-width:0}.as-type-copy b{font-size:16px;line-height:1.3}.as-type-copy>span{font-size:12px;line-height:1.4;color:var(--mut);overflow-wrap:anywhere}.as-type-arrow{flex:none;font-size:24px;color:var(--mut)}.as-type-extra{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}.as-type-extra label{margin-top:0;font-size:12px}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -1425,11 +1426,11 @@ function vProject(){
     h+=staff?opsProjectMeta(p)+kostCard(p)+`<div class="card"><b>Projectbeheer</b><div class="acts" style="margin-top:10px"><button class="btn sec sm" onclick="editProject('${p.id}')">Naam aanpassen</button><button class="btn sec sm" onclick="reportPdf('${p.id}')">📄 Rapport PDF</button><button class="btn wa sm" onclick="waShare('${p.id}')">WhatsApp</button><button class="btn sec sm" onclick="mergeProject('${p.id}')">Samenvoegen</button><button class="btn danger sm" onclick="delProject('${p.id}')">🗑 Verwijderen</button></div></div>`:`<div class="card"><b>${esc(p.naam)}</b><div class="mut">${fmtD(p.datum)}</div>${p.qsProjectNote?`<p>${esc(p.qsProjectNote)}</p>`:''}</div>`;
     return `<div class="pview">${h}</div>`;
   }
-  if(staff&&p.status!=='klaar')h+=`<button class="btn big" style="margin-bottom:12px" onclick="addSheet('${p.id}')">＋ Nieuwe opdracht</button>`;
+  if(staff&&p.status!=='klaar')h+=`<button class="btn big" style="margin-bottom:12px" onclick="addSheet('${p.id}')">＋ Opdracht toevoegen</button>`;
   if(staff){
     if(V.ptab!=='all'&&!W.some(w=>w.k===V.ptab))V.ptab='all';
     h+=`<div class="chips" style="margin-top:2px"><button class="chip ${V.ptab==='all'?'on':''}" onclick="V.ptab='all';render()">Alle opdrachten (${total})</button>${W.map(w=>`<button class="chip ${V.ptab===w.k?'on':''}" onclick="V.ptab='${w.k}';render()">${w.naam} (${w.n(p)})</button>`).join('')}</div>`;
-    if(V.ptab==='all')h+=tasks.length?`<div class="pgrid">${tasks.map(v=>`<div>${taskCard({p,v})}<div class="acts" style="margin:-6px 0 12px"><button class="btn sec sm" onclick="editItem('${v.id}')">✎ Aanpassen</button><button class="btn danger sm" onclick="delItem('${v.id}')">Verwijderen</button></div></div>`).join('')}</div>`:'<div class="empty">Nog geen opdrachten. Voeg werkzaamheden toe via Nieuwe opdracht.</div>';
+    if(V.ptab==='all')h+=tasks.length?`<div class="pgrid">${tasks.map(v=>`<div>${taskCard({p,v})}<div class="acts" style="margin:-6px 0 12px"><button class="btn sec sm" onclick="editItem('${v.id}')">✎ Aanpassen</button><button class="btn danger sm" onclick="delItem('${v.id}')">Verwijderen</button></div></div>`).join('')}</div>`:'<div class="empty">Nog geen opdrachten. Voeg werkzaamheden toe via Opdracht toevoegen.</div>';
     else h+=`<div class="pgrid">${W.find(w=>w.k===V.ptab).html(p)}</div>`;
   }else{
     // Assigned tasks are usable from the planning; do not extend the older project scope.
@@ -1445,9 +1446,19 @@ const curType=()=>TYPES.includes(S.settings.lastType)?S.settings.lastType:TYPES[
 let AS=null,ASBUSY=false;
 const ASOPT=[['vg','Voegvullen'],['zg','Zagen'],['kz','Krimpzagen'],['ws','Werfsignalisatie'],['bo','Boren'],['ov','Overige']];
 function addSheet(pid){if(!isStaff()||!proj(pid))return;V.psection='tasks';if(proj(pid)?.status==='klaar')return toast('Heropen het project vóór je werk toevoegt');if(ASBUSY)return toast('Bezig met opslaan');if(AS&&AS.pending)return showASPending();AS={pid,k:null,zt:S.settings.lastZaagType||'normaal',zagen:S.settings.lastZagen==='nee'?'nee':(S.settings.lastZaagType||'normaal'),sw:S.settings.lastSigWeg==='ja',useProj:false,wa:'plaatsen',dag:null,spoed:false};renderAS()}
-function asPick(k){AS.k=k;renderAS()}
+function asPick(k){if(!AS||ASBUSY||AS.pending||(!ASOPT.some(([x])=>x===k)&&k!=='bv'))return;AS.k=k;renderAS();const box=$('#overlay')?.querySelector('.box');if(box)box.scrollTop=0}
+function asChooseType(){if(!AS||ASBUSY||AS.pending)return;AS.k=null;renderAS();const box=$('#overlay')?.querySelector('.box');if(box)box.scrollTop=0}
+function asTypeMenu(){
+  const descriptions={vg:'Voegen vullen, eventueel met zaagwerk',zg:'Normaal of breed zagen',kz:'Krimpvoegen zagen',ws:'Signalisatie plaatsen of weghalen',bo:'Boorsessie en boorkernen',ov:'Andere werkzaamheden of transport'};
+  return `<div class="as-type-list" role="group" aria-label="Opdrachttype">${ASOPT.map(([x,l])=>`<button type="button" class="as-type-row" onclick="asPick('${x}')"><span class="as-type-copy"><b>${esc(l)}</b><span>${esc(descriptions[x]||'')}</span></span><span class="as-type-arrow" aria-hidden="true">›</span></button>`).join('')}</div><div class="as-type-extra"><label>Registratie zonder opdracht</label><button type="button" class="as-type-row" onclick="asPick('bv')"><span class="as-type-copy"><b>Betonvak</b><span>Enkel locatie en foto vastleggen</span></span><span class="as-type-arrow" aria-hidden="true">›</span></button></div>`;
+}
 function renderAS(){
   const p=proj(AS.pid),k=AS.k;
+  if(!k){
+    modal(`<h3 style="margin-top:0">Opdracht toevoegen</h3><div class="mut">${esc(p?p.naam:'Project')}</div><label>Kies de werkzaamheden</label>${asTypeMenu()}<button class="btn sec big" style="margin-top:16px" onclick="closeModal()">Annuleren</button>`);
+    return;
+  }
+  const typeName=k==='bv'?'Betonvak':ASOPT.find(([x])=>x===k)?.[1]||'Opdracht';
   let body='';
   if(k==='vg')body=`<label>Moet het gezaagd worden?</label><div class="chips">${[['nee','Niet zagen'],['normaal','Normaal zagen'],['breed','Breed zagen']].map(([x,l])=>`<button class="chip ${AS.zagen===x?'on':''}" onclick="AS.zagen='${x}';renderAS()">${l}</button>`).join('')}</div>
     <label>Moet er signalisatie weg?</label><div class="chips"><button class="chip ${AS.sw?'on':''}" onclick="AS.sw=true;renderAS()">Ja, weghalen</button><button class="chip ${AS.sw?'':'on'}" onclick="AS.sw=false;renderAS()">Nee</button></div>`;
@@ -1466,10 +1477,7 @@ function renderAS(){
   const foto=k&&k!=='bo'?(k==='ws'?`<button class="btn big" style="margin-top:14px" onclick="doAS(false,false,true)">📄 Plan uploaden</button><button class="btn sec big" style="margin-top:8px" onclick="doAS(false,false)">📷 Foto toevoegen</button>`:`<button class="btn big" style="margin-top:14px" onclick="doAS(false,false)">📷 Foto toevoegen</button>`)+`
     <div style="text-align:center;margin-top:8px"><button class="btn sec sm" onclick="doAS(true,false)">🖼 Foto uit galerij</button></div>
     <button class="btn sec big" style="margin-top:10px" onclick="doAS(false,true)">Doorgaan</button>`:k==='bo'?`<div class="mut" style="margin-top:10px">Je maakt een boorsessie aan. De boorkernen (type en foto’s) voeg je daarna toe bij de opdrachten.</div><button class="btn big" style="margin-top:14px" onclick="doAS(false,true)">Boorsessie aanmaken</button>`:'';
-  modal(`<h3 style="margin-top:0">Nieuwe opdracht · ${esc(p?p.naam:'project')}</h3>
-  <label style="margin-top:0">Wat wil je toevoegen?</label>
-  <div class="chips">${ASOPT.map(([x,l])=>`<button class="chip ${k===x?'on':''}" onclick="asPick('${x}')">${l}</button>`).join('')}</div>
-  <div class="row" style="margin-top:2px;align-items:center"><div class="mut col">Elke keuze wordt een aparte opdracht in dit project.</div><button class="btn sec sm ${k==='bv'?'on':''}" style="${k==='bv'?'background:#0b0b0c;color:var(--or);border-color:#0b0b0c;':''}padding:6px 10px;font-size:13px" onclick="asPick('bv')">＋ Betonvak</button></div>
+  modal(`<div class="row" style="margin-bottom:12px"><button type="button" class="btn sec sm" onclick="asChooseType()">‹ Terug naar keuze</button></div><h3 style="margin-top:0">${esc(typeName)} toevoegen</h3><div class="mut" style="margin-bottom:12px">${esc(p?p.naam:'Project')}</div>
   ${body}${k&&k!=='bv'?`<label>Prioriteit</label><label class="row"><input type="checkbox" ${AS.spoed?'checked':''} onchange="AS.spoed=this.checked"> Spoedopdracht</label>${['vg','zg','kz'].includes(k)?`<label>Geschatte lengte (meter, optioneel)</label><input type="number" min="0" step="any" value="${esc(AS.lengte??'')}" oninput="AS.lengte=this.value">`:''}`:''}${k?`<label>Opmerking <span style="font-weight:400">(niet verplicht)</span></label><textarea id="asn" placeholder="${k==='ov'?'Bv. container ophalen, materiaal afhalen bij de leverancier…':'Bv. let op kabels, sleutel bij de buren, enkel voormiddag…'}" oninput="AS.nota=this.value" style="min-height:70px">${esc(AS.nota||'')}</textarea>`:''}${uren}${dag}${loc}${foto}
   <button class="btn sec big" style="margin-top:8px" onclick="closeModal()">Annuleer</button>`);
   wireAdrQ();
