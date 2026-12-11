@@ -34,18 +34,25 @@ window.QSDB = {
       return {
         async set(o) {
           const prev = cache[t].get(id); cache[t].set(id, o); emit(t);
-          const { error } = await SB.from(t).upsert({ id, data: o, updated_at: new Date().toISOString() });
-          if (error) { undo(prev); throw error; }
+          try {
+            const { error } = await SB.from(t).upsert({ id, data: o, updated_at: new Date().toISOString() });
+            if (error) throw error;
+          } catch (e) { if (cache[t].get(id) === o) undo(prev); throw e; }
         },
         async update(patch) {
-          const prev = cache[t].get(id); if (prev) { cache[t].set(id, { ...prev, ...patch }); emit(t); }
-          const { data, error } = await SB.rpc('patch_doc', { tbl: t, did: id, p: patch });
-          if (error || !data) { undo(prev); throw error || new Error('Geen toegang'); }
+          const prev = cache[t].get(id), optimistic = prev ? { ...prev, ...patch } : undefined;
+          if (optimistic) { cache[t].set(id, optimistic); emit(t); }
+          try {
+            const { data, error } = await SB.rpc('patch_doc', { tbl: t, did: id, p: patch });
+            if (error || !data) throw error || new Error('Geen toegang');
+          } catch (e) { if (optimistic && cache[t].get(id) === optimistic) undo(prev); throw e; }
         },
         async delete() {
           const prev = cache[t].get(id); cache[t].delete(id); emit(t);
-          const { data, error } = await SB.from(t).delete().eq('id', id).select('id');
-          if (error || !data || !data.length) { undo(prev); throw error || new Error('Geen toegang'); }
+          try {
+            const { data, error } = await SB.from(t).delete().eq('id', id).select('id');
+            if (error || !data || !data.length) throw error || new Error('Geen toegang');
+          } catch (e) { if (!cache[t].has(id)) undo(prev); throw e; }
         }
       };
     };

@@ -381,7 +381,7 @@ function resize(file,max=900,q=.62){return new Promise((res,rej)=>{const fr=new 
 async function exifGps(file){try{const v=new DataView(await file.slice(0,262144).arrayBuffer());if(v.getUint16(0)!==0xFFD8)return null;let o=2;while(o<v.byteLength-4){const m=v.getUint16(o),len=v.getUint16(o+2);if(m===0xFFE1){if(v.getUint32(o+4)!==0x45786966)return null;const t=o+10,le=v.getUint16(t)===0x4949,g16=x=>v.getUint16(x,le),g32=x=>v.getUint32(x,le);const ifd=t+g32(t+4),n=g16(ifd);let gps=0;for(let i=0;i<n;i++){const e=ifd+2+i*12;if(g16(e)===0x8825)gps=t+g32(e+8)}if(!gps)return null;const rat=x=>g32(x)/g32(x+4),dms=x=>{const a=t+g32(x+8);return rat(a)+rat(a+8)/60+rat(a+16)/3600};let la,ln,lr,lo;const k=g16(gps);for(let i=0;i<k;i++){const e=gps+2+i*12,tag=g16(e);if(tag===1)lr=String.fromCharCode(v.getUint8(e+8));else if(tag===2)la=dms(e);else if(tag===3)lo=String.fromCharCode(v.getUint8(e+8));else if(tag===4)ln=dms(e)}if(la==null||ln==null||isNaN(la+ln))return null;return{lat:+(lr==='S'?-la:la).toFixed(6),lng:+(lo==='W'?-ln:ln).toFixed(6)}}if(m<0xFF00)break;o+=2+len}}catch(e){}return null}
 function getLoc(){return new Promise(res=>{if(!navigator.geolocation)return res(null);let done=false;const f=v=>{if(!done){done=true;res(v)}};setTimeout(()=>f(null),9000);try{navigator.geolocation.getCurrentPosition(p=>f({lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6)}),()=>f(null),{enableHighAccuracy:true,timeout:8000,maximumAge:5000})}catch(e){f(null)}})}
 /* Foto nemen: geeft [{d: dataURL, gps}] ; gps uit de foto zelf (EXIF) of anders de GPS van het toestel */
-function takePhoto(multi,gal){const locP=gal?Promise.resolve(null):getLoc();return new Promise(res=>{const el=(multi||gal)?$('#pick'):$('#cam');el.value='';el.onchange=async()=>{const fs=[...el.files];if(!fs.length)return res(null);toast('Foto en locatie verwerken…');const live=await locP;res(await Promise.all(fs.map(async f=>({d:await resize(f),gps:(await exifGps(f))||live,tijd:gal&&f.lastModified?f.lastModified:null}))))};el.click()})}
+function takePhoto(multi,gal){const locP=gal?Promise.resolve(null):getLoc();return new Promise(res=>{const el=(multi||gal)?$('#pick'):$('#cam');el.value='';el.oncancel=()=>res(null);el.onchange=async()=>{const fs=[...el.files];if(!fs.length)return res(null);try{toast('Foto en locatie verwerken…');const live=await locP;res(await Promise.all(fs.map(async f=>({d:await resize(f),gps:(await exifGps(f))||live,tijd:gal&&f.lastModified?f.lastModified:null}))))}catch(e){toast('Foto verwerken mislukt. Probeer opnieuw.');res(null)}};el.click()})}
 const galBtn=(fn,pid,x)=>`<button class="btn sec big" style="margin-top:8px" onclick="${fn}('${pid}',true${x===undefined?'':','+x})">🖼 Foto uit galerij</button>`;
 function hav(a,b){const R=6371,d=Math.PI/180,x=(b.lat-a.lat)*d,y=(b.lng-a.lng)*d,h=Math.sin(x/2)**2+Math.cos(a.lat*d)*Math.cos(b.lat*d)*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
 function parseCoords(t){const m=String(t).match(/(-?\d{1,3}\.\d+)[\s,;]+(-?\d{1,3}\.\d+)/);return m?{lat:+m[1],lng:+m[2]}:null}
@@ -406,7 +406,7 @@ function rebuild(){
 }
 const clean=o=>JSON.parse(JSON.stringify(o));
 const fail=()=>toast('Opslaan mislukt. Heb je bewerkrechten en verbinding?');
-function putProj(p){const {id,cores,vakken,zagen,sigop,boor,overig,fotos,...r}=p;return AUTH.db.doc('projects/'+id).set(clean(r)).catch(fail)}
+function putProj(p,strict=false){const {id,cores,vakken,zagen,sigop,boor,overig,fotos,...r}=p;const write=AUTH.db.doc('projects/'+id).set(clean(r));return strict?write:write.catch(fail)}
 /* Foto's staan in Supabase Storage (bucket 'fotos'); lukt uploaden niet, dan blijft de foto in de database staan. */
 const FOTO_BASE=()=>((window.QS_CONFIG||{}).url||'')+'/storage/v1/object/public/fotos/';
 async function uploadFoto(d){
@@ -435,7 +435,7 @@ function editTel(){modal(`<h3 style="margin-top:0">Mijn telefoonnummer</h3><div 
 function editTelG(ids,cur){modal(`<h3 style="margin-top:0">Telefoonnummer</h3><label>Telefoonnummer</label><input type="text" id="tl" inputmode="tel" value="${esc(cur||'')}" placeholder="bv. 0470 12 34 56"><div class="row" style="margin-top:14px"><button class="btn sec col" onclick="closeModal()">Annuleer</button><button class="btn col" id="tls">Opslaan</button></div>`);$('#tls').onclick=async()=>{const raw=$('#tl').value.trim(),t=normTel(raw),L=ids.split(',').filter(Boolean);closeModal();if(L.includes(AUTH.id))await saveMyTel(raw);const others=L.filter(id=>id!==AUTH.id);for(const id of others)await memberSet(id,{tel:t});toast('Telefoonnummer opgeslagen');render()}}
 const fmtTel=t=>{t=String(t||'');return t.startsWith('32')?'0'+t.slice(2).replace(/(\d{3})(\d{2})(\d{2})(\d+)/,'$1 $2 $3 $4'):t};
 async function uploadFile(file){if(!SB||!SB.storage)throw new Error('geen opslag');const ext=(file.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,5);const path=(crypto.randomUUID?crypto.randomUUID():uid()+uid())+'.'+ext;const {error}=await SB.storage.from('fotos').upload(path,file,{contentType:file.type||'application/octet-stream',cacheControl:'31536000'});if(error)throw error;return FOTO_BASE()+path}
-function pickPlan(){return new Promise(res=>{const el=$('#planf');el.value='';el.onchange=()=>res(el.files[0]||null);el.click()})}
+function pickPlan(){return new Promise(res=>{const el=$('#planf');el.value='';el.oncancel=()=>res(null);el.onchange=()=>res(el.files[0]||null);el.click()})}
 /* Meldingen */
 let SWR=null;try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(r=>SWR=r).catch(()=>{})}catch(e){}
 const wantsNotif=()=>isUitv()||isBeheer();
@@ -477,7 +477,7 @@ async function delFotoFiles(urls){const base=FOTO_BASE(),ps=urls.filter(u=>u&&St
 const FD={};
 async function fotoData(u){if(!u||String(u).startsWith('data:'))return u;if(FD[u])return FD[u];try{const b=await (await fetch(u)).blob();return FD[u]=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)})}catch(e){return u}}
 const myName=()=>((AUTH.members||[]).find(m=>m.id===AUTH.id)||{}).naam||S.settings.lastNaam||'';
-async function putItem(it){const {id,nr,...r}=it;if(r.door===AUTH.id&&!r.doorNaam&&myName())r.doorNaam=myName();if(r.foto)r.foto=await storeFoto(r.foto);if(r.foto2)r.foto2=await storeFoto(r.foto2);return AUTH.db.doc('items/'+id).set(clean(r)).catch(fail)}
+async function putItem(it,strict=false){const {id,nr,...r}=it;if(r.door===AUTH.id&&!r.doorNaam&&myName())r.doorNaam=myName();if(r.foto)r.foto=await storeFoto(r.foto);if(r.foto2)r.foto2=await storeFoto(r.foto2);const write=AUTH.db.doc('items/'+id).set(clean(r));return strict?write:write.catch(fail)}
 function updItem(id,patch){return AUTH.db.doc('items/'+id).update(clean(patch)).catch(fail)}
 function updProj(id,patch){return AUTH.db.doc('projects/'+id).update(clean(patch)).catch(fail)}
 function delDoc(path){return AUTH.db.doc(path).delete().catch(fail)}
@@ -596,7 +596,7 @@ function fillMissingAdres(){
 const adresHtml=v=>v.adres?`<div class="mut">📍 ${esc(v.adres)}</div>`:v.lat!=null?`<div class="mut">📍 ${(+v.lat).toFixed(5)}, ${(+v.lng).toFixed(5)}</div>`:'';
 
 function ensureLoc(g){return new Promise(res=>{if(g)return res(g);
-  modal(`<h3 style="margin-top:0">⚠️ Geen locatie bij deze foto</h3><p class="mut">Zonder locatie kan niemand het betonvak terugvinden.</p><button class="btn big" id="el1">📍 Mijn huidige locatie</button><label>Of typ een adres, plak coördinaten of een Google Maps-link</label><input type="text" id="el2" placeholder="bv. Dorpsstraat 12, Ophasselt"><button class="btn big" style="margin-top:10px" id="el3">Bewaren met deze locatie</button><div class="row" style="margin-top:10px"><button class="btn sec col" id="el4">Toch zonder bewaren</button><button class="btn danger col" id="el5">Annuleer</button></div>`);
+  modal(`<h3 style="margin-top:0">⚠️ Geen locatie bij deze foto</h3><p class="mut">Zonder locatie kan niemand het betonvak terugvinden.</p><button class="btn big" id="el1">📍 Mijn huidige locatie</button><label>Of typ een adres, plak coördinaten of een Google Maps-link</label><input type="text" id="el2" placeholder="bv. Dorpsstraat 12, Ophasselt"><button class="btn big" style="margin-top:10px" id="el3">Bewaren met deze locatie</button><div class="row" style="margin-top:10px"><button class="btn sec col" id="el4">Toch zonder bewaren</button><button class="btn danger col" id="el5">Annuleer</button></div>`,'loc-choice');
   const fin=v=>{closeModal();res(v)};
   $('#el1').onclick=async()=>{toast('Locatie ophalen…');const l=await getLoc();l?fin(l):toast('Geen locatie beschikbaar')};
   $('#el3').onclick=async()=>{toast('Zoeken…');const c=await resolveLoc($('#el2').value);c?fin(c):toast('Adres of coördinaten niet gevonden')};
@@ -1045,7 +1045,7 @@ const nSg=p=>(p.fotos||[]).filter(f=>!f.soort).length+(p.sigop||[]).length;
 function pcard(p){const a=allV(p);const d=a.filter(v=>v.gedaan||!v.taak).length;const op=a.filter(v=>!v.gedaan&&v.taak).length;
   const bad=WERK.filter(w=>w.n(p)).map(w=>`<span class="badge ${w.cls}">${w.n(p)} ${w.naam.toLowerCase()}</span>`).join(' ');
   return `<div class="card" onclick="openProject('${p.id}')" style="cursor:pointer"><div class="row"><div class="col"><b>${esc(p.naam)}</b>${p.spoed?' <span class="badge r">🔥 Spoed</span>':''}${op?` <span class="badge">${op} open</span>`:''}<div class="mut">${fmtD(p.datum)}${p.status==='klaar'?' · afgewerkt'+doorKlaar(p):''}${puDef()!=='mij'?' · '+(isMine(p)?'jij':esc(ownerName(p)||'onbekend')):''}</div><div style="margin-top:4px">${bad||'<span class="mut">Nog leeg</span>'}</div></div><span style="font-size:22px;color:var(--mut)">›</span></div>${a.length?`<div class="bar" style="margin-top:8px"><i style="width:${d/a.length*100}%"></i></div>`:''}</div>`}
-function confirmProject(){toast(navigator.onLine?'Project opgeslagen':'Opgeslagen op dit toestel; wordt verstuurd zodra je weer verbinding hebt');go('projects')}
+function confirmProject(){go('projects')}
 function openProject(id){const p=proj(id);const w=WERK.filter(x=>(!isUitv()||x.uitv)&&(!x.hide0||x.n(p)));V.ptab=(w.find(x=>x.n(p))||w.find(x=>x.k==='b')||w[0]).k;go('project',id)}
 let NP=null,npT=null,NPS=false;
 async function addrSearch(q){
@@ -1060,6 +1060,7 @@ async function addrSearch(q){
 }
 function newProject(){
   NP=null;NPS=false;
+  const projectId=uid(),createdAt=Date.now();
   modal(`<h3 style="margin-top:0">Nieuw project</h3><label>Straat en huisnummer</label><div class="row" style="gap:8px"><input type="text" id="pn" placeholder="Straat en gemeente, bv. Dorpsstraat Ophasselt" autocomplete="off" autocorrect="off" enterkeyhint="search" style="flex:1"><input type="text" id="phn" placeholder="Nr." autocomplete="off" style="width:84px;flex:none" aria-label="Huisnummer"></div>
   <div id="asug" style="margin-top:6px"></div>
   <div class="chips" id="ns" style="margin-top:8px"><button class="chip" id="nb">📍 Straat waar ik sta</button></div>
@@ -1072,11 +1073,14 @@ function newProject(){
     npT=setTimeout(async()=>{box.innerHTML='<div class="mut" style="padding:6px 2px">Adres zoeken…</div>';const r=await addrSearch(q);if(!$('#asug')||$('#pn').value.trim()!==q)return;
       box.innerHTML=r.length?r.map((x,i)=>`<button class="btn sec" style="width:100%;justify-content:flex-start;text-align:left;margin-bottom:6px;font-weight:600" data-i="${i}">📍 ${esc(x.nm)}</button>`).join(''):'<div class="mut" style="padding:6px 2px">Geen adres gevonden. Je kan de naam ook zelf typen.</div>';
       box.querySelectorAll('[data-i]').forEach(bt=>bt.onclick=()=>{const x=r[+bt.dataset.i];if(x.nr)$('#phn').value=x.nr;$('#pn').value=[x.st,[x.pc,x.town].filter(Boolean).join(' ')].filter(Boolean).join(', ')||x.nm;NP={...x};box.innerHTML='';if(!x.nr)$('#phn').focus()})},700)};
-  $('#pc').onclick=async()=>{const nr=($('#phn').value||'').trim();let naam=$('#pn').value.trim();
+  $('#pc').onclick=async()=>{const btn=$('#pc');if(btn.disabled)return;const nr=($('#phn').value||'').trim();let naam=$('#pn').value.trim();
     if(NP&&NP.st){naam=[[NP.st,nr].filter(Boolean).join(' '),[NP.pc,NP.town].filter(Boolean).join(' ')].filter(Boolean).join(', ');NP.adres=naam}
     else if(nr&&naam){const k=naam.indexOf(',');naam=k>0?naam.slice(0,k)+' '+nr+naam.slice(k):naam+' '+nr}
-    naam=naam||('Project '+new Date().toLocaleDateString('nl-BE'));const p={id:uid(),naam,datum:Date.now(),status:'open',door:AUTH.id,doorNaam:myName(),doorTel:normTel(myTel()),spoed:!!NPS};if(NP){p.lat=NP.lat;p.lng=NP.lng;p.adres=NP.adres}closeModal();await putProj(p);openProject(p.id);
-    if(nr&&(!NP||NP.nr!==nr)){fwdGeo(naam).then(c=>{if(c)updProj(p.id,{lat:c.lat,lng:c.lng,adres:naam})})}};
+    naam=naam||('Project '+new Date().toLocaleDateString('nl-BE'));const p={id:projectId,naam,datum:createdAt,status:'open',door:AUTH.id,doorNaam:myName(),doorTel:normTel(myTel()),spoed:!!NPS};if(NP){p.lat=NP.lat;p.lng=NP.lng;p.adres=NP.adres}const needsGeo=nr&&(!NP||NP.nr!==nr);
+    btn.disabled=true;btn.textContent='Opslaan…';
+    try{await putProj(p,true)}catch(e){fail();btn.disabled=false;btn.textContent='Opnieuw proberen';return}
+    if($('#pc')===btn){closeModal();openProject(p.id);toast('Project aangemaakt')}
+    if(needsGeo){fwdGeo(naam).then(c=>{if(c)updProj(p.id,{lat:c.lat,lng:c.lng,adres:naam})})}};
   $('#nsp0').classList.add('on');setTimeout(()=>$('#pn')&&$('#pn').focus(),50);
 }
 function editProject(id){
@@ -1137,9 +1141,9 @@ const TYPES=['Greppel','Schraalbeton','Rijke beton','Zandcement','Asfalt (KWS)']
 const curType=()=>TYPES.includes(S.settings.lastType)?S.settings.lastType:TYPES[0];
 
 /* ===== Toevoegen aan project (alles in 1 keer kiezen) ===== */
-let AS=null;
+let AS=null,ASBUSY=false;
 const ASOPT=[['vg','Voegvullen'],['zg','Zagen'],['kz','Krimpzagen'],['ws','Werfsignalisatie'],['bo','Boren'],['ov','Overige']];
-function addSheet(pid){AS={pid,k:null,zt:S.settings.lastZaagType||'normaal',zagen:S.settings.lastZagen==='nee'?'nee':(S.settings.lastZaagType||'normaal'),sw:S.settings.lastSigWeg==='ja',useProj:false,wa:'plaatsen',dag:todayISO()};renderAS()}
+function addSheet(pid){if(ASBUSY)return toast('Bezig met opslaan');if(AS&&AS.pending)return showASPending();AS={pid,k:null,zt:S.settings.lastZaagType||'normaal',zagen:S.settings.lastZagen==='nee'?'nee':(S.settings.lastZaagType||'normaal'),sw:S.settings.lastSigWeg==='ja',useProj:false,wa:'plaatsen',dag:todayISO()};renderAS()}
 function asPick(k){AS.k=k;renderAS()}
 function renderAS(){
   const p=proj(AS.pid),k=AS.k;
@@ -1177,7 +1181,11 @@ function wireAdrQ(){const i=$('#aq'),box=$('#asg');if(!i)return;
       box.querySelectorAll('[data-i]').forEach(bt=>bt.onclick=()=>{const x=r[+bt.dataset.i];AS.adr={lat:x.lat,lng:x.lng,adres:x.st?[[x.st,x.nr].filter(Boolean).join(' '),[x.pc,x.town].filter(Boolean).join(' ')].filter(Boolean).join(', '):x.nm};renderAS()})},700)};
   i.oninput=run;if(i.value.trim().length>=3&&!box.innerHTML)run()}
 async function doAS(gal,nofoto,plan){
+  if(ASBUSY)return;
   const st=AS;if(!st||!st.k)return toast('Kies eerst wat je wil toevoegen');
+  if(st.pending)return resumeAS();
+  ASBUSY=true;
+  try{
   const p=proj(st.pid);let fs,fb=null;
   let pl=p&&p.lat!=null?{lat:p.lat,lng:p.lng,adres:p.adres||p.naam}:null;
   if(st.adrMode){if(!st.adr)return toast('Kies eerst een adres uit de lijst');pl=st.adr}
@@ -1194,8 +1202,9 @@ async function doAS(gal,nofoto,plan){
   else if(fs.some(f=>!f.gps)){fb=nofoto&&pl?pl:await ensureLoc(null);if(fb==='cancel')return}
   if(st.k==='vg'){S.settings.lastZagen=st.zagen==='nee'?'nee':'ja';if(st.zagen!=='nee')S.settings.lastZaagType=st.zagen;S.settings.lastSigWeg=st.sw?'ja':'nee'}
   if(st.k==='zg')S.settings.lastZaagType=st.zt;
-  save();closeModal();
-  const k=st.k;
+  save();
+  const k=st.k,items=[];
+  let hasSignal=RAW.items.some(i=>i.pid===st.pid&&i.kind==='vak'&&i.taak==='Signalisatie'&&i.actie!=='weghalen');
   for(const f of fs){
     const g=(uL&&pl)?pl:(f.gps||fb),foto=await storeFoto(f.d);
     const base={id:uid(),pid:st.pid,foto,nota:(st.nota||'').trim(),lat:g?g.lat:null,lng:g?g.lng:null,adres:g?g.adres||null:null,tijd:f.tijd||Date.now(),door:AUTH.id,kind:'vak',gedaan:false,aangevraagd:Date.now(),spoed:!!(p&&p.spoed),gepland:st.k!=='bv'&&/^\d{4}-\d{2}-\d{2}$/.test(st.dag||'')?st.dag:null,uren:st.k!=='bv'&&st.uren?st.uren:null};
@@ -1208,13 +1217,35 @@ async function doAS(gal,nofoto,plan){
     else if(k==='ws')it={...base,taak:'Signalisatie',actie:st.wa==='weghalen'?'weghalen':'plaatsen',zagen:false};
     else if(k==='ov')it={...base,taak:'Overige',actie:st.ova&&st.ova!=='Andere'?st.ova.toLowerCase():null,zagen:false};
     else it={...base,taak:'Boren',foto:NOFOTO,zagen:false};
-    if(st.sn&&SIGT.includes(it.taak)){it.sigNodig=true;await maakSigNodig(it)}
-    await putItem(it);fillAdres(it);
-    if(k==='vg'&&st.sw){const w=sigWegItem(it);await putItem(w);fillAdres(w)}
+    if(st.sn&&SIGT.includes(it.taak)){
+      it.sigNodig=true;
+      if(!hasSignal){items.push({id:uid(),pid:it.pid,foto:NOFOTO,nota:'Werfsignalisatie nodig voor: '+it.taak,lat:it.lat??null,lng:it.lng??null,adres:it.adres||null,tijd:Date.now(),door:AUTH.id,kind:'vak',gedaan:false,aangevraagd:Date.now(),spoed:!!it.spoed,gepland:it.gepland||null,uren:null,taak:'Signalisatie',actie:'plaatsen',zagen:false});hasSignal=true}
+    }
+    items.push(it);
+    if(k==='vg'&&st.sw)items.push(sigWegItem(it));
   }
+  st.pending={items,next:0};
+  await flushAS(st);
+  }catch(e){fail();if(st.pending)showASPending();else if(AS===st)renderAS()}
+  finally{ASBUSY=false}
+}
+/* QS-001: confirmed writes, with stable IDs for retry within this session. */
+async function flushAS(st){
+  const batch=st.pending;
+  modal('<h3>Opdrachten opslaan…</h3><p class="mut">Even geduld. Sluit de app niet.</p>','saving');
+  while(batch.next<batch.items.length){await putItem(batch.items[batch.next],true);batch.next++}
+  st.pending=null;AS=null;closeModal();
+  const k=st.k;
   V.ptab=k==='bo'?'a':k==='ws'?'s':k==='ov'?'o':(k==='zg'||k==='kz')?'z':'b';
+  batch.items.forEach(fillAdres);
   toast(k==='bo'?'Boorsessie aangemaakt, voeg de boorkernen toe bij de opdrachten':'Toegevoegd');fillMissingAdres();render();
 }
+function showASPending(){
+  const st=AS,b=st&&st.pending;if(!b)return;
+  modal('<h3>Opslaan niet volledig bevestigd</h3><p class="mut">'+b.next+' van '+b.items.length+' onderdelen bevestigd voor '+esc((proj(st.pid)||{}).naam||'het project')+'. Je invoer blijft beschikbaar zolang deze app geopend is. Probeer opnieuw; bevestigde onderdelen worden niet opnieuw aangemaakt.</p><button class="btn big" onclick="resumeAS()">Opnieuw proberen</button><button class="btn sec big" style="margin-top:8px" onclick="closeModal()">Later proberen</button><button class="btn danger sm" style="margin-top:8px" onclick="discardAS()">Concept wissen</button>');
+}
+async function resumeAS(){if(ASBUSY||!AS||!AS.pending)return;ASBUSY=true;try{await flushAS(AS)}catch(e){fail();showASPending()}finally{ASBUSY=false}}
+async function discardAS(){if(ASBUSY||!AS||!AS.pending)return;if(await ask('Concept wissen? Reeds opgeslagen onderdelen blijven in het project. Controleer het project eerst als je twijfelt.','Concept wissen')){AS=null;closeModal()}else showASPending()}
 const boorCores=(p,v)=>p.cores.filter(c=>c.bron===v.id);
 function boorBody(p,v,ro){
   const L=boorCores(p,v);
