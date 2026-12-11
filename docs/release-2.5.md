@@ -1,0 +1,7 @@
+# 2.5 — Boren
+
+- Kernboringen en functionele boringen (deuvels/splijten) per werkzone. Kernmaterialen: Schraalbeton, Rijke beton, Zandcement, Asfalt, Greppel (rijke + schraalbeton); multiselect in voorbereiding. Gepland aantal optioneel. Diameter/diepte alleen functioneel. Werkzone locatie verplicht; voorbereidingsfoto's optioneel.
+- Uitvoerder registreert elke kern met geselecteerd materiaal, twee afzonderlijke foto's (camera), GPS, automatisch kernnummer per opdracht, tijd en uitvoerder. Diktes optioneel, werfleider kan ze naderhand aanpassen. Functionele boringen: werkelijk aantal, optionele werkelijke afmetingen en foto's. Uren, planning, herplanning, signalisatiekoppelingen en projectprullenbak via bestaande engine.
+- Kernrecords in qsZones, bewaakt via qsZoneRev; legacy boorkernen blijven behouden en worden ook geëxporteerd. Afzonderlijke PDF-export per opdracht en project, met foto's, GPS, tijd, metingen en auteur. Kernnummer per opdracht; projectrapport bevat afzonderlijk rapportvolgnummer. Onbeschikbare historische foto's worden gemeld. Kernfoto's opgenomen in ZIP-backup.
+- Geen SQL-migratie. Foto's via bestaande opslag. Bij afgebroken upload kunnen ongebruikte bestanden achterblijven. Browser, fysieke camera/GPS, productie-Supabase en PDF-layout niet praktisch getest; oud apparaat/app vernieuwen. Bestaande losse kernrecords blijven in hun bestaande model.
+- 147 gerichte gesimuleerde checks geslaagd, inclusief 27 voor de boormodule, JavaScript-syntax OK.
