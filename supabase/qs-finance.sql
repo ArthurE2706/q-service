@@ -5,7 +5,7 @@ begin;
 -- Existing installations may have items.id without a primary/unique key.
 -- PostgreSQL requires a non-partial, immediate unique index for a foreign key.
 -- Never delete or rewrite existing items to make the migration succeed.
-do $
+do $qs_check$
 declare
   item_id_att smallint;
 begin
@@ -35,7 +35,8 @@ begin
     -- The unique index also checks for duplicates created by concurrent writes.
     create unique index qs_items_id_unique on public.items (id);
   end if;
-end $;
+end;
+$qs_check$;
 
 create table if not exists public.qs_costs (
   item_id text primary key references public.items(id) on delete cascade,
