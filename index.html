@@ -913,7 +913,7 @@ function tlistHtml(){setTimeout(fillDmap,0);
 }
 function toggleTP(id){V.tOpen=V.tOpen||{};V.tOpen[id]=!V.tOpen[id];$('#tlist').innerHTML=tlistHtml();fillNames()}
 function filterChange(k,val){V[k]=val;V.route=null;render()}
-function vTodo(){const body=vTodo0();return isDesk()&&V.tab==='todo'&&V.tview!=='kaart'?`<div class="dsplit"><div style="min-width:0">${body}</div><aside class="dmap" id="dmap"></aside></div>`:body}
+function vTodo(){return vTodo0()}
 function fillDmap(){const e=$('#dmap');if(!e)return;const L=filtered();e.innerHTML=`<div class="card" style="padding:12px 14px"><b>🗺 Kaart</b> <span class="mut">${L.filter(x=>x.v.lat!=null).length} opdrachten met locatie · klik op een punt</span></div>`+mapHtml(L)}
 function vTodo0(){
   const t=openTasks();
