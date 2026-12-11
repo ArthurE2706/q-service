@@ -1,0 +1,3 @@
+# 2.2.2 — Opdrachtdossier voegvullen
+
+In het project opent de werfleider één dossier met Opdrachtgegevens en Uitvoering. Gegevens: voorbereiding, locatie, foto's, signalisatie, opdracht aanpassen en planning. Uitvoering: voortgang, werkelijke uren en meters (onbekend blijft onbekend), zaag- en voegstatus, uitvoerdershistorie, afwerkingsfoto's, controle en correctie. Geen uitvoerder-startknoppen in managementdossier. De uitvoerdersagenda behoudt de bestaande bediening. Andere opdrachttypes blijven ongewijzigd. Geen SQL. JS-syntax en 20 geïsoleerde model/UI-controles geslaagd; echte browser en Supabase niet getest.
