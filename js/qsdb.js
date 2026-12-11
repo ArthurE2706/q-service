@@ -70,7 +70,9 @@ window.QSDB = {
           if(stale){change(t,id,row.data);throw Error('Opdracht intussen gewijzigd')}
           const next={...row.data,...patch};
           const before=cache[t].get(id);
-          const {data:written,error:writeError}=await SB.from(t).update({data:next,updated_at:new Date().toISOString()}).eq('id',id).eq('updated_at',row.updated_at).eq('data',JSON.stringify(row.data)).select('id,data');
+          let guard=SB.from(t).update({data:next,updated_at:new Date().toISOString()}).eq('id',id).eq('updated_at',row.updated_at);
+          guard=Number.isInteger(row.data.qsZoneRev)?guard.eq('data->>qsZoneRev',String(row.data.qsZoneRev)):guard.eq('data',JSON.stringify(row.data));
+          const {data:written,error:writeError}=await guard.select('id,data');
           if(writeError)throw writeError;
           if(!written||written.length!==1)throw Error('Opdracht intussen gewijzigd; vernieuw het scherm');
           if(cache[t].get(id)===before)change(t,id,written[0].data);
