@@ -80,7 +80,7 @@ select{width:100%;font:inherit;padding:12px;border:1.5px solid var(--line);borde
 .modal.lb{align-items:center;background:#000e}
 .modal.lb img{max-width:96vw;max-height:80vh;border-radius:8px}
 .lbwrap{text-align:center;color:#fff;padding:10px}
-.offl #main::before{content:'⚠️ Geen internet. Wijzigingen worden pas verstuurd als je weer verbinding hebt.';display:block;background:#fde8e8;color:#8a1c1c;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:14px;font-weight:600}
+.offl #main::before{content:'⚠️ Geen internet. Nieuwe wijzigingen kunnen mislukken; controleer je verbinding.';display:block;background:#fde8e8;color:#8a1c1c;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:14px;font-weight:600}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom));background:var(--blk);color:var(--or);padding:11px 18px;border-radius:999px;z-index:30;font-size:14px;font-weight:600}
 a{color:#2f6f00}
 .stop{display:flex;gap:10px;align-items:flex-start}
@@ -324,6 +324,7 @@ input[type=text],input[type=password],input[type=search],input[type=date],textar
 @keyframes qsToast{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
 @keyframes qsPop{0%{transform:scale(.94)}60%{transform:scale(1.03)}100%{transform:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.plan-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0;padding:10px;border:1px solid var(--line);border-radius:12px}.plan-summary div{min-width:0}.plan-summary span{display:block;color:var(--mut);font-size:11px}.plan-summary b{display:block;font-size:13px;overflow-wrap:anywhere}@media(min-width:700px){.plan-summary{grid-template-columns:repeat(4,minmax(0,1fr))}}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -487,9 +488,9 @@ function subscribeData(){
   if(subKey===AUTH.role)return;subKey=AUTH.role;SEEN=null;MINE=null;unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];
   const upd=k=>snap=>{RAW[k]=snap.docs.map(d=>({...d.data(),id:d.id}));if(k==='items')checkNew();rebuild();softRender();if(k==='projects'&&isBeheer()&&!purgedOld){purgedOld=true;setTimeout(()=>S.trash.filter(p=>Date.now()-(p.verwijderdOp||0)>30*864e5).forEach(p=>purgeProject(p.id)),8000)}};
   const d=AUTH.db;
-  unsubs.push(d.collection('projects').onSnapshot(upd('projects'),()=>{}));
+  unsubs.push(d.collection('projects').onSnapshot(upd('projects'),()=>toast('Projecten niet volledig geladen. Vernieuw de app.')));
   const iq=isLid()?d.collection('items'):d.collection('items').where('door','==',AUTH.id);
-  unsubs.push(iq.onSnapshot(upd('items'),()=>{}));
+  unsubs.push(iq.onSnapshot(upd('items'),()=>toast('Opdrachten niet volledig geladen. Vernieuw de app.')));
 }
 
 /* ============ Navigatie ============ */
@@ -683,12 +684,12 @@ function taskCard({p,v}){const U=isUitv(),X=!kanWerken(v),XB=U&&!isMijnGen(v);
     ${v.lat!=null&&!v.gedaan?`<input type="checkbox" style="width:26px;height:26px;flex:none" ${V.selT[v.id]?'checked':''} onchange="selTask('${v.id}',this.checked)" aria-label="Selecteer voor route">`:''}
     ${v.taak==='Boren'?'':`<img class="thumb" src="${v.foto}" data-lb data-cap="${esc(p.naam)}">`}
     <div class="col"><b>${esc(p.naam)}</b><div style="margin:2px 0">${taskBadges(v)}${noSaw(v)&&v.taak!=='Signalisatie'&&v.taak!=='Boren'&&v.taak!=='Overige'?' <span class="badge n">Niet zagen</span>':zaagBadge(v)}${v.gedaan?' <span class="badge g">✔ Gedaan</span>':''}${!v.gedaan&&kmOf(v)!=null&&V.tab!=='project'?` <span class="badge n">📍 ${kmTxt(kmOf(v))}</span>`:''}${v.genomen?` <span class="badge rb-werfleider">👤 ${isMijnGen(v)?'Jij':esc(v.genomenNaam||'genomen')}</span>`:''}</div>${adresHtml(v)}<div class="mut">${esc(v.nota||'')} ${fmt(v.aangevraagd||v.tijd)}${v.door?` · <span data-uid="${esc(v.door)}">…</span>`:''}</div>${v.lat==null?'<div class="mut">📍 geen locatie</div>':''}</div></div>
-    ${planLink(v)}${X?'':timerHtml(v)}${!v.gedaan&&(hasPlan()||isStaff())?`<div class="row" style="margin-top:10px">${isMijnGen(v)?`<button class="btn sec sm col" onclick="geefTerug('${v.id}')">↩ Uit mijn planning</button>`:v.genomen&&isStaff()?`<button class="btn sec sm col" onclick="geefTerug('${v.id}')">↩ Uit planning${v.genomenNaam?' van '+esc(v.genomenNaam):''}</button>`:!v.genomen&&hasPlan()?`<button class="btn sm col" onclick="neemOp('${v.id}')">${isStaff()?'📅 Zelf uitvoeren':'✋ Inschrijven'}</button>`:''}${isStaff()?`<button class="btn sec sm col" onclick="toewijzen('${v.id}')">👤 ${v.genomen?'Andere persoon toewijzen':'Toewijzen'}</button>`:''}</div>`:''}${v.taak==='Boren'&&!XB?boorBody(p,v):''}${opFotos(p.id,v)}${U?`<button class="btn sec sm" style="margin-top:8px;width:100%" onclick="notAdd('${v.id}')">💬 Notitie toevoegen</button>`:''}
+    ${planSummary(v)}${planLink(v)}${X?'':timerHtml(v)}${!v.gedaan&&(hasPlan()||isStaff())?`<div class="row" style="margin-top:10px">${isMijnGen(v)?`<button class="btn sec sm col" onclick="geefTerug('${v.id}')">↩ Uit mijn planning</button>`:v.genomen&&isStaff()?`<button class="btn sec sm col" onclick="geefTerug('${v.id}')">↩ Uit planning${v.genomenNaam?' van '+esc(v.genomenNaam):''}</button>`:!v.genomen&&hasPlan()?`<button class="btn sm col" onclick="neemOp('${v.id}')">${isStaff()?'📅 Zelf uitvoeren':'✋ Inschrijven'}</button>`:''}${isStaff()?`<button class="btn sec sm col" onclick="toewijzen('${v.id}')">👤 ${v.genomen?'Andere persoon toewijzen':'Toewijzen'}</button>`:''}</div>`:''}${v.taak==='Boren'&&!XB?boorBody(p,v):''}${opFotos(p.id,v)}${U?`<button class="btn sec sm" style="margin-top:8px;width:100%" onclick="notAdd('${v.id}')">💬 Notitie toevoegen</button>`:''}
     ${!v.gedaan&&!isUitv()?`<div class="row" style="margin-top:10px;align-items:center"><span class="mut">Uitvoeren op</span><input type="date" value="${v.gepland||''}" onchange="setDag('${v.id}',this.value)" style="flex:1;padding:8px 10px">${v.gepland?`<button class="btn sec sm" onclick="setDag('${v.id}','')" aria-label="Datum wissen" title="Nog geen datum">Wissen</button>`:''}</div>`:''}
     <div class="row" style="margin-top:10px">${mapsPin(v)?`<a class="btn sec sm col" target="_blank" rel="noopener" href="${mapsPin(v)}">📍 Maps</a>`:(U?'<span class="col"></span>':`<button class="btn sec sm col" onclick="setLoc('${v.id}')">📍 Locatie</button>`)}<button class="btn sec sm" onclick="history_('${v.id}')">🕘</button></div>${v.gedaan?`${U?'':`<div class="row" style="margin-top:8px"><button class="btn sec col" onclick="recallVak('${p.id}','${v.id}')">↩ Terugzetten naar open</button></div>`}${klaarNotaHtml(v)}`:X?'':`<div class="row" style="margin-top:8px">${noSaw(v)?'':`<button class="btn ${v.gezaagd?'sec':'ok'} col" style="white-space:nowrap" onclick="zaagVak('${v.id}',${v.gezaagd?'false':'true'})">${SAW} ${v.gezaagd?'Niet gezaagd':(v.zaagType==='breed'?'Breed gezaagd':v.zaagType==='krimp'&&v.taak!=='Krimpzagen'?'Krimp gezaagd':'Gezaagd')}</button>`}<button class="btn ok col" onclick="doneVak('${p.id}','${v.id}')">✔ ${v.startOp?'Werk gedaan':'Gedaan'}</button></div>`}<div class="row" style="margin-top:8px"><button class="btn sec sm col" onclick="addSig('${p.id}',false,true,'${v.id}')">🏁 Afgewerkt werk${(p.fotos||[]).filter(f=>f.bron===v.id).length?' ('+(p.fotos||[]).filter(f=>f.bron===v.id).length+')':''}</button><button class="btn sec sm" onclick="addSig('${p.id}',true,true,'${v.id}')" aria-label="Afgewerkt werk uit galerij">🖼</button></div></div>`;
 }
 const planLink=v=>v.plan?`<div style="margin-top:8px"><a class="btn sec sm" target="_blank" rel="noopener" href="${esc(v.plan==='foto'?v.foto:v.plan)}">📄 Plan bekijken${v.planNaam?' · '+esc(String(v.planNaam).slice(0,30)):''}</a></div>`:'';
-function setDag(id,d){updItem(id,{gepland:/^\d{4}-\d{2}-\d{2}$/.test(d)?d:null});toast(d?'Datum aangepast':'Datum gewist')}
+async function setDag(id,d){const i=RAW.items.find(x=>x.id===id);if(!i||i.gedaan||!isStaff())return;const expected=planExpected(i),day=/^\d{4}-\d{2}-\d{2}$/.test(d)?d:null;try{if(day&&i.genomen&&!await volCheck([i.genomen],i.genomenNaam,day,id,i.genomenNaam||'Uitvoerder')){render();return}await planWrite(id,expected,{gepland:day});toast(day?'Datum aangepast':'Datum gewist')}catch(e){planError(e);render()}}
 async function addFotoTo(id){const fs=await takePhoto(false,false);if(!fs)return;const f=fs[0],patch={foto:await storeFoto(f.d)};const v=RAW.items.find(x=>x.id===id);if(v&&v.lat==null&&f.gps){patch.lat=f.gps.lat;patch.lng=f.gps.lng}await updItem(id,patch);toast('Foto toegevoegd')}
 /* ============ Calculatie: tijd per opdracht + uurtarief ============ */
 const CATS=[['zagen','Zagen (incl. krimpzagen)'],['boren','Boren'],['signa','Signalisatie (losse man)'],['voeg','Voegvullen'],['overig','Overige']];
@@ -745,12 +746,31 @@ function calcCsv(){const T=tarieven(),rows=[['Project','Opdracht','Datum','Start
 const isoPlus=n=>{const d=new Date(Date.now()+n*864e5);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const dagChips=(cur,fn)=>`<div class="chips" style="align-items:center"><button class="chip ${cur===todayISO()?'on':''}" onclick="${fn}('${todayISO()}')">Vandaag</button><button class="chip ${cur===isoPlus(1)?'on':''}" onclick="${fn}('${isoPlus(1)}')">Morgen</button><input type="date" value="${cur||''}" onchange="${fn}(this.value)" style="width:auto;flex:1;min-width:150px;padding:9px 12px${cur&&cur!==todayISO()&&cur!==isoPlus(1)?';background:#0b0b0c;color:#fff;border-color:#0b0b0c;font-weight:700;color-scheme:dark':''}"></div>`;
 let NEEM=null;
-function neemOp(id){const v=RAW.items.find(x=>x.id===id);if(!v)return;if(isUitv()&&wachtToast(v))return;NEEM={id,d:v.gepland||todayISO()};neemRender()}
+const PLAN_BUSY=new Set();
+const planExpected=i=>Object.fromEntries(['kind','pid','genomen','genomenOp','gepland','datum','voor','gedaan','startOp','eindOp','uren','uur'].map(k=>[k,i[k]??null]));
+async function planWrite(id,expected,patch){
+  if(PLAN_BUSY.has(id))throw Error('Opslaan bezig');
+  PLAN_BUSY.add(id);
+  try{return await AUTH.db.doc('items/'+id).guardedUpdate(expected,clean(patch))}
+  finally{PLAN_BUSY.delete(id)}
+}
+const planError=e=>toast('Planning niet bevestigd. Mogelijk intussen gewijzigd. Vernieuw en probeer opnieuw.');
+const clearAssignment=()=>({ingeschreven:null,inschrGezien:null,genomen:null,genomenNaam:null,genomenOp:null,toegewezenDoor:null,toegewezenNaam:null,volg:null,gepland:null});
+function neemOp(id){const v=RAW.items.find(x=>x.id===id);if(!v||v.gedaan||v.genomen||PLAN_BUSY.has(id))return toast('Opdracht niet meer beschikbaar');if(isUitv()&&wachtToast(v))return;NEEM={id,d:v.gepland||todayISO(),expected:planExpected(v)};neemRender()}
 function neemRender(){const v=RAW.items.find(x=>x.id===NEEM.id),p=v&&proj(v.pid);
   modal(`<h3 style="margin-top:0">${isStaff()?'Zelf uitvoeren':'Inschrijven voor deze opdracht'}</h3><div class="mut">${esc(v.taak||'')}${v.actie?' '+esc(v.actie):''} · ${esc(p?p.naam:'')}</div><label>Wanneer voer je ze uit?</label>${dagChips(NEEM.d,'neemDag')}
   <div class="row" style="margin-top:16px"><button class="btn sec col" onclick="closeModal()">Annuleer</button><button class="btn col" onclick="neemGo()">${isStaff()?'In mijn planning':'✋ Inschrijven'}</button></div>${isStaff()?'':'<div class="mut" style="margin-top:8px">De opdracht komt in je planning en de beheerder krijgt een melding.</div>'}`)}
 function neemDag(d){NEEM.d=d;neemRender()}
-async function neemGo(){const d=/^\d{4}-\d{2}-\d{2}$/.test(NEEM.d)?NEEM.d:todayISO();closeModal();if(!await volCheck([AUTH.id],myName(),d,NEEM.id,'Je')){neemRender();return}const ins=!isStaff()?{ingeschreven:true,ingeschrevenOp:Date.now(),inschrGezien:false}:{};await updItem(NEEM.id,{genomen:AUTH.id,genomenNaam:myName(),genomenOp:Date.now(),gepland:d,toegewezenDoor:null,toegewezenNaam:null,...ins});toast((ins.ingeschreven?'Ingeschreven: ':'')+'in je planning gezet voor '+fmtDay(d))}
+async function neemGo(){
+  const st=NEEM;if(!st||st.busy)return;st.busy=true;
+  const d=/^\d{4}-\d{2}-\d{2}$/.test(st.d)?st.d:todayISO();
+  try{
+    if(!await volCheck([AUTH.id],myName(),d,st.id,'Je')){neemRender();return}
+    const ins=!isStaff()?{ingeschreven:true,ingeschrevenOp:Date.now(),inschrGezien:false}:{ingeschreven:null,inschrGezien:null};
+    await planWrite(st.id,st.expected,{genomen:AUTH.id,genomenNaam:myName(),genomenOp:Date.now(),gepland:d,toegewezenDoor:null,toegewezenNaam:null,...ins});
+    closeModal();toast((ins.ingeschreven?'Ingeschreven: ':'')+'in je planning gezet voor '+fmtDay(d));
+  }catch(e){closeModal();planError(e)}finally{st.busy=false}
+}
 const MAT={beton:'Beton',asfalt:'Asfalt',klinkers:'Klinkers/kasseien'};
 const SIGT=['Voegvullen','Zagen','Krimpzagen','Boren','Overige'];
 const sigGeplaatst=pid=>RAW.items.some(i=>i.pid===pid&&i.kind==='vak'&&i.taak==='Signalisatie'&&i.actie!=='weghalen'&&i.gedaan);
@@ -762,11 +782,16 @@ async function maakSigNodig(v){if(!v||!v.pid)return;if(RAW.items.some(i=>i.pid==
   await putItem(w);fillAdres(w);toast('Er is eerst een opdracht werfsignalisatie plaatsen aangemaakt')}
 const isMijnGen=v=>!!v.genomen&&(v.genomen===AUTH.id||(!!myName()&&(v.genomenNaam||'').trim().toLowerCase()===myName().trim().toLowerCase()));
 let GT=null;
-function geefTerugUitv(id){GT=id;const v=RAW.items.find(x=>x.id===id)||{},p=proj(v.pid);
+function geefTerugUitv(id){const v=RAW.items.find(x=>x.id===id);if(!v||v.gedaan||!isMijnGen(v))return toast('Opdracht niet beschikbaar');GT={id,expected:planExpected(v),busy:false};const p=proj(v.pid);
   modal(`<h3 style="margin-top:0">Uit je planning halen</h3><div class="mut">${esc(v.taak||'')}${v.actie?' '+esc(v.actie):''}${p?' · '+esc(p.naam):''}</div><label>Waarom? <span style="font-weight:400">(verplicht)</span></label><div class="chips">${['Geen tijd','Materiaal ontbreekt','Weer','Werf niet klaar','Ziek'].map(r=>`<button class="chip" onclick="$('#gtr').value='${r}'">${r}</button>`).join('')}</div><textarea id="gtr" placeholder="Geef een reden…" style="min-height:80px"></textarea><div class="mut" style="margin-top:6px">De beheerder krijgt een melding met deze reden.</div><div class="row" style="margin-top:12px"><button class="btn sec col" onclick="closeModal()">Annuleren</button><button class="btn col" onclick="gtGo()">Uit planning halen</button></div>`)}
-async function gtGo(){const r=($('#gtr').value||'').trim();if(!r)return toast('Geef eerst een reden');const id=GT;closeModal();
-  await updItem(id,{ingeschreven:null,inschrGezien:null,genomen:null,genomenNaam:null,genomenOp:null,toegewezenDoor:null,toegewezenNaam:null,volg:null,gepland:null,terugReden:r,terugNaam:myName(),terugOp:Date.now(),terugGezien:false});toast('Uit je planning gehaald. De beheerder krijgt een melding.')}
-async function geefTerug(id){const v=RAW.items.find(x=>x.id===id)||{},m=isMijnGen(v);if(isUitv())return geefTerugUitv(id);if(await ask(m?'Deze opdracht uit je planning halen? Iemand anders kan ze dan nemen.':`Deze opdracht uit de planning van ${v.genomenNaam||'die persoon'} halen?`,'Uit planning'))updItem(id,{ingeschreven:null,inschrGezien:null,genomen:null,genomenNaam:null,genomenOp:null,toegewezenDoor:null,toegewezenNaam:null,volg:null,gepland:null}).then(()=>toast('Uit planning gehaald. De opdracht staat terug bij de open opdrachten, zonder datum.'))}
+async function gtGo(){const st=GT;if(!st||st.busy)return;const r=($('#gtr').value||'').trim();if(!r)return toast('Geef eerst een reden');st.busy=true;
+  try{await planWrite(st.id,st.expected,{...clearAssignment(),terugReden:r,terugNaam:myName(),terugOp:Date.now(),terugGezien:false});closeModal();toast('Uit je planning gehaald. De beheerder krijgt een melding.')}
+  catch(e){planError(e)}finally{st.busy=false}}
+async function geefTerug(id){const v=RAW.items.find(x=>x.id===id);if(!v||!v.genomen||v.gedaan||PLAN_BUSY.has(id))return;if(isUitv())return geefTerugUitv(id);if(!isStaff())return;
+  const expected=planExpected(v),m=isMijnGen(v);
+  if(await ask(m?'Deze opdracht uit je planning halen? Iemand anders kan ze dan nemen.':`Deze opdracht uit de planning van ${v.genomenNaam||'die persoon'} halen?`,'Uit planning')){
+    try{await planWrite(id,expected,clearAssignment());toast('Uit planning gehaald. De opdracht staat terug bij de open opdrachten, zonder datum.')}catch(e){planError(e)}
+  }}
 /* Wie bekijken we: eigen planning, of (beheerder) die van iemand anders */
 /* Wie kan er ingepland worden: beheerder ziet alle leden, werfleider via member_roster() */
 let ROSTER=null,rosterAt=0;
@@ -799,21 +824,21 @@ function vBord(){const t=todayISO(),s0=V.wb0||t,D=[...Array(7)].map((_,n)=>{cons
   const dl=d=>new Date(d+'T12:00').toLocaleDateString('nl-BE',{weekday:'short',day:'numeric',month:'numeric'});
   const sh=n=>{const d=new Date(s0+'T12:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
   const q=(V.wbq||'').trim().toLowerCase(),pool=openTasks().filter(x=>!x.v.genomen&&!x.v.gedaan).filter(({p,v})=>!q||(p.naam+' '+(v.adres||'')+' '+v.taak+' '+(v.actie||'')+' '+(v.nota||'')).toLowerCase().includes(q)).sort((a,b)=>(!!b.v.spoed-!!a.v.spoed)||String(a.v.gepland||'9999').localeCompare(String(b.v.gepland||'9999')));
-  const cell=(r,d)=>{const L=wbItems(r,d),u=L.filter(i=>!i.gedaan).reduce((a,i)=>a+urenVan(i),0);return `<td class="cell ${d===t?'today':''}" ondragover="event.preventDefault();this.classList.add('over')" ondragleave="this.classList.remove('over')" ondrop="wbDrop(event,'${esc(r.k)}','${d||''}');this.classList.remove('over')">${d&&u?`<div class="tot ${u>MAXUUR?'hi':''}">${u} / ${MAXUUR} u</div>`:''}${L.map(wbChip).join('')}</td>`};
+  const cell=(r,d)=>{const L=wbItems(r,d),u=L.filter(i=>!i.gedaan).reduce((a,i)=>a+urenVan(i),0);return `<td class="cell ${d===t?'today':''}" ondragover="event.preventDefault();this.classList.add('over')" ondragleave="this.classList.remove('over')" ondrop="wbDrop(event,'${esc(r.k)}','${d||''}');this.classList.remove('over')">${d?`<div class="tot ${u>MAXUUR?'hi':''}">${hourText(u)} / ${MAXUUR} u</div>${capacityHtml(u)}`:''}${L.map(wbChip).join('')}</td>`};
   return `<div class="row" style="align-items:center;gap:8px;margin:10px 0"><button class="btn sec sm" onclick="V.wb0='${sh(-7)}';render()">‹ Vorige week</button><button class="btn sec sm" onclick="V.wb0='${t}';render()">Vandaag</button><button class="btn sec sm" onclick="V.wb0='${sh(7)}';render()">Volgende week ›</button><span class="mut col" style="margin-left:8px">Sleep een opdracht naar een persoon en dag om ze toe te wijzen, of tussen vakjes om te verplaatsen. Sleep terug naar links om uit de planning te halen. Klik op een opdracht om ze aan te passen.</span><button class="btn sm" onclick="planAdd()">＋ Eigen taak</button></div>
   <div style="display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;align-items:start">
    <div class="card wbpool" style="margin:0" ondragover="event.preventDefault()" ondrop="wbDrop(event,'','')"><b>Niet ingepland <span class="mut">${pool.length}</span></b><input type="search" placeholder="🔍 Zoek…" value="${esc(V.wbq||'')}" oninput="V.wbq=this.value;clearTimeout(V.wbt);V.wbt=setTimeout(()=>{render();const e=document.querySelector('.wbpool input');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length)}},250)" style="margin:8px 0">${pool.map(({p,v})=>`<span class="chip2 ${v.taak==='Signalisatie'?'ks':v.taak==='Boren'?'kb':v.taak==='Overige'?'ko':''}" style="border-left-color:${v.taak==='Signalisatie'?'#a78bfa':v.taak==='Boren'?'#5b8cff':v.taak==='Overige'?'#14b8a6':'#ff8a3d'}" draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${v.id}')" onclick="toewijzen('${v.id}')">${v.spoed?'🔥 ':''}<b>${esc(v.taak)}${v.actie?' '+esc(v.actie):''}</b>${v.uren?' · '+v.uren+' u':''}<br>${esc(p.naam)}${v.gepland?`<br><span class="mut">Gewenst ${fmtDay(v.gepland)}</span>`:''}${(v.adres||v.lat!=null)?'':'<br><span class="mut" style="color:var(--rd)">Geen locatie</span>'}</span>`).join('')||'<div class="mut">Alles is ingepland.</div>'}</div>
    <div class="wb"><table><thead><tr><th>Persoon</th>${D.map(d=>`<th class="${d===t?'today':''}">${dl(d)}</th>`).join('')}<th>Zonder datum</th></tr></thead><tbody>${rows.map(r=>`<tr><td class="who">${esc(r.naam)}${r.role==='uitvoerder'?'<div class="mut" style="font-weight:400">uitvoerder</div>':''}</td>${D.map(d=>cell(r,d)).join('')}${cell(r,'')}</tr>`).join('')}</tbody></table></div>
   </div>`}
-async function wbDrop(e,k,d){e.preventDefault();const id=e.dataTransfer.getData('text/plain'),i=RAW.items.find(x=>x.id===id);if(!i)return;
-  if(!k){if(i.kind==='vak'&&i.genomen){if(await ask(`Deze opdracht uit de planning van ${i.genomenNaam||'die persoon'} halen?`,'Uit planning'))await updItem(id,{genomen:null,genomenNaam:null,genomenOp:null,toegewezenDoor:null,toegewezenNaam:null,volg:null,gepland:null,ingeschreven:null,inschrGezien:null});render()}return}
+async function wbDrop(e,k,d){e.preventDefault();const id=e.dataTransfer.getData('text/plain'),i=RAW.items.find(x=>x.id===id);if(!isStaff()||!i||i.gedaan||PLAN_BUSY.has(id))return;const expected=planExpected(i);try{
+  if(!k){if(i.kind==='vak'&&i.genomen){if(await ask(`Deze opdracht uit de planning van ${i.genomenNaam||'die persoon'} halen?`,'Uit planning'))await planWrite(id,expected,clearAssignment());render()}return}
   const r=wbRows().find(x=>x.k===k);if(!r)return;
-  if(i.kind==='plan'){await updItem(id,{datum:d||null,voor:r.ids[r.ids.length-1],voorNaam:k==='mij'?(myName()||''):r.naam});toast('Verplaatst');return}
+  if(!r.ids.length)return;if(i.kind==='plan'){if(d&&!await volCheck(r.ids,r.nm,d,id,r.naam))return;await planWrite(id,expected,{datum:d||null,voor:r.ids[r.ids.length-1],voorNaam:k==='mij'?(myName()||''):r.naam});toast('Verplaatst');return}
   if(i.kind!=='vak')return;const same=i.genomen&&wbIs(r,i.genomen,i.genomenNaam);
   if(d&&!(same&&i.gepland===d)&&!await volCheck(r.ids,r.nm,d,id,k==='mij'?'Je':r.naam)){render();return}
-  await updItem(id,{genomen:r.ids[r.ids.length-1],genomenNaam:k==='mij'?(myName()||''):r.naam,genomenOp:Date.now(),gepland:d||null,toegewezenDoor:AUTH.id,toegewezenNaam:myName(),volg:null,ingeschreven:null,inschrGezien:null});
-  const v=RAW.items.find(x=>x.id===id),wa=async()=>{let tel='';for(const x of [...r.ids].reverse()){tel=await telOf(x);if(tel)break}window.open(`https://wa.me/${tel||''}?text=${encodeURIComponent(opdrTekst(v,d,'Nieuwe opdracht voor jou'))}`,'_blank')};
-  toast(`${same?'Verplaatst':'Toegewezen aan '+r.naam}${d?' · '+fmtDay(d):''}`,k==='mij'?null:{t:'WhatsApp',f:wa})}
+  const saved=await planWrite(id,expected,{genomen:r.ids[r.ids.length-1],genomenNaam:k==='mij'?(myName()||''):r.naam,genomenOp:Date.now(),gepland:d||null,toegewezenDoor:AUTH.id,toegewezenNaam:myName(),volg:null,ingeschreven:null,inschrGezien:null});
+  const v={...saved,id},wa=async()=>{let tel='';for(const x of [...r.ids].reverse()){tel=await telOf(x);if(tel)break}window.open(`https://wa.me/${tel||''}?text=${encodeURIComponent(opdrTekst(v,d,'Nieuwe opdracht voor jou'))}`,'_blank')};
+  toast(`${same?'Verplaatst':'Toegewezen aan '+r.naam}${d?' · '+fmtDay(d):''}`,k==='mij'?null:{t:'WhatsApp',f:wa})}catch(e){planError(e)}}
 function vPlanning0(){
   const L=myPlan(),t=todayISO(),other=(V.plw||'mij')!=='mij',w=planWho();
   let h=personSelect();
@@ -836,7 +861,7 @@ function planCard(x,o){const i=x.i,num=o?`<div class="num" style="margin-right:4
     <div class="row" style="margin-top:10px">${i.gedaan?`<button class="btn sec sm col" onclick="updItem('${i.id}',{gedaan:false})">↩ Terug open</button>`:`<button class="btn sec sm" onclick="planMove('${i.id}','p')">📅 Verzetten</button><button class="btn ok sm col" onclick="updItem('${i.id}',{gedaan:true,klaarOp:Date.now()})">✔ Klaar</button>`}${canDel?`<button class="btn danger sm" onclick="planDel('${i.id}')" aria-label="Uit planning halen">🗑 Uit planning</button>`:''}</div></div>`}
 /* Opdracht toewijzen aan iemand (werfleider/beheerder) */
 let ASG=null;
-function toewijzen(id,ids){ids=ids||[id];const v=RAW.items.find(x=>x.id===ids[0]);if(!v)return;const g=V.plw&&V.plw!=='mij'?V.plw:(roster().find(x=>x.role==='uitvoerder')||{}).k||'';ASG={ids,k:g,d:v.gepland||todayISO()};asgRender()}
+function toewijzen(id,ids){if(!isStaff())return;ids=[...new Set(ids||[id])];const vs=ids.map(id=>RAW.items.find(x=>x.id===id));if(!vs.length||vs.some(v=>!v||v.gedaan||PLAN_BUSY.has(v.id)))return toast('Een opdracht is niet meer beschikbaar');const v=vs[0],R=roster(),g=(R.find(x=>x.ids.includes(v.genomen))||R.find(x=>x.k===V.plw)||R.find(x=>x.role==='uitvoerder')||{}).k||'';ASG={ids,k:g,d:v.gepland||todayISO(),expected:Object.fromEntries(vs.map(v=>[v.id,planExpected(v)]))};asgRender()}
 function asgRender(){const VS=ASG.ids.map(id=>RAW.items.find(x=>x.id===id)).filter(Boolean),R=roster(),nu=VS.reduce((a,i)=>a+urenVan(i),0);
   modal(`<h3 style="margin-top:0">${VS.length>1?VS.length+' opdrachten toewijzen':'Opdracht toewijzen'}</h3>${VS.map(v=>{const p=proj(v.pid);return `<div class="mut">• ${esc(v.taak||'')}${v.actie?' '+esc(v.actie):''}${v.uren?' ('+v.uren+' u)':''} · ${esc(p?p.naam:'')}</div>`}).join('')}
   <label>Aan wie?</label>${R.length?`<div class="chips">${R.map(g=>{const u=dagItems(g.ids,g.naam,ASG.d,ASG.ids).reduce((a,i)=>a+urenVan(i),0);return `<button class="chip ${ASG.k===g.k?'on':''}" onclick="ASG.k='${esc(g.k)}';asgRender()">${esc(g.naam)}${u?` <span style="opacity:.7;color:${u+nu>MAXUUR?'#c92a2a':'inherit'}">· ${u} u</span>`:''}</button>`}).join('')}</div>`:'<div class="mut">Nog geen gebruikers gevonden. (Heb je planning2.sql uitgevoerd?)</div>'}
@@ -844,7 +869,10 @@ function asgRender(){const VS=ASG.ids.map(id=>RAW.items.find(x=>x.id===id)).filt
   <div class="row" style="margin-top:16px"><button class="btn sec col" onclick="closeModal()">Annuleer</button><button class="btn col" onclick="asgGo()" ${ASG.k?'':'disabled'}>Toewijzen</button></div>`)}
 function asgDag(d){ASG.d=d;asgRender()}
 /* Hoeveel staat er al op een dag in iemands planning */
-const MAXUUR=8,urenVan=i=>+i.uren||1;
+const MAXUUR=8,urenVan=i=>Number.isFinite(+i.uren)&&+i.uren>0?+i.uren:1;
+const hourText=n=>Number(n.toFixed(2)).toLocaleString('nl-BE');
+function capacityHtml(u){const rest=MAXUUR-u;return `<div class="mut" style="font-size:11px;margin:4px 0 7px;color:${rest<0?'var(--rd)':'var(--mut)'}">${rest<0?hourText(-rest)+' u overbelast':rest===0?'Volgepland':hourText(rest)+' u vrij'}</div>`}
+function planSummary(v){return `<div class="plan-summary"><div><span>Uitvoerder</span><b>${v.genomen?esc(v.genomenNaam||'Toegewezen'):'Niet toegewezen'}</b></div><div><span>Datum</span><b>${v.gepland?esc(fmtDay(v.gepland)):'Te plannen'}</b></div><div><span>Werkduur</span><b>${v.uren&&+v.uren>0?hourText(+v.uren)+' u':'1 u (schatting)'}</b></div><div><span>Status</span><b>${v.gedaan?'Uitgevoerd':v.startOp?'In uitvoering':v.genomen?(v.gepland?'Ingepland':'Zonder datum'):'Te plannen'}</b></div></div>`}
 function dagItems(ids,naam,d,skip){const n=(naam||'').trim().toLowerCase(),is=(id,nm)=>ids.includes(id)||(!!n&&(nm||'').trim().toLowerCase()===n);
   return RAW.items.filter(i=>![].concat(skip||[]).includes(i.id)&&!i.gedaan&&((i.kind==='vak'&&i.genomen&&i.gepland===d&&is(i.genomen,i.genomenNaam))||(i.kind==='plan'&&i.datum===d&&is(i.voor||i.door,i.voorNaam||i.doorNaam))))}
 async function volCheck(ids,naam,d,skip,wie){const sk=[].concat(skip||[]),L=dagItems(ids,naam,d,sk),u=L.reduce((a,i)=>a+urenVan(i),0),VS=sk.map(id=>RAW.items.find(x=>x.id===id)).filter(Boolean),nu=VS.length?VS.reduce((a,i)=>a+urenVan(i),0):1;if(u+nu<=MAXUUR)return true;
@@ -853,10 +881,16 @@ async function volCheck(ids,naam,d,skip,wie){const sk=[].concat(skip||[]),L=dagI
 function opdrRegels(v){const p=proj(v.pid),a=v.adres||(v.lat!=null?`${(+v.lat).toFixed(5)}, ${(+v.lng).toFixed(5)}`:''),m=mapsPin(v),zt=v.taak&&!noSaw(v)?(v.zaagType==='breed'?' (breed zagen)':v.zaagType==='krimp'?' (krimpzagen)':' (zagen)'):'';
   return `Project: ${p?p.naam:''}\nOpdracht: ${v.taak||''}${v.actie?' '+v.actie:''}${zt}${v.spoed?' - SPOED':''}${v.uren?' ('+v.uren+' u)':''}\n${a?'Adres: '+a+'\n':''}${v.nota?'Commentaar: '+v.nota+'\n':''}${m?'Maps: '+m+'\n':''}`}
 function opdrTekst(v,d,kop){const VS=Array.isArray(v)?v:[v];return `*${kop}${d?' - '+fmtDay(d):''}*\n${VS.length>1?VS.map((x,i)=>`\n${i+1}. `+opdrRegels(x)).join(''):opdrRegels(VS[0])}${VS.length>1?'\n':''}Ingepland door ${myName()||'werfleider'}\nApp: ${appLink()}`}
-async function asgGo(){const g=roster().find(x=>x.k===ASG.k);if(!g)return;const d=/^\d{4}-\d{2}-\d{2}$/.test(ASG.d)?ASG.d:todayISO();const ids=ASG.ids;closeModal();
-  if(!await volCheck(g.ids,g.naam,d,ids,g.naam)){asgRender();return}
-  for(const id of ids)await updItem(id,{genomen:g.ids[g.ids.length-1],genomenNaam:g.naam,genomenOp:Date.now(),gepland:d,toegewezenDoor:AUTH.id,toegewezenNaam:myName(),volg:null});toast(`${ids.length>1?ids.length+' opdrachten':''} Toegewezen aan ${g.naam} voor ${fmtDay(d)}`.trim());V.aps=[];
-  const VS=ids.map(id=>RAW.items.find(x=>x.id===id)).filter(Boolean);if(!VS.length)return;let tel='';for(const i of [...g.ids].reverse()){tel=await telOf(i);if(tel)break}
+async function asgGo(){const st=ASG;if(!st||st.busy||!isStaff())return;const g=roster().find(x=>x.k===st.k);if(!g||!g.ids.length)return;const d=/^\d{4}-\d{2}-\d{2}$/.test(st.d)?st.d:todayISO();const ids=st.ids;st.busy=true;
+  let VS=[],failed=[];
+  try{
+    if(!await volCheck(g.ids,g.naam,d,ids,g.naam)){asgRender();return}
+    for(const id of ids){try{const v=await planWrite(id,st.expected[id],{genomen:g.ids[g.ids.length-1],genomenNaam:g.naam,genomenOp:Date.now(),gepland:d,toegewezenDoor:AUTH.id,toegewezenNaam:myName(),volg:null,ingeschreven:null,inschrGezien:null});VS.push({...v,id})}catch(e){failed.push(id)}}
+  }finally{st.busy=false}
+  closeModal();V.aps=failed;
+  if(failed.length){toast(VS.length+' toegewezen, '+failed.length+' niet bevestigd. Controleer de planning.');return}
+  toast(VS.length+' toegewezen aan '+g.naam+' voor '+fmtDay(d));
+  if(!VS.length)return;let tel='';for(const i of [...g.ids].reverse()){tel=await telOf(i);if(tel)break}
   const txt=opdrTekst(VS,d,VS.length>1?'Nieuwe opdrachten voor jou':'Nieuwe opdracht voor jou');
   modal(`<h3 style="margin-top:0">Toegewezen aan ${esc(g.naam)}</h3><div class="mut">${esc(g.naam)} krijgt een melding in de app. Stuur ook een WhatsApp met de opdracht${VS.length>1?'en':''} en het commentaar:</div><textarea readonly style="min-height:150px;margin-top:10px">${esc(txt.replace(/\*/g,''))}</textarea>${tel?`<div class="mut">Naar ${esc(fmtTel(tel))}</div>`:'<div class="mut">Geen telefoonnummer bekend: je kiest in WhatsApp zelf de ontvanger.</div>'}<a class="btn wa big" style="margin-top:10px" target="_blank" rel="noopener" href="https://wa.me/${tel||''}?text=${encodeURIComponent(txt)}" onclick="setTimeout(closeModal,300)">WhatsApp sturen</a><button class="btn sec big" style="margin-top:8px" onclick="closeModal()">Niet nodig</button>`)}
 function assignPick(){V.apq=V.apq||'';V.aps=[];modal(`<h3 style="margin-top:0">Welke opdrachten?</h3><div class="mut" style="margin:-4px 0 8px">Vink per project de opdrachten aan die je wil inplannen.</div><input type="search" id="apq" placeholder="🔍 Zoek op project, adres, soort of commentaar" value="${esc(V.apq)}" oninput="V.apq=this.value;$('#apl').innerHTML=apList()" style="margin-bottom:10px"><div id="apl" style="max-height:52vh;overflow:auto">${apList()}</div><div class="row" style="margin-top:10px"><button class="btn sec col" onclick="closeModal()">Sluiten</button><button class="btn col" id="apgo" onclick="apGo()" disabled>Toewijzen</button></div>`);setTimeout(()=>{const i=$('#apq');i&&i.focus()},80)}
@@ -888,10 +922,10 @@ function vHome(){
   return h+`<h2 style="margin-top:28px">Open opdrachten</h2><div class="mut" style="margin:-4px 2px 10px">Opdrachten die nog niet ingepland zijn. Schrijf je in met ✋ Inschrijven, dan komen ze in je planning.</div>`+vTodo();
 }
 let PMV=null;
-function planMove(id,t){const i=RAW.items.find(x=>x.id===id);PMV={id,t,d:(t==='o'?i.gepland:i.datum)||todayISO()};pmRender()}
+function planMove(id,t){const i=RAW.items.find(x=>x.id===id);if(!i||i.gedaan)return;PMV={id,t,d:(t==='o'?i.gepland:i.datum)||todayISO(),expected:planExpected(i)};pmRender()}
 function pmRender(){modal(`<h3 style="margin-top:0">Verzetten naar</h3>${dagChips(PMV.d,'pmDag')}<div class="row" style="margin-top:16px"><button class="btn sec col" onclick="closeModal()">Annuleer</button><button class="btn col" onclick="pmGo()">Opslaan</button></div>`)}
 function pmDag(d){PMV.d=d;pmRender()}
-function pmGo(){const d=/^\d{4}-\d{2}-\d{2}$/.test(PMV.d)?PMV.d:null;closeModal();updItem(PMV.id,PMV.t==='o'?{gepland:d}:{datum:d});toast(d?'Verzet naar '+fmtDay(d):'Datum gewist')}
+async function pmGo(){const st=PMV;if(!st||st.busy)return;st.busy=true;const d=/^\d{4}-\d{2}-\d{2}$/.test(st.d)?st.d:null;try{const i=RAW.items.find(x=>x.id===st.id);if(!i)return;const who=st.t==='o'?i.genomen:i.voor||i.door,nm=st.t==='o'?i.genomenNaam:i.voorNaam||i.doorNaam;if(who&&d&&!await volCheck([who],nm,d,st.id,nm||'Uitvoerder')){pmRender();return}await planWrite(st.id,st.expected,st.t==='o'?{gepland:d}:{datum:d});closeModal();toast(d?'Verzet naar '+fmtDay(d):'Datum gewist')}catch(e){planError(e)}finally{st.busy=false}}
 async function planDel(id){if(await ask('Dit uit de planning verwijderen?','Uit planning'))AUTH.db.doc('items/'+id).delete().then(()=>toast('Uit planning gehaald'),()=>toast('Verwijderen mislukt: geen toegang'))}
 let PA=null;
 function planAdd(){PA={d:todayISO()};paRender()}

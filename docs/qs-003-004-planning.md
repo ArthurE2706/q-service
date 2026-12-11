@@ -1,0 +1,8 @@
+# QS-003 / QS-004 — planning en synchronisatie
+
+- Inschrijven, toewijzen, overdragen, teruggeven, drag/drop en datum wijzigen gebruiken een server-side voorwaardelijke update op het bestaande document (updated_at en JSONB). De toestand uit het formulier wordt gecontroleerd; bij conflict geen succesmelding. Geen nieuwe RPC of SQL-migratie nodig. Een oudere client of andere schrijfroutes die deze controle niet gebruiken kunnen nog wijzigingen overschrijven. RLS blijft ongewijzigd.
+- Bij bulktoewijzing worden bevestigde en niet-bevestigde opdrachten onderscheiden; geen algemene succesmelding bij gedeeltelijke fout. Geen transactionele bulkgarantie.
+- Opdrachtkaart toont persoon, datum, duur en status. Weekbord toont resterende/overschreden capaciteit (bestaande norm 8 uur, 1 uur bij ontbrekende schatting); datumwijzigingen en drag/drop controleren capaciteit. Capaciteit blijft een lokale waarschuwing, geen harde serverregel. Bestaande naamgebaseerde gebruikersgroepering niet gewijzigd.
+- Laden via ID-paginering (250 per aanvraag), ook boven 1000 records. Live wijzigingen tijdens laden worden behouden. Geen dubbele kanalen bij retry. Geen duurzame offlinequeue; offline tekst gecorrigeerd. Reconnect-resync, alle legacy schrijfroutes, echte browser/Supabase-test en volledige acceptatietest blijven open.
+
+Tests: inline scripts geparseerd, 11 bestaande adaptercontroles, 8 projectafsluitcontroles en 6 planning/synchronisatiecontroles met mocks geslaagd. Testbestand: node --test tests/*.test.cjs. Werkelijke PostgREST JSONB-filter, RLS en twee echte gelijktijdige sessies nog te valideren. Geen productiegegevens gewijzigd door de tests.

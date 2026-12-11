@@ -8,8 +8,8 @@ async function runQSDBTests(make){
   const calls=[];
   let mode='ok',rt;
   const result=async()=>{if(mode==='reject')throw Error('Network');return mode==='error'?{error:Error('Denied')}:mode==='empty'?{data:null}:{data:true,error:null}};
-  const SB={channel(){return{on(e,f,cb){rt=cb;return this},subscribe(){return this}}},from(){return{select:async()=>({data:[{id:'a',data:{n:1}}]}),upsert:result,delete(){return{eq(){return{select:async()=>{const r=await result();return r.error?r:{data:r.data?[{id:'a'}]:[]}}}}}}}},rpc:result,removeChannel(){}};
-  const {db}=make(SB,'u');let rows={};db.collection('items').onSnapshot(s=>{rows=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]))});await Promise.resolve();await Promise.resolve();await Promise.resolve();
+  const SB={channel(){return{on(e,f,cb){rt=cb;return this},subscribe(){return this}}},from(){return{select(){let after=null;return{order(){return this},limit(){return this},gt(k,v){after=v;return this},then(resolve){resolve({data:after===null?[{id:'a',data:{n:1}}]:[]})}}},upsert:result,delete(){return{eq(){return{select:async()=>{const r=await result();return r.error?r:{data:r.data?[{id:'a'}]:[]}}}}}}}},rpc:result,removeChannel(){}};
+  const {db}=make(SB,'u');let rows={};db.collection('items').onSnapshot(s=>{rows=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]))});for(let i=0;i<20;i++)await Promise.resolve();
   const rejects=async(p)=>{let failed=false;try{await p}catch(e){failed=true}assert(failed,'expected rejection')};
   assert(rows.a.n===1,'initial load');
   mode='reject';await rejects(db.doc('items/b').set({n:2}));assert(!rows.b,'failed creation removed');

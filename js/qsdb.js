@@ -2,23 +2,36 @@
    Biedt dezelfde simpele interface (collection/doc/onSnapshot/set/update/delete) als de app verwacht. */
 window.QSDB = {
   make(SB, uid) {
-    const T = ['members', 'projects', 'items'], cache = {}, loadP = {}, L = {}, chans = [];
+    const T = ['members', 'projects', 'items'], cache = {}, loadP = {}, L = {}, chans = [], loading = {}, channels = {}; let closed=false;
     T.forEach(t => { cache[t] = new Map(); L[t] = new Set(); });
     const snap = (t, f) => ({ docs: [...cache[t]].filter(([id, d]) => !f || d[f[0]] === f[1]).map(([id, d]) => ({ id, data: () => d })) });
     const emit = t => L[t].forEach(l => { try { l.cb(snap(t, l.f)); } catch (e) { console.error(e); } });
     const fail = (t, e) => L[t].forEach(l => l.err && l.err(e));
+    const change=(t,id,value)=>{if(value===undefined)cache[t].delete(id);else cache[t].set(id,value);if(loading[t])loading[t].set(id,value);emit(t)};
     const load = t => loadP[t] || (loadP[t] = (async () => {
+      loading[t]=new Map();
       try {
-        const ch = SB.channel('rt-' + t + '-' + uid + '-' + Date.now()).on('postgres_changes', { event: '*', schema: 'public', table: t }, p => {
-          if (p.eventType === 'DELETE') cache[t].delete(p.old.id); else cache[t].set(p.new.id, p.new.data);
-          emit(t);
-        }).subscribe();
-        chans.push(ch);
-        const { data, error } = await SB.from(t).select('id,data');
-        if (error) throw error;
-        cache[t] = new Map(data.map(r => [r.id, r.data]));
-        emit(t);
-      } catch (e) { loadP[t] = null; fail(t, e); }
+        if(!channels[t]){
+          const ch = SB.channel('rt-' + t + '-' + uid + '-' + Date.now()).on('postgres_changes', { event: '*', schema: 'public', table: t }, p => {
+            if(!closed)change(t,p.eventType==='DELETE'?p.old.id:p.new.id,p.eventType==='DELETE'?undefined:p.new.data);
+          }).subscribe();
+          channels[t]=ch;chans.push(ch);
+        }
+        const rows=new Map();let last=null;
+        for(;;){
+          let q=SB.from(t).select('id,data').order('id',{ascending:true}).limit(250);
+          if(last!==null)q=q.gt('id',last);
+          const {data,error}=await q;
+          if(error||!Array.isArray(data))throw error||Error('Onvolledige gegevens');
+          if(!data.length)break;
+          data.forEach(r=>rows.set(r.id,r.data));
+          const next=data[data.length-1].id;if(!next||next===last)throw Error('Onvolledige gegevens');last=next;
+        }
+        if(closed)return;
+        loading[t].forEach((value,id)=>{if(value===undefined)rows.delete(id);else rows.set(id,value)});
+        cache[t]=rows;emit(t);
+      } catch(e){loadP[t]=null;if(!closed)fail(t,e)}
+      finally{delete loading[t]}
     })());
     const col = (t, f) => ({
       where: (field, op, val) => col(t, [field, val]),
@@ -30,10 +43,10 @@ window.QSDB = {
     });
     const doc = path => {
       const [t, id] = path.split('/');
-      const undo = prev => { prev ? cache[t].set(id, prev) : cache[t].delete(id); emit(t); };
+      const undo = prev => change(t,id,prev);
       return {
         async set(o) {
-          const prev = cache[t].get(id); cache[t].set(id, o); emit(t);
+          const prev = cache[t].get(id); change(t,id,o);
           try {
             const { error } = await SB.from(t).upsert({ id, data: o, updated_at: new Date().toISOString() });
             if (error) throw error;
@@ -41,14 +54,30 @@ window.QSDB = {
         },
         async update(patch) {
           const prev = cache[t].get(id), optimistic = prev ? { ...prev, ...patch } : undefined;
-          if (optimistic) { cache[t].set(id, optimistic); emit(t); }
+          if (optimistic) change(t,id,optimistic);
           try {
             const { data, error } = await SB.rpc('patch_doc', { tbl: t, did: id, p: patch });
             if (error || !data) throw error || new Error('Geen toegang');
           } catch (e) { if (optimistic && cache[t].get(id) === optimistic) undo(prev); throw e; }
         },
+        // Compare the planning state observed by the user, then atomically compare the
+        // full server document when writing. No new RPC or database privilege needed.
+        async guardedUpdate(expected,patch) {
+          const {data:row,error}=await SB.from(t).select('id,data,updated_at').eq('id',id).maybeSingle();
+          if(error)throw error;
+          if(!row||!row.data||!row.updated_at)throw Error('Opdracht niet beschikbaar');
+          const stale=Object.keys(expected).some(k=>(row.data[k]??null)!==(expected[k]??null));
+          if(stale){change(t,id,row.data);throw Error('Opdracht intussen gewijzigd')}
+          const next={...row.data,...patch};
+          const before=cache[t].get(id);
+          const {data:written,error:writeError}=await SB.from(t).update({data:next,updated_at:new Date().toISOString()}).eq('id',id).eq('updated_at',row.updated_at).eq('data',JSON.stringify(row.data)).select('id,data');
+          if(writeError)throw writeError;
+          if(!written||written.length!==1)throw Error('Opdracht intussen gewijzigd; vernieuw het scherm');
+          if(cache[t].get(id)===before)change(t,id,written[0].data);
+          return written[0].data;
+        },
         async delete() {
-          const prev = cache[t].get(id); cache[t].delete(id); emit(t);
+          const prev = cache[t].get(id); change(t,id,undefined);
           try {
             const { data, error } = await SB.from(t).delete().eq('id', id).select('id');
             if (error || !data || !data.length) throw error || new Error('Geen toegang');
@@ -70,6 +99,6 @@ window.QSDB = {
         return Object.fromEntries(ids.map(i => [i, { name: (cache.members.get(i) || {}).naam || names[i] || '' }]));
       }
     };
-    return { db: { collection: t => col(t), doc }, user, close() { chans.forEach(c => { try { SB.removeChannel(c); } catch (e) {} }); } };
+    return { db: { collection: t => col(t), doc }, user, close() { closed=true;chans.forEach(c => { try { SB.removeChannel(c); } catch (e) {} }); } };
   }
 };
