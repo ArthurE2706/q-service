@@ -411,7 +411,62 @@ function lightbox(src,cap=''){const o=$('#overlay');o.innerHTML=`<div class="mod
 document.addEventListener('click',e=>{const i=e.target.closest('[data-lb]');if(i){lightbox(i.src||i.dataset.lb,i.dataset.cap||'')}});
 
 /* ============ Gedeelde data (database) ============ */
-const RAW={projects:[],items:[]};
+const RAW={projects:[],items:[],archived:[]};
+
+/* QS 2.4.1: reversible order deletion */
+function qsOrderPartition(items){
+ const hidden=new Set(items.filter(v=>v.kind==='vak'&&v.taak&&v.qsDeletedAt).map(v=>v.id));
+ let changed=true;while(changed){changed=false;for(const v of items){if(!hidden.has(v.id)&&((v.qsGroupId&&hidden.has(v.qsGroupId))||(v.bron&&hidden.has(v.bron)))){hidden.add(v.id);changed=true}}}
+ return {active:items.filter(v=>!hidden.has(v.id)),archived:items.filter(v=>hidden.has(v.id))};
+}
+function qsOrderHistory(v){return !!(v.gedaan||v.startOp||v.eindOp||v.gezaagd||v.klaarOp||Number(v.duur)>0||Number(v.duurMan)>0||Number(v.qsVorigMin)>0||v.qsActualQty!=null||v.qsZones?.some(z=>vgHasHistory(z)))}
+function qsOrderChildren(v,items){const previous=new Set(qsOrderPartition(items).archived.map(x=>x.id));return qsOrderPartition(items.map(x=>x.id===v.id?{...x,qsDeletedAt:1}:x)).archived.filter(x=>x.id!==v.id&&!previous.has(x.id))}
+function qsOrderDeleteProblem(v,items){
+ if(!v||v.kind!=='vak'||!v.taak||v.qsDeletedAt)return 'Opdracht niet beschikbaar';
+ if((v.startOp&&!v.eindOp)||v.qsZones?.some(z=>z.startedAt))return 'Pauzeer eerst de actieve werktimer.';
+ const active=qsOrderPartition(items).active,children=qsOrderChildren(v,items),childIds=new Set(children.map(x=>x.id));
+ if(children.some(x=>x.kind==='vak'&&x.taak&&qsOrderHistory(x)))return 'Een gekoppelde opdracht is al uitgevoerd of gestart. Beheer die eerst afzonderlijk.';
+ for(const p of active){if(p.id===v.id||childIds.has(p.id))continue;
+ if(p.qsZones?.some(z=>z.placeId===v.id||z.removeId===v.id||childIds.has(z.placeId)||childIds.has(z.removeId)||z.workGroupId===v.id||childIds.has(z.workGroupId)))return 'Deze opdracht heeft een actieve koppeling. Maak die eerst los in het opdrachtdossier.';
+ }
+ if(v.qsZones?.some(z=>[z.placeId,z.removeId].some(id=>id&&active.some(x=>x.id===id&&!childIds.has(id)))))return 'Maak de afzonderlijke signalisatiekoppelingen eerst los.';
+ if(v.taak==='Signalisatie'&&(v.actie||'plaatsen')==='plaatsen'&&v.gedaan&&active.some(x=>x.pid===v.pid&&x.id!==v.id&&!x.gedaan&&x.sigNodig))return 'Deze plaatsing kan nog nodig zijn voor andere werkzaamheden.';if(v.taak==='Signalisatie'&&qsOrderHistory(v)&&(v.qsGroupId||v.qsZones?.some(z=>z.workGroupId)))return 'Uitgevoerde gekoppelde signalisatie moet als veiligheidshistoriek behouden blijven.';
+ return '';
+}
+let QS_ORDER_BUSY=new Set();
+async function qsOrderServerItems(pid){
+ const rows=[];let last=null;for(;;){let q=SB.from('items').select('id,data').eq('data->>pid',pid).order('id',{ascending:true}).limit(100);if(last!==null)q=q.gt('id',last);const {data,error}=await q;if(error||!Array.isArray(data))throw error||Error('Onvolledige controle');if(!data.length)return rows;for(const r of data)rows.push({...r.data,id:r.id});const next=data[data.length-1].id;if(!next||next===last)throw Error('Onvolledige controle');last=next}
+}
+async function qsDeleteOrder(id){
+ if(!isStaff()||QS_ORDER_BUSY.has(id))return;const v=RAW.items.find(x=>x.id===id),p=v&&proj(v.pid);if(!v||!p||p.status!=='open')return toast('Heropen eerst het project');
+ const problem=qsOrderDeleteProblem(v,[...RAW.items,...RAW.archived]);if(problem)return toast(problem);
+ const children=qsOrderChildren(v,[...RAW.items,...RAW.archived]).filter(x=>x.kind==='vak'&&x.taak);
+ QS_ORDER_BUSY.add(id);
+ try{
+ const message='Opdracht '+v.taak+' uit het project verwijderen? De opdracht verdwijnt uit de planning. Gegevens, foto’s en kosten blijven in de prullenbak bewaard.'+(children.length?' '+children.length+' gekoppelde, nog niet uitgevoerde opdracht(en) gaan mee.':'')+(qsOrderHistory(v)?' Let op: geregistreerde uren en kosten tellen niet meer mee in actieve projecttotalen.':'');
+ if(!await ask(message,'Naar prullenbak'))return;
+ const items=await qsOrderServerItems(v.pid),current=items.find(x=>x.id===id),issue=qsOrderDeleteProblem(current,items);
+ if(issue)return toast(issue);if(qsOrderChildren(current,items).filter(x=>x.kind==='vak'&&x.taak).map(x=>x.id).sort().join('|')!==children.map(x=>x.id).sort().join('|'))return toast('Gekoppelde opdrachten intussen gewijzigd. Open opnieuw.');if(proj(v.pid)?.status!=='open'||PLAN_BUSY.has(id))return toast('Opdracht intussen gewijzigd');
+ await planWrite(id,{...planExpected(v),qsDeletedAt:null,nota:v.nota??null,spoed:v.spoed??null,gezaagd:v.gezaagd??null},{qsDeletedAt:Date.now(),qsDeletedBy:AUTH.id,qsDeletedName:myName()});
+ closeModal();openProject(v.pid);toast('Opdracht naar prullenbak');
+ }catch(e){toast('Verwijderen niet bevestigd. Vernieuw en probeer opnieuw.')}finally{QS_ORDER_BUSY.delete(id)}
+}
+async function qsRestoreOrder(id){
+ if(!isStaff()||QS_ORDER_BUSY.has(id))return;const v=RAW.archived.find(x=>x.id===id&&x.qsDeletedAt),p=v&&proj(v.pid);if(!v||!p||p.status!=='open')return toast('Heropen eerst het project');
+ QS_ORDER_BUSY.add(id);
+ try{if(!await ask('Opdracht herstellen? De oorspronkelijke planning en gegevens worden opnieuw zichtbaar. Controleer datum en uitvoerder.','Herstellen'))return;
+ const rows=await qsOrderServerItems(v.pid),cur=rows.find(x=>x.id===id);if(!cur||cur.qsDeletedAt!==v.qsDeletedAt||proj(v.pid)?.status!=='open')throw Error('gewijzigd');
+ if(cur.qsGroupId&&!qsOrderPartition(rows).active.some(x=>x.id===cur.qsGroupId))return toast('Herstel eerst de hoofdopdracht');
+ await AUTH.db.doc('items/'+id).guardedUpdate({...planExpected(v),qsDeletedAt:v.qsDeletedAt},{qsDeletedAt:null,qsDeletedBy:null,qsDeletedName:null,qsRestoredAt:Date.now(),qsRestoredBy:AUTH.id});
+ closeModal();openProject(v.pid);toast('Opdracht hersteld. Controleer de planning.');
+ }catch(e){toast('Herstellen niet bevestigd. Vernieuw en probeer opnieuw.')}finally{QS_ORDER_BUSY.delete(id)}
+}
+function qsOrderTrash(pid){
+ if(!isStaff()||!proj(pid))return;
+ const rows=RAW.archived.filter(v=>v.pid===pid&&v.qsDeletedAt&&v.kind==='vak'&&v.taak).sort((a,b)=>b.qsDeletedAt-a.qsDeletedAt);
+ modal('<h3>Verwijderde opdrachten</h3><div class="mut">'+esc(proj(pid).naam)+'</div><p class="mut">Gegevens blijven bewaard. Herstellen maakt de oorspronkelijke planning opnieuw zichtbaar.</p>'+(rows.length?rows.map(v=>'<div class="card"><b>'+esc(v.taak)+'</b><div class="mut">'+esc(v.adres||v.nota||'')+'</div><div class="mut">Verwijderd '+fmt(v.qsDeletedAt)+(v.qsDeletedName?' · '+esc(v.qsDeletedName):'')+'</div>'+(v.qsZones?.length?'<div class="mut">'+v.qsZones.length+' werkzone(s)</div>':'')+(proj(pid).status==='open'?'<button class="btn sec sm" style="margin-top:8px" onclick="qsRestoreOrder('+vgArg(v.id)+')">Herstellen</button>':'')+'</div>').join(''):'<div class="empty">Geen verwijderde opdrachten.</div>')+'<button class="btn sec big" onclick="closeModal()">Sluiten</button>');
+}
+
 function rebuild(){
   S.trash=RAW.projects.filter(p=>p.verwijderd).map(p=>({...p,n:RAW.items.filter(i=>i.pid===p.id).length})).sort((a,b)=>(b.verwijderdOp||0)-(a.verwijderdOp||0));
   const ps=RAW.projects.filter(p=>!p.verwijderd).map(p=>({...p,cores:[],vakken:[],zagen:[],sigop:[],boor:[],overig:[],fotos:[]}));
@@ -495,14 +550,14 @@ const FD={};
 async function fotoData(u){if(!u||String(u).startsWith('data:'))return u;if(FD[u])return FD[u];try{const b=await (await fetch(u)).blob();return FD[u]=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)})}catch(e){return u}}
 const myName=()=>((AUTH.members||[]).find(m=>m.id===AUTH.id)||{}).naam||S.settings.lastNaam||'';
 async function putItem(it,strict=false){const {id,nr,...r}=it;if(r.door===AUTH.id&&!r.doorNaam&&myName())r.doorNaam=myName();if(r.foto)r.foto=await storeFoto(r.foto);if(r.foto2)r.foto2=await storeFoto(r.foto2);const write=AUTH.db.doc('items/'+id).set(clean(r));return strict?write:write.catch(fail)}
-function updItem(id,patch,strict=false){const write=AUTH.db.doc('items/'+id).update(clean(patch));return strict?write:write.catch(fail)}
+function updItem(id,patch,strict=false){if((RAW.archived||[]).some(x=>x.id===id)){if(strict)return Promise.reject(Error('Opdracht verwijderd'));toast('Opdracht verwijderd');return Promise.resolve()}const write=AUTH.db.doc('items/'+id).update(clean(patch));return strict?write:write.catch(fail)}
 function updProj(id,patch,strict=false){const write=AUTH.db.doc('projects/'+id).update(clean(patch));return strict?write:write.catch(fail)}
 function delDoc(path){return AUTH.db.doc(path).delete().catch(fail)}
 let unsubs=[],subKey=null,purgedOld=false;
 function softRender(){const a=document.activeElement;if(a&&/INPUT|TEXTAREA/.test(a.tagName)&&a.type!=='checkbox'&&$('#main').contains(a)){a.addEventListener('blur',()=>setTimeout(render,60),{once:true});return}render()}
 function subscribeData(){
   if(subKey===AUTH.role)return;subKey=AUTH.role;SEEN=null;MINE=null;unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];
-  const upd=k=>snap=>{RAW[k]=snap.docs.map(d=>({...d.data(),id:d.id}));if(k==='items')checkNew();rebuild();softRender();if(k==='projects'&&isBeheer()&&!purgedOld){purgedOld=true;setTimeout(()=>S.trash.filter(p=>Date.now()-(p.verwijderdOp||0)>30*864e5).forEach(p=>purgeProject(p.id)),8000)}};
+  const upd=k=>snap=>{const rows=snap.docs.map(d=>({...d.data(),id:d.id}));if(k==='items'){const split=qsOrderPartition(rows);RAW.items=split.active;RAW.archived=split.archived;checkNew()}else RAW[k]=rows;rebuild();softRender();if(k==='projects'&&isBeheer()&&!purgedOld){purgedOld=true;setTimeout(()=>S.trash.filter(p=>Date.now()-(p.verwijderdOp||0)>30*864e5).forEach(p=>purgeProject(p.id)),8000)}};
   const d=AUTH.db;
   unsubs.push(d.collection('projects').onSnapshot(upd('projects'),()=>toast('Projecten niet volledig geladen. Vernieuw de app.')));
   const iq=isLid()?d.collection('items'):d.collection('items').where('door','==',AUTH.id);
@@ -923,9 +978,9 @@ const isoPlus=n=>{const d=new Date(Date.now()+n*864e5);return d.getFullYear()+'-
 const dagChips=(cur,fn)=>`<div class="chips" style="align-items:center"><button class="chip ${cur===todayISO()?'on':''}" onclick="${fn}('${todayISO()}')">Vandaag</button><button class="chip ${cur===isoPlus(1)?'on':''}" onclick="${fn}('${isoPlus(1)}')">Morgen</button><input type="date" value="${cur||''}" onchange="${fn}(this.value)" style="width:auto;flex:1;min-width:150px;padding:9px 12px${cur&&cur!==todayISO()&&cur!==isoPlus(1)?';background:#0b0b0c;color:#fff;border-color:#0b0b0c;font-weight:700;color-scheme:dark':''}"></div>`;
 let NEEM=null;
 const PLAN_BUSY=new Set();
-const planExpected=i=>Object.fromEntries(['kind','pid','genomen','genomenOp','gepland','datum','voor','gedaan','startOp','eindOp','uren','uur','qsStatusOp','qsReviewOp','qsMetaOp','qsCostOp','qsVorigMin','duur','duurMan','qsZoneRev'].map(k=>[k,i[k]??null]));
+const planExpected=i=>Object.fromEntries(['qsDeletedAt','kind','pid','genomen','genomenOp','gepland','datum','voor','gedaan','startOp','eindOp','uren','uur','qsStatusOp','qsReviewOp','qsMetaOp','qsCostOp','qsVorigMin','duur','duurMan','qsZoneRev'].map(k=>[k,i[k]??null]));
 async function planWrite(id,expected,patch){
-  const current=RAW.items.find(x=>x.id===id);if(vgGrouped(current)&&!Array.isArray(patch.qsZones)){if(vgActive(current)&&(Object.hasOwn(patch,'genomen')||Object.hasOwn(patch,'gepland')))throw Error('Pauzeer eerst de actieve werkzone');if(['gedaan','startOp','eindOp','duur','duurMan','qsVorigMin','qsActualQty','gezaagd'].some(k=>Object.hasOwn(patch,k)))throw Error('Wijzig de afzonderlijke werkzones')}
+  const current=RAW.items.find(x=>x.id===id);if((RAW.archived||[]).some(x=>x.id===id))throw Error('Opdracht verwijderd');if(vgGrouped(current)&&!Array.isArray(patch.qsZones)){if(vgActive(current)&&(Object.hasOwn(patch,'genomen')||Object.hasOwn(patch,'gepland')))throw Error('Pauzeer eerst de actieve werkzone');if(['gedaan','startOp','eindOp','duur','duurMan','qsVorigMin','qsActualQty','gezaagd'].some(k=>Object.hasOwn(patch,k)))throw Error('Wijzig de afzonderlijke werkzones')}
   if(PLAN_BUSY.has(id))throw Error('Opslaan bezig');
   PLAN_BUSY.add(id);
   try{return await AUTH.db.doc('items/'+id).guardedUpdate(expected,clean(patch))}
@@ -1326,18 +1381,12 @@ async function confirmFinish(id){
 // Controleer ook buiten de lokale cache; pagineer op stabiele ID.
 async function serverOpenWork(id,reviewRequired=false){
   if(!SB)throw Error('Geen databaseverbinding');
-  const open=[];let last=null;
-  for(;;){
-    let q=SB.from('items').select('id,data').eq('data->>pid',id).order('id',{ascending:true}).limit(100);
-    if(last!==null)q=q.gt('id',last);
-    const {data,error}=await q;if(error||!Array.isArray(data))throw error||Error('Onvolledige controle');
-    if(!data.length)return open;
-    for(const row of data){const v=row.data||{};if(v.kind==='vak'&&v.taak&&(!v.gedaan||(reviewRequired&&!v.qsReviewOp)))open.push({...v,id:row.id})}
-    const next=data[data.length-1].id;if(!next||next===last)throw Error('Onvolledige controle');last=next;
-  }
+  const rows=await qsOrderServerItems(id);
+  return qsOrderPartition(rows).active.filter(v=>v.kind==='vak'&&v.taak&&(!v.gedaan||(reviewRequired&&!v.qsReviewOp)));
 }
+
 function mergeProject(id){
-  const p=proj(id);if(!p)return;if(projectWork(p).some(vgGrouped))return toast('Samenvoegen van gegroepeerde werkzones is voorlopig geblokkeerd.');if(p.qsDocsUsed)return toast('Project heeft documentopslag. Samenvoegen is voorlopig geblokkeerd om documenten te behouden.');const others=S.projects.filter(x=>x.id!==id);let target=null;
+  const p=proj(id);if(!p)return;if(RAW.archived.some(v=>v.pid===id))return toast('Project bevat verwijderde opdrachten. Samenvoegen is geblokkeerd.');if(projectWork(p).some(vgGrouped))return toast('Samenvoegen van gegroepeerde werkzones is voorlopig geblokkeerd.');if(p.qsDocsUsed)return toast('Project heeft documentopslag. Samenvoegen is voorlopig geblokkeerd om documenten te behouden.');const others=S.projects.filter(x=>x.id!==id);let target=null;
   if(!others.length){toast('Er is geen ander project om mee samen te voegen');return}
   modal(`<h3 style="margin-top:0">Samenvoegen</h3><p class="mut">Kies het <b>hoofdproject</b>. Alle foto’s en opdrachten van “${esc(p.naam)}” gaan naar dat project. “${esc(p.naam)}” gaat daarna naar de prullenbak.</p>
   <div id="mlist" style="max-height:40vh;overflow:auto">${others.map(o=>`<button class="chip" style="display:block;width:100%;text-align:left;margin-bottom:6px" data-id="${o.id}">${esc(o.naam)} <span class="mut">· ${(o.cores||[]).length+(o.vakken||[]).length+(o.sigop||[]).length+(o.fotos||[]).length} items</span></button>`).join('')}</div>
@@ -1373,7 +1422,7 @@ async function reopen(id){
 }
 const trashProject=id=>updProj(id,{verwijderd:true,verwijderdOp:Date.now(),verwijderdDoor:AUTH.id});
 const restoreProject=id=>{updProj(id,{verwijderd:false});toast('Project hersteld')};
-async function purgeProject(id){if(RAW.items.some(v=>v.pid===id&&vgGrouped(v)))return toast('Definitief verwijderen van gegroepeerde werkzones is voorlopig geblokkeerd.');if(RAW.projects.find(p=>p.id===id)?.qsDocsUsed){toast('Projectdocumenten behouden: definitief verwijderen is geblokkeerd.');return}const its=RAW.items.filter(i=>i.pid===id);await delFotoFiles(its.flatMap(i=>[i.foto,i.foto2]));await Promise.all(its.map(i=>delDoc('items/'+i.id)));await delDoc('projects/'+id)}
+async function purgeProject(id){if(RAW.archived.some(v=>v.pid===id))return toast('Project bevat verwijderde opdrachten. Historiek blijft bewaard.');if(RAW.items.some(v=>v.pid===id&&vgGrouped(v)))return toast('Definitief verwijderen van gegroepeerde werkzones is voorlopig geblokkeerd.');if(RAW.projects.find(p=>p.id===id)?.qsDocsUsed){toast('Projectdocumenten behouden: definitief verwijderen is geblokkeerd.');return}const its=RAW.items.filter(i=>i.pid===id);await delFotoFiles(its.flatMap(i=>[i.foto,i.foto2]));await Promise.all(its.map(i=>delDoc('items/'+i.id)));await delDoc('projects/'+id)}
 async function purgeAsk(id){if(await ask('Dit project en alle foto’s definitief verwijderen? Dit kan niet ongedaan gemaakt worden.','Definitief verwijderen'))await purgeProject(id)}
 async function delProject(id){if(await ask('Project naar de prullenbak? Je kan het 30 dagen terugzetten.','Naar prullenbak')){await trashProject(id);toast('In de prullenbak');go('projects')}}
 
@@ -1458,6 +1507,8 @@ function vProject(){
   }
   if(staff&&p.status!=='klaar')h+=`<button class="btn big" style="margin-bottom:12px" onclick="addSheet('${p.id}')">＋ Opdracht toevoegen</button>`;
   if(staff){
+    const trashCount=RAW.archived.filter(v=>v.pid===p.id&&v.qsDeletedAt&&v.kind==='vak'&&v.taak).length;
+    h+=`<div class="row" style="justify-content:flex-end;margin-bottom:8px"><button class="btn sec sm" onclick="qsOrderTrash('${p.id}')">Prullenbak (${trashCount})</button></div>`;
     if(V.ptab!=='all'&&!W.some(w=>w.k===V.ptab))V.ptab='all';
     h+=`<div class="chips" style="margin-top:2px"><button class="chip ${V.ptab==='all'?'on':''}" onclick="V.ptab='all';render()">Alle opdrachten (${total})</button>${W.map(w=>`<button class="chip ${V.ptab===w.k?'on':''}" onclick="V.ptab='${w.k}';render()">${w.naam} (${w.n(p)})</button>`).join('')}</div>`;
     if(V.ptab==='all')h+=tasks.length?`<div class="pgrid">${tasks.map(v=>vgGrouped(v)?vgCard(p,v):`<div>${taskCard({p,v})}<div class="acts" style="margin:-6px 0 12px"><button class="btn sec sm" onclick="editItem('${v.id}')">✎ Aanpassen</button><button class="btn danger sm" onclick="delItem('${v.id}')">Verwijderen</button></div></div>`).join('')}</div>`:'<div class="empty">Nog geen opdrachten. Voeg werkzaamheden toe via Opdracht toevoegen.</div>';
@@ -1670,7 +1721,7 @@ function vgDossier(id,tab='data'){
  const sign=(z,k,l)=>{if(!z[k])return '';const s=RAW.items.find(x=>x.id===z[k]&&x.pid===v.pid);return '<div class="mut">'+l+': '+(s?(s.gedaan?'uitgevoerd':s.genomen?'ingepland':'open'):'niet beschikbaar')+(s?.plan?planLink(s):'')+'</div>'};
  let body;
  if(tab==='data'){
- body=planSummary(v)+(v.nota?'<p>'+esc(v.nota)+'</p>':'')+pdButton(v.pid)+v.qsZones.map((z,i)=>'<div class="card"><b>Werkzone '+(i+1)+' · '+vgLabel(z)+'</b><div class="mut">'+esc(z.adres||z.lat+', '+z.lng)+'</div><div class="mut">' +vgZoneSpec(z)+(sgIs(z)?'':' · '+esc(z.length??'—')+' m geschat')+'</div>'+sgExtra(z)+(z.nota?'<p>'+esc(z.nota)+'</p>':'')+sign(z,'placeId','Signalisatie plaatsen')+sign(z,'removeId','Signalisatie weghalen')+(!sgIs(z)?sgBacklinks(z,RAW.items,v.pid).map(({s})=>'<div class="mut">Signalisatie '+esc(s.type)+': '+(s.done?'uitgevoerd':'open')+'</div>').join(''):'')+photos(z.photos,'Voorbereidingsfoto’s')+'<div class="acts" style="margin-top:8px"><a class="btn sec sm" href="'+esc(mapsPin(z))+'" target="_blank" rel="noopener">📍 Maps</a></div></div>').join('')+(!locked?'<button class="btn big" onclick="vgEditOrder('+a+')">Opdracht aanpassen</button>':'')+(!locked&&!v.gedaan?'<button class="btn sec big" style="margin-top:8px" onclick="toewijzen('+a+')">'+(v.genomen?'Planning aanpassen':'Inplannen')+'</button>':'');
+ body=planSummary(v)+(v.nota?'<p>'+esc(v.nota)+'</p>':'')+pdButton(v.pid)+v.qsZones.map((z,i)=>'<div class="card"><b>Werkzone '+(i+1)+' · '+vgLabel(z)+'</b><div class="mut">'+esc(z.adres||z.lat+', '+z.lng)+'</div><div class="mut">' +vgZoneSpec(z)+(sgIs(z)?'':' · '+esc(z.length??'—')+' m geschat')+'</div>'+sgExtra(z)+(z.nota?'<p>'+esc(z.nota)+'</p>':'')+sign(z,'placeId','Signalisatie plaatsen')+sign(z,'removeId','Signalisatie weghalen')+(!sgIs(z)?sgBacklinks(z,RAW.items,v.pid).map(({s})=>'<div class="mut">Signalisatie '+esc(s.type)+': '+(s.done?'uitgevoerd':'open')+'</div>').join(''):'')+photos(z.photos,'Voorbereidingsfoto’s')+'<div class="acts" style="margin-top:8px"><a class="btn sec sm" href="'+esc(mapsPin(z))+'" target="_blank" rel="noopener">📍 Maps</a></div></div>').join('')+(!locked?'<button class="btn big" onclick="vgEditOrder('+a+')">Opdracht aanpassen</button>':'')+(!locked&&!v.gedaan?'<button class="btn sec big" style="margin-top:8px" onclick="toewijzen('+a+')">'+(v.genomen?'Planning aanpassen':'Inplannen')+'</button>':'')+(!locked?'<div style="margin-top:16px;border-top:1px solid var(--line);padding-top:12px"><button class="btn danger sm" onclick="qsDeleteOrder('+a+')">Opdracht verwijderen</button></div>':'');
  }else{
  body='<div class="qs-project-stats"><div><b>'+m.percent+'%</b><span>Voortgang</span></div><div><b>'+m.done+'/'+m.total+'</b><span>Afgewerkt</span></div><div><b>'+fmtDuur(m.minutes)+'</b><span>Gewerkt</span></div></div><div class="bar" style="margin:8px 0"><i role="progressbar" aria-label="Voortgang" aria-valuenow="'+m.percent+'" style="width:'+m.percent+'%"></i></div><div class="card">'+(v.taak==='Signalisatie'?'':'<b>'+(m.qty===null?'—':esc(m.qty)+' m')+'</b><div class="mut">Geregistreerde uitgevoerde meters'+(m.missing?' · '+m.missing+' afgewerkte zone(s) zonder hoeveelheid':'')+'</div>')+'<div class="mut">Geschatte werkduur: '+esc(v.uren??'—')+' u</div></div>'+v.qsZones.map((z,i)=>{const za=vgArg(z.id),ready=vgSignalReady(z,RAW.items,v.pid),actors=[...new Set([z.doneBy,z.startedBy,...(z.history||[]).filter(x=>!x.type&&x.minutes!=null).map(x=>x.by)].filter(Boolean))];return '<div class="card"><div class="row"><b class="col">Werkzone '+(i+1)+' · '+vgLabel(z)+'</b><span class="badge '+(z.done?'g':ready?'n':'r')+'">'+(z.done?'Afgewerkt':z.startedAt?'In uitvoering':ready?'Open':'Wacht op signalisatie')+'</span></div><div class="mut">'+esc(z.adres||z.lat+', '+z.lng)+'</div>'+(z.doneName?'<div class="mut">Afgewerkt door '+esc(z.doneName)+(z.doneAt?' · '+fmt(z.doneAt):'')+'</div>':'')+(actors.length?'<div class="mut">Geregistreerd door '+actors.map(x=>'<span data-uid="'+esc(x)+'">…</span>').join(', ')+'</div>':'')+(sgIs(z)?sgExtra(z):'<div class="row" style="margin-top:8px"><span class="col">Zaagwerk</span><b>'+(z.sawn?'✓ Voltooid':'Open')+'</b></div>'+(!vgSaw(z)?'<div class="row"><span class="col">Voegvullen</span><b>'+(z.done?'✓ Voltooid':'Open')+'</b></div>':'<div class="row"><span class="col">Werkelijke zaagdiepte</span><b>'+(z.actualDepth!=null?esc(z.actualDepth)+' cm':'Niet geregistreerd')+'</b></div>')+ '<div class="row"><span class="col">Werkelijk uitgevoerd</span><b>'+(z.actual!=null?esc(z.actual)+' m':'Niet geregistreerd')+'</b></div>')+'<div class="row"><span class="col">Gewerkte tijd</span><b>'+fmtDuur(vgElapsed(z,Date.now()))+'</b></div>'+(z.workNote?'<p>'+esc(z.workNote)+'</p>':'')+photos(z.afterPhotos,'Afwerkingsfoto’s')+(!locked?'<div class="acts" style="margin-top:8px">'+(!z.startedAt?'<button class="btn sec sm" onclick="vgAction('+a+','+za+',\'correct\')">Tijd corrigeren</button>':'')+(z.done?'<button class="btn sec sm" onclick="vgAction('+a+','+za+',\'reopen\')">Werkzone heropenen</button>':'')+'</div>':'')+'</div>'}).join('')+(v.qsReviewOp?'<div class="card"><b>✓ Gecontroleerd</b><div class="mut">'+esc(v.qsReviewNaam||'Werfleider')+' · '+fmt(v.qsReviewOp)+'</div></div>':v.gedaan?'<button class="btn sec big" onclick="opsReview('+a+')">Uitvoering goedkeuren</button>':'')+(!locked&&!v.gedaan?'<button class="btn sec big" style="margin-top:8px" onclick="vgPartial('+a+')">Resterend werk opnieuw inplannen</button>':'')+(isBeheer()?'<button class="btn sec big" style="margin-top:8px" onclick="opsCostEdit('+a+')">Nacalculatie</button>':'');
  }
@@ -1680,7 +1731,7 @@ function vgDossier(id,tab='data'){
 function vgCard(p,v,order=''){
  const management=isStaff()&&V.tab==='project',arg=vgArg(v.id),locked=p.status==='klaar';
  const overview=management?'<div class="qs-zone-list">'+v.qsZones.map((z,i)=>'<div class="row qs-zone-row"><div class="col"><b>'+(i+1)+'. '+vgLabel(z)+'</b><div class="mut">'+esc(z.adres||z.lat+', '+z.lng)+' · ' +vgZoneSpec(z)+(z.length!=null?' · '+esc(z.length)+' m':'')+'</div></div><span class="badge '+(z.done?'g':'n')+'">'+(z.done?'Afgewerkt':z.startedAt?'Bezig':'Open')+'</span></div>').join('')+'</div>':'';
- return '<div class="card qs-task-card qs-group-card '+vcls(v)+' '+(v.gedaan?'done':'')+'"><div class="row qs-task-head">'+order+'<div class="col"><div class="qs-task-kicker">'+esc(management?'Opdracht':p.naam)+'</div><b class="qs-task-title">'+esc(v.taak||'Voegvullen')+'</b><div>'+taskBadges(v)+'</div></div></div>'+vgSummary(v)+planSummary(v)+(v.nota?'<p class="mut">'+esc(v.nota)+'</p>':'')+overview+'<div class="acts" style="margin-top:10px">'+'<button class="btn '+(management?'sm':'big')+'" onclick="'+(management?'vgDossier':'vgWork')+'('+arg+')">Opdracht openen</button>'+(management?'':pdButton(p.id))+(isStaff()&&!v.gedaan&&!locked?'<button class="btn sec sm" onclick="toewijzen('+arg+')">Inplannen / toewijzen</button>':'')+(!management&&!v.gedaan&&vgMine(v)?'<button class="btn sec sm" onclick="vgPartial('+arg+')">Resterend werk verzetten</button>':'')+(!management&&isStaff()&&v.gedaan&&!v.qsReviewOp?'<button class="btn sec sm" onclick="opsReview('+arg+')">✓ Controleren</button>':'')+(isBeheer()&&!management?'<button class="btn sec sm" onclick="opsCostEdit('+arg+')">Nacalculatie</button>':'')+'</div></div>';
+ return '<div class="card qs-task-card qs-group-card '+vcls(v)+' '+(v.gedaan?'done':'')+'"><div class="row qs-task-head">'+order+'<div class="col"><div class="qs-task-kicker">'+esc(management?'Opdracht':p.naam)+'</div><b class="qs-task-title">'+esc(v.taak||'Voegvullen')+'</b><div>'+taskBadges(v)+'</div></div></div>'+vgSummary(v)+planSummary(v)+(v.nota?'<p class="mut">'+esc(v.nota)+'</p>':'')+overview+'<div class="acts" style="margin-top:10px">'+'<button class="btn '+(management?'sm':'big')+'" onclick="'+(management?'vgDossier':'vgWork')+'('+arg+')">Opdracht openen</button>'+(management?'':pdButton(p.id))+(isStaff()&&!v.gedaan&&!locked?'<button class="btn sec sm" onclick="toewijzen('+arg+')">Inplannen / toewijzen</button>':'')+(!management&&!v.gedaan&&vgMine(v)?'<button class="btn sec sm" onclick="vgPartial('+arg+')">Resterend werk verzetten</button>':'')+(!management&&isStaff()&&v.gedaan&&!v.qsReviewOp?'<button class="btn sec sm" onclick="opsReview('+arg+')">✓ Controleren</button>':'')+(isBeheer()&&!management?'<button class="btn sec sm" onclick="opsCostEdit('+arg+')">Nacalculatie</button>':'')+(management&&!locked?'<button class="btn danger sm" onclick="qsDeleteOrder('+arg+')">Verwijderen</button>':'')+'</div></div>';
 }
 function vgWork(id){
  if(isStaff()&&V.tab==='project')return vgDossier(id,'execution');
@@ -1952,7 +2003,7 @@ async function eiHere(id){toast('Locatie ophalen…');const l=await getLoc();if(
 async function eiProj(id){const v=RAW.items.find(x=>x.id===id),p=v&&proj(v.pid);if(!p)return;let pl=p.lat!=null?{lat:p.lat,lng:p.lng,adres:p.adres||p.naam}:null;
   if(!pl){toast('Locatie van project zoeken…');const c=await fwdGeo(p.naam);if(!c)return toast('Locatie van het project niet gevonden');pl={lat:c.lat,lng:c.lng,adres:p.naam};updProj(p.id,{lat:c.lat,lng:c.lng,adres:p.naam})}
   eiSet(id,pl,'Locatie van project gebruikt')}
-async function delItem(id){const it0=RAW.items.find(i=>i.id===id);if(vgGrouped(it0)||RAW.items.some(v=>vgGrouped(v)&&v.qsZones.some(z=>z.placeId===id||z.removeId===id)))return toast('Gekoppelde opdracht verwijderen is geblokkeerd om werkzones en signalisatiehistoriek te behouden.');const kids=it0&&it0.taak==='Boren'?RAW.items.filter(i=>i.kind==='core'&&i.bron===id):[];if(await ask(kids.length?`Deze boorsessie en ${kids.length} boorkern${kids.length>1?'en':''} verwijderen?`:'Dit item verwijderen?')){const it=it0;if(it)await delFotoFiles([it.foto,it.foto2,...kids.flatMap(k=>[k.foto,k.foto2])]);kids.forEach(k=>delDoc('items/'+k.id));delDoc('items/'+id)}}
+async function delItem(id){const it0=RAW.items.find(i=>i.id===id);if(it0?.kind==='vak'&&it0.taak)return qsDeleteOrder(id);if(!it0)return;const kids=it0&&it0.taak==='Boren'?RAW.items.filter(i=>i.kind==='core'&&i.bron===id):[];if(await ask(kids.length?`Deze boorsessie en ${kids.length} boorkern${kids.length>1?'en':''} verwijderen?`:'Dit item verwijderen?')){const it=it0;if(it)await delFotoFiles([it.foto,it.foto2,...kids.flatMap(k=>[k.foto,k.foto2])]);kids.forEach(k=>delDoc('items/'+k.id));delDoc('items/'+id)}}
 
 /* Overige opdrachten (ophalen, afhalen, ...) */
 function pOverig(p){const U=isUitv(),L=p.overig||[];
@@ -2293,7 +2344,7 @@ function computeAuth(){
   if(AUTH.state==='ok'){
     if(!routed){routed=true;setTimeout(askTelNew,1500);V.tab=isWerf()?'projects':'todo';const h=location.hash.match(/^#project-(.+)$/);if(isLid()&&h){V.tab='project';V.pid=h[1];V.ptab='a'}}
     subscribeData();
-  }else{subKey=null;unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];RAW.projects=[];RAW.items=[];rebuild()}
+  }else{subKey=null;unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];RAW.projects=[];RAW.items=[];RAW.archived=[];rebuild()}
 }
 function watchMembers(){
   if(unMembers){try{unMembers()}catch(e){}}
@@ -2316,7 +2367,7 @@ function resetSession(){
   sessionUid=null;routed=false;lastMembers='';subKey=null;
   [...unsubs,unMembers].forEach(u=>{try{u&&u()}catch(e){}});unsubs=[];unMembers=null;
   if(AUTH.close){try{AUTH.close()}catch(e){}}
-  RAW.projects=[];RAW.items=[];rebuild();
+  RAW.projects=[];RAW.items=[];RAW.archived=[];rebuild();
   Object.assign(AUTH,{state:'anon',db:null,user:null,close:null,id:null,role:null,members:[],msg:''});render();
 }
 async function initAuth(){
@@ -2389,7 +2440,7 @@ async function loadJSZip(){if(window.JSZip)return;await new Promise((ok,no)=>{co
 async function backup(){
   const st=$('#bks'),btn=$('#bkb');if(btn)btn.disabled=true;const say=t=>{const e=$('#bks');if(e)e.textContent=t};
   try{say('Voorbereiden…');await loadJSZip();const z=new JSZip(),dir=z.folder('fotos');
-    const items=RAW.items.map(i=>({...i}));let n=0,fail=0;
+    const items=[...RAW.items,...RAW.archived].map(i=>({...i}));let n=0,fail=0;
     for(const i of items){if(!i.foto)continue;n++;say(`Foto’s ophalen ${n}/${items.filter(x=>x.foto).length}…`);
       try{const blob=await (await fetch(i.foto)).blob();const name=i.id+'.jpg';dir.file(name,blob);i.foto='fotos/'+name}catch(e){fail++}
       if(i.foto2){try{const b2=await (await fetch(i.foto2)).blob();dir.file(i.id+'-locatie.jpg',b2);i.foto2='fotos/'+i.id+'-locatie.jpg'}catch(e){fail++}}}

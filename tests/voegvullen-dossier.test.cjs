@@ -7,8 +7,8 @@ const v={id:'v',pid:'p',qsZones:[{id:'a',type:'Betonvak',done:true,sawn:true,min
 const m=vgDossierMetrics(v,0);eq(m.percent,50);eq(m.minutes,80);eq(m.qty,10);eq(m.missing,0);eq(vgDossierMetrics({...v,qsZones:[{done:true,actual:null}]},0).missing,1);
 vgDossier('v');eq(out.includes('Opdrachtgegevens'),true);eq(out.includes('Opdracht aanpassen'),true);eq(out.includes('Voorbereidingsfoto’s'),false);eq(out.includes('Tijd corrigeren'),false);
 vgDossier('v','execution');eq(out.includes('Afwerkingsfoto’s'),true);eq(out.includes('Tijd corrigeren'),true);eq(out.includes('Werkzone heropenen'),true);eq(out.includes('Zaagwerk voltooid'),false);eq(out.includes('Opdracht aanpassen'),false);
-let card=vgCard(proj(),v);eq(card.includes('vgDossier'),true);eq(card.includes('>Uitvoering</button>'),false);eq(card.includes('Opdracht openen'),true);
-staff=false;V.tab='home';card=vgCard(proj(),v);eq(card.includes('vgWork'),true);eq(card.includes('vgDossier'),false);out='';vgDossier('v');eq(out,'');return n;
+let card=vgCard(proj(),v);eq(card.includes('vgDossier'),true);eq(card.includes('>Uitvoering</button>'),false);eq(card.includes('Opdracht openen'),true);eq(card.includes('qsDeleteOrder'),true);
+staff=false;V.tab='home';card=vgCard(proj(),v);eq(card.includes('vgWork'),true);eq(card.includes('vgDossier'),false);eq(card.includes('qsDeleteOrder'),false);out='';vgDossier('v');eq(out,'');return n;
 }`)()()
 }
 test('Voegvullen dossier tabs',()=>testDossier(fs.readFileSync(path.join(__dirname,'../index.html'),'utf8')));
