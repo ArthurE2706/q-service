@@ -108,59 +108,7 @@ begin
    if j->>'ilDirectAt' is not null and current_setting('il.direct_order',true) is distinct from 'on' then raise exception 'Gebruik rechtstreekse toewijzing';end if;
    if not exists(select 1 from public.projects p where p.id=j->>'pid' and p.data->>'status'='open' and coalesce(p.data->>'verwijderd','false')<>'true') then raise exception 'Project niet open';end if;
    perform public.il_order_validate(j);
-   if coalesce(j->>'uren','') !~ '^[1-8]
-   foreach k in array array['ilDirectAt','ilDirectBy','ilDirectName','ilDirectDay','ilDirectAssignee','ilDirectAssigneeName'] loop
-    if coalesce(prev->k,'null'::jsonb) is distinct from coalesce(j->k,'null'::jsonb) then raise exception 'Historiek rechtstreekse planning blijft behouden';end if;
-   end loop;
-   if not staff then
-    if not coalesce(actor in ('uitvoerder','zelfstandige'),false) or prev->>'genomen' is distinct from auth.uid()::text then raise exception 'Opdracht niet aan jou toegewezen';end if;
-    if exists(select 1 from jsonb_object_keys(prev||j) f(key) where f.key not in ('adres','nota','ilOrderRev','ilActualDepth','ilActualDiameter','qsActualQty','qsQtyUnit','startOp','startDoor','startNaam','eindOp','duur','duurMan','qsVorigMin','qsTimeHistory','qsStatusOp','qsStatusDoor','qsPrepared','gedaan','klaarOp','klaarDoor','klaarNaam','klaarNota','klaarNotaDoor','qsTarief','qsHold','qsHoldReason','qsReviewOp','qsReviewDoor','qsReviewNaam','qsReplanRequested','terugReden','terugNaam','terugOp','terugGezien','gezaagd','gezaagdOp','gezaagdDoor','gezaagdAuto','zUren','zPrijs','zOp','zDoor','zNaam') and coalesce(prev->f.key,'null'::jsonb) is distinct from coalesce(j->f.key,'null'::jsonb)) then raise exception 'Alleen uitvoeringsgegevens mogen gewijzigd worden';end if;
-    if j->>'qsReviewOp' is not null and j->>'qsReviewOp' is distinct from prev->>'qsReviewOp' then raise exception 'Alleen leiding controleert het werk';end if;
-   elsif prev->>'ilOrderVersion' is distinct from '1' or j->>'ilOrderRev' is distinct from prev->>'ilOrderRev' then
-    perform public.il_order_validate(j);
-   end if;
-  end if;
- end if;
- if j->>'kind'='core' then
-  if tg_op='INSERT' then
-   if not coalesce(actor in ('uitvoerder','zelfstandige'),false) or j->>'door' is distinct from auth.uid()::text or nullif(j->>'bron','') is null then raise exception 'Enkel de toegewezen uitvoerder registreert boorkernen';end if;
-   select data into parent_data from public.items where id=j->>'bron' for update;
-   if parent_data is null or parent_data->>'kind' is distinct from 'vak' or parent_data->>'taak' is distinct from 'Boren' or parent_data->>'ilDrillType'='functioneel' or parent_data->>'genomen' is distinct from auth.uid()::text or parent_data->>'pid' is distinct from j->>'pid' or parent_data->>'gedaan'='true' or parent_data->>'ilRetired'='true' or parent_data->>'qsDeletedAt' is not null or parent_data ? 'qsZones' then raise exception 'Booropdracht niet beschikbaar';end if;
-   if not exists(select 1 from public.projects p where p.id=j->>'pid' and p.data->>'status'='open' and coalesce(p.data->>'verwijderd','false')<>'true') then raise exception 'Project niet open';end if;
-   if parent_data->>'ilPlaceId' is not null and not exists(select 1 from public.items s where s.id=parent_data->>'ilPlaceId' and s.data->>'gedaan'='true' and s.data->>'qsDeletedAt' is null and s.data->>'ilRetired' is distinct from 'true') then raise exception 'Eerst signalisatie plaatsen';end if;
-   if exists(select 1 from public.items s where s.data->>'ilSignalFor'=j->>'bron' and s.data->>'taak'='Signalisatie' and s.data->>'actie'='plaatsen' and s.data->>'gedaan' is distinct from 'true' and s.data->>'qsDeletedAt' is null and s.data->>'ilRetired' is distinct from 'true') then raise exception 'Eerst signalisatie plaatsen';end if;
-   if nullif(j->>'foto','') is null or nullif(j->>'foto2','') is null or j->>'foto'=j->>'foto2' or jsonb_typeof(j->'lat') is distinct from 'number' or jsonb_typeof(j->'lng') is distinct from 'number' then raise exception 'Twee verschillende foto’s en GPS zijn verplicht';end if;
-   if abs((j->>'lat')::numeric)>90 or abs((j->>'lng')::numeric)>180 or not coalesce(j->>'material' in ('Schraalbeton','Rijke beton','Zandcement','Asfalt','Greppel'),false) then raise exception 'Ongeldige kerngegevens';end if;
-   if parent_data->>'ilOrderVersion'='1' and not coalesce((parent_data->'ilMaterials') ? (j->>'material'),false) then raise exception 'Materiaal niet geselecteerd in de opdracht';end if;
-  elsif prev->>'ilOrderRev' is not null then
-   if not staff and prev->>'door' is distinct from auth.uid()::text then raise exception 'Kern niet van jou';end if;
-   if (prev-'adres'-'nota') is distinct from (j-'adres'-'nota') then raise exception 'Geregistreerde kerngegevens blijven behouden';end if;
-  end if;
-  return new;
- end if;
- start_or_finish:=(j->>'startOp' is not null and j->>'startOp' is distinct from prev->>'startOp') or (j->>'gedaan'='true' and prev->>'gedaan' is distinct from 'true');
- if j->>'ilOrderVersion'='1' and start_or_finish then
-  if not exists(select 1 from public.projects p where p.id=j->>'pid' and p.data->>'status'='open' and coalesce(p.data->>'verwijderd','false')<>'true') then raise exception 'Project niet open';end if;
-  if j->>'ilPlaceId' is not null and not exists(select 1 from public.items s where s.id=j->>'ilPlaceId' and s.data->>'gedaan'='true' and s.data->>'qsDeletedAt' is null and s.data->>'ilRetired' is distinct from 'true') then raise exception 'Eerst signalisatie plaatsen';end if;
-  if exists(select 1 from public.items s where s.data->>'ilSignalFor'=new.id and s.data->>'taak'='Signalisatie' and s.data->>'actie'='plaatsen' and s.data->>'gedaan' is distinct from 'true' and s.data->>'qsDeletedAt' is null and s.data->>'ilRetired' is distinct from 'true') then raise exception 'Eerst signalisatie plaatsen';end if;
-  if j->>'ilRemoveId' is not null and exists(select 1 from public.items s where s.id=j->>'ilRemoveId' and (s.data->>'gedaan'='true' or s.data->>'startOp' is not null)) then raise exception 'Signalisatie al weggehaald of in uitvoering';end if;
-  if j->>'taak'='Signalisatie' and j->>'actie'='weghalen' and exists(select 1 from public.items w where w.data->>'ilRemoveId'=new.id and w.data->>'pid'=j->>'pid' and w.data->>'ilRetired' is distinct from 'true' and w.data->>'qsDeletedAt' is null and w.data->>'gedaan' is distinct from 'true') then raise exception 'Eerst alle gekoppelde werkzaamheden afronden';end if;
-  if j->>'taak'='Signalisatie' and j->>'actie'='weghalen' and j->>'ilSignalFor' is not null and not exists(select 1 from public.items w where w.id=j->>'ilSignalFor' and w.data->>'gedaan'='true' and w.data->>'qsDeletedAt' is null and w.data->>'ilRetired' is distinct from 'true') then raise exception 'Eerst gekoppelde werkzaamheden afronden';end if;
-  if j->>'gedaan'='true' and j->>'taak'='Voegvullen' and j->>'zagen'='true' and j->>'gezaagd' is distinct from 'true' then raise exception 'Zaagwerk eerst voltooien';end if;
-  if j->>'gedaan'='true' and j->>'taak'='Boren' then
-   if j->>'ilDrillType'='kern' and not exists(select 1 from public.items x where x.data->>'bron'=new.id and x.data->>'kind'='core' and nullif(x.data->>'foto','') is not null and nullif(x.data->>'foto2','') is not null and x.data->>'foto'<>x.data->>'foto2' and x.data->>'ilRetired' is distinct from 'true') then raise exception 'Registreer eerst een boorkern';end if;
-   if j->>'ilDrillType'='kern' and exists(select 1 from public.items x where x.data->>'bron'=new.id and x.data->>'kind'='core' and x.data->>'ilRetired' is distinct from 'true' and (nullif(x.data->>'foto','') is null or nullif(x.data->>'foto2','') is null or x.data->>'foto'=x.data->>'foto2')) then raise exception 'Onvolledige kernfoto’s';end if;
-   if j->>'ilDrillType'='kern' then new.data:=j||jsonb_build_object('qsActualQty',(select count(*) from public.items x where x.data->>'bron'=new.id and x.data->>'kind'='core' and x.data->>'ilRetired' is distinct from 'true'),'qsQtyUnit','stuks');end if;
-   if j->>'ilDrillType'='functioneel' and coalesce(j->>'qsActualQty','') !~ '^[0-9]+$' then raise exception 'Registreer eerst het werkelijk aantal boringen';end if;
-  end if;
- end if;
- return new;
-end;
-$$;
-drop trigger if exists il_guard_flat_order on public.items;
-create trigger il_guard_flat_order before insert or update or delete on public.items for each row execute function public.il_guard_flat_order();
-
- then raise exception 'Kies 1 tot 8 uur';end if;
+   if coalesce(j->>'uren','') !~ '^[1-8]$' then raise exception 'Kies 1 tot 8 uur';end if;
    if j->>'ilRemoveId' is not null and exists(select 1 from public.items s where s.id=j->>'ilRemoveId' and (s.data->>'gedaan'='true' or s.data->>'startOp' is not null)) then raise exception 'Signalisatie is al weggehaald of in uitvoering';end if;
   else
    foreach k in array array['ilDirectAt','ilDirectBy','ilDirectName','ilDirectDay','ilDirectAssignee','ilDirectAssigneeName'] loop
@@ -197,6 +145,8 @@ create trigger il_guard_flat_order before insert or update or delete on public.i
   if not exists(select 1 from public.projects p where p.id=j->>'pid' and p.data->>'status'='open' and coalesce(p.data->>'verwijderd','false')<>'true') then raise exception 'Project niet open';end if;
   if j->>'ilPlaceId' is not null and not exists(select 1 from public.items s where s.id=j->>'ilPlaceId' and s.data->>'gedaan'='true' and s.data->>'qsDeletedAt' is null and s.data->>'ilRetired' is distinct from 'true') then raise exception 'Eerst signalisatie plaatsen';end if;
   if exists(select 1 from public.items s where s.data->>'ilSignalFor'=new.id and s.data->>'taak'='Signalisatie' and s.data->>'actie'='plaatsen' and s.data->>'gedaan' is distinct from 'true' and s.data->>'qsDeletedAt' is null and s.data->>'ilRetired' is distinct from 'true') then raise exception 'Eerst signalisatie plaatsen';end if;
+  if j->>'ilRemoveId' is not null and exists(select 1 from public.items s where s.id=j->>'ilRemoveId' and (s.data->>'gedaan'='true' or s.data->>'startOp' is not null)) then raise exception 'Signalisatie al weggehaald of in uitvoering';end if;
+  if j->>'taak'='Signalisatie' and j->>'actie'='weghalen' and exists(select 1 from public.items w where w.data->>'ilRemoveId'=new.id and w.data->>'pid'=j->>'pid' and w.data->>'ilRetired' is distinct from 'true' and w.data->>'qsDeletedAt' is null and w.data->>'gedaan' is distinct from 'true') then raise exception 'Eerst alle gekoppelde werkzaamheden afronden';end if;
   if j->>'taak'='Signalisatie' and j->>'actie'='weghalen' and j->>'ilSignalFor' is not null and not exists(select 1 from public.items w where w.id=j->>'ilSignalFor' and w.data->>'gedaan'='true' and w.data->>'qsDeletedAt' is null and w.data->>'ilRetired' is distinct from 'true') then raise exception 'Eerst gekoppelde werkzaamheden afronden';end if;
   if j->>'gedaan'='true' and j->>'taak'='Voegvullen' and j->>'zagen'='true' and j->>'gezaagd' is distinct from 'true' then raise exception 'Zaagwerk eerst voltooien';end if;
   if j->>'gedaan'='true' and j->>'taak'='Boren' then
@@ -253,5 +203,6 @@ end;
 $il_linked$;
 revoke all on function public.il_create_linked_order(text,jsonb,jsonb,text,date) from public,anon,authenticated;
 grant execute on function public.il_create_linked_order(text,jsonb,jsonb,text,date) to authenticated;
+
 
 commit;
