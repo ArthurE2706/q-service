@@ -272,7 +272,8 @@ begin
    end if;
    n:=n+1;
  end loop;
- delete from public.qs_plan_drafts;
+ delete from public.qs_plan_drafts as draft
+ where p_versions->>draft.item_id = draft.revision;
  perform set_config('qs.plan_publishing','off',true);
  return n;
 end;

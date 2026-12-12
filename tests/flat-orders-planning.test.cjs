@@ -25,3 +25,15 @@ test('Obsolete records retired, independent order and own children retained/dele
 test('SQL boundary and frontend integration',()=>{
  assert.match(sql,/create or replace function public\.il_create_direct_order/);assert.match(sql,/greatest\(pub,draft\)\+n>cap/);assert.match(sql,/create trigger il_guard_flat_order/);assert.match(sql,/delete from public\.qs_plan_drafts d using public\.items/);assert.doesNotMatch(sql,/delete from public\.items\s+where[^;]*ilRetired/);assert.match(html,/js\/il-orders\.js/);assert.match(html,/js\/il-planning\.js/);assert.doesNotMatch(html+order+planning,/\bvg(?:Grouped|Work|ZoneEdit|Save|Commit)\b/);new Function(order+'\n'+planning+'\n'+html.match(/<script>([\s\S]*?)<\/script>/)[1]);
 });
+
+test('Publication removes only the submitted draft IDs and revisions; no unrestricted DELETE',()=>{
+ const legacy=fs.readFileSync(path.join(root,'supabase/qs-planning-2.7.sql'),'utf8');
+ for(const migration of [sql,legacy]){
+  assert.doesNotMatch(migration,/delete from public\.qs_plan_drafts\s*;/i);
+  assert.match(migration,/delete from public\.qs_plan_drafts as draft\s+where p_versions->>draft\.item_id = draft\.revision;/);
+ }
+ const patch=fs.readFileSync(path.join(root,'supabase/il-publish-fix.sql'),'utf8');
+ assert.match(patch,/pg_get_functiondef/);
+ assert.match(patch,/execute replace\(definition,original_clause,fixed_clause\)/);
+ assert.match(patch,/p_versions->>draft\.item_id = draft\.revision/);
+});
