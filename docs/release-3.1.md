@@ -1,0 +1,7 @@
+# InfraLink 3.1 — Actiecentrum
+
+- Management en werfleider hebben een eigen navigatie-item en sneloverzicht op dashboard; werfleider ook op projectstart. Uitvoerder en zelfstandige krijgen geen toegang.
+- Acht categorieën: spoed, achterstallig, niet volledig ingepland, herplanning, onderbreking/signalisatie, kwaliteitscontrole, projectdeadlines, overcapaciteit (alleen management). Categorieën overlappen; geen optelling als unieke taken. Actieve projecten, niet-gearchiveerde opdrachten, maximaal 20 per pagina. Direct naar dossier, uitvoering of bestaande planningsflow.
+- Aantallen gebaseerd op gepubliceerde gegevens. Conceptwijzigingen staan afzonderlijk; planningsknop pas actief als de bestaande 2.7-conceptplanning geladen is. Geen nieuwe SQL. Overcapaciteit is een indicatie per account/dag (vandaag + 6 dagen), alleen resterende open uren, standaard 1 uur bij ontbrekende duur; geen reistijden of ploegberekening. Meerdere accounts van dezelfde persoon kunnen apart geteld worden.
+- Wacht op beide volledige data-snapshots; bij fout geen schijnbare nultellingen. Offline gegevens kunnen verouderd zijn. Geen nieuwe notificatiedienst.
+- 13 gerichte gesimuleerde controles geslaagd en inline JS-syntax gecontroleerd; drie extra Node-testgroepen toegevoegd (nog niet met de volledige suite uitgevoerd). Live Supabase, roltoegang via productie-RLS en browserweergave niet getest. Oude SQL-migratie 2.7 en back-up blijven open.

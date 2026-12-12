@@ -1,6 +1,6 @@
 # InfraLink – werfopvolging
 
-Versie 3.0: vernieuwde interface; zie [release 3.0](docs/release-3.0.md).
+Versie 3.1: [actiecentrum](docs/release-3.1.md) bovenop de [vernieuwde interface](docs/release-3.0.md).
 
 Website voor InfraLink: de betonploeg vraagt een voegvulling aan met een foto (locatie automatisch), de uitvoerder
 ziet de opdrachten met Google Maps-link, combineert ze tot een route vanuit het depot in Ophasselt en maakt rapporten.

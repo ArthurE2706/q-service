@@ -94,3 +94,14 @@ a{color:#426B24}footer{color:#64748B}.lg .tag{color:#CBD5E1}.lg .sv{letter-spaci
  .qs-kpis{gap:8px}.qs-kpis .card{padding:12px}.card{padding:14px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* InfraLink 3.1 — action center */
+.il-action-preview .row{margin-bottom:12px}
+.il-action-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.il-action-tile{display:flex;align-items:center;text-align:left;gap:12px;width:100%;min-width:0;min-height:76px;padding:13px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+.il-action-tile:hover{border-color:#A3D65C}.il-action-tile.selected{border-color:#688D3D;box-shadow:inset 3px 0 #A3D65C;background:#F7FAF3}
+.il-action-symbol{display:flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;font-size:17px}
+.il-action-copy{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}.il-action-copy b{font-size:13px;line-height:1.35;overflow-wrap:anywhere}.il-action-copy small{color:var(--mut);font-size:11.5px;line-height:1.35}
+.il-action-tile strong{font-size:23px;font-variant-numeric:tabular-nums;line-height:1.1}.il-action-tile .il-action-zero{color:var(--mut);font-weight:550}.il-action-arrow{font-size:20px;color:var(--mut)}
+.il-action-plan{margin:16px 0}.il-action-list{padding:5px 16px}.il-action-row{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}.il-action-row:last-child{border:0}.il-action-row .col{overflow-wrap:anywhere}.il-action-buttons{justify-content:flex-end;max-width:45%}.il-action-clear{margin:8px 0;border:0}
+@media(max-width:759px){.il-action-grid{grid-template-columns:1fr;gap:7px}.il-action-tile{min-height:64px;padding:10px}.il-action-row{align-items:flex-start;flex-wrap:wrap}.il-action-buttons{max-width:none;justify-content:flex-start;width:100%}.il-action-row .col{flex-basis:100%}}

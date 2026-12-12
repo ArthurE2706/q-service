@@ -362,7 +362,7 @@ input[type=text],input[type=password],input[type=search],input[type=date],textar
 </div>
 <div class="pagehead" id="pagehead"><button class="hbtn light" id="back" style="display:none">‹ Terug</button><h1 id="title"></h1></div>
 <main id="main"></main>
-<footer>© InfraLink · Werfopvolging · 3.0</footer>
+<footer>© InfraLink · Werfopvolging · 3.1</footer>
 <input type="file" id="cam" accept="image/*" capture="environment" hidden>
 <input type="file" id="pick" accept="image/*" multiple hidden>
 <input type="file" id="planf" accept="image/*,application/pdf" hidden>
@@ -556,14 +556,15 @@ function updItem(id,patch,strict=false){if(!qsPlanAllowed(AUTH.role,RAW.items.fi
 function updProj(id,patch,strict=false){const write=AUTH.db.doc('projects/'+id).update(clean(patch));return strict?write:write.catch(fail)}
 function delDoc(path){return AUTH.db.doc(path).delete().catch(fail)}
 let unsubs=[],subKey=null,purgedOld=false;
+let IL_ACTION_DATA={projects:'loading',items:'loading'};
 function softRender(){const a=document.activeElement;if(a&&/INPUT|TEXTAREA/.test(a.tagName)&&a.type!=='checkbox'&&$('#main').contains(a)){a.addEventListener('blur',()=>setTimeout(render,60),{once:true});return}render()}
 function subscribeData(){
-  if(subKey===AUTH.role)return;subKey=AUTH.role;SEEN=null;MINE=null;unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];
-  const upd=k=>snap=>{const rows=snap.docs.map(d=>({...d.data(),id:d.id}));if(k==='items'){const split=qsOrderPartition(rows);RAW.items=split.active;RAW.archived=split.archived;checkNew()}else RAW[k]=rows;rebuild();softRender();if(k==='projects'&&isBeheer()&&!purgedOld){purgedOld=true;setTimeout(()=>S.trash.filter(p=>Date.now()-(p.verwijderdOp||0)>30*864e5).forEach(p=>purgeProject(p.id)),8000)}};
+  if(subKey===AUTH.role)return;subKey=AUTH.role;IL_ACTION_DATA={projects:'loading',items:'loading'};SEEN=null;MINE=null;unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];
+  const upd=k=>snap=>{IL_ACTION_DATA[k]='ready';const rows=snap.docs.map(d=>({...d.data(),id:d.id}));if(k==='items'){const split=qsOrderPartition(rows);RAW.items=split.active;RAW.archived=split.archived;checkNew()}else RAW[k]=rows;rebuild();softRender();if(k==='projects'&&isBeheer()&&!purgedOld){purgedOld=true;setTimeout(()=>S.trash.filter(p=>Date.now()-(p.verwijderdOp||0)>30*864e5).forEach(p=>purgeProject(p.id)),8000)}};
   const d=AUTH.db;
-  unsubs.push(d.collection('projects').onSnapshot(upd('projects'),()=>toast('Projecten niet volledig geladen. Vernieuw de app.')));
+  unsubs.push(d.collection('projects').onSnapshot(upd('projects'),()=>{IL_ACTION_DATA.projects='error';toast('Projecten niet volledig geladen. Vernieuw de app.');softRender()}));
   const iq=isLid()?d.collection('items'):d.collection('items').where('door','==',AUTH.id);
-  unsubs.push(iq.onSnapshot(upd('items'),()=>toast('Opdrachten niet volledig geladen. Vernieuw de app.')));
+  unsubs.push(iq.onSnapshot(upd('items'),()=>{IL_ACTION_DATA.items='error';toast('Opdrachten niet volledig geladen. Vernieuw de app.');softRender()}));
 }
 
 /* ============ Navigatie ============ */
@@ -580,7 +581,7 @@ const doneP=()=>S.projects.filter(p=>p.status==='klaar');
 
 const SAW=`<svg width="1.25em" height="1.25em" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" stroke="currentColor" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="round" style="vertical-align:-0.18em" aria-hidden="true"><path d="M20.00 12.00 L22.48 12.71 L19.28 15.31 L19.21 15.47 L21.13 17.18 L17.13 18.14 L16.99 18.25 L17.98 20.63 L13.95 19.76 L13.78 19.80 L13.64 22.37 L10.40 19.84 L10.22 19.80 L8.98 22.06 L7.15 18.36 L7.01 18.25 L4.92 19.75 L4.87 15.63 L4.79 15.47 L2.25 15.91 L4.00 12.18 L4.00 12.00 L1.52 11.29 L4.72 8.69 L4.79 8.53 L2.87 6.82 L6.87 5.86 L7.01 5.75 L6.02 3.37 L10.05 4.24 L10.22 4.20 L10.36 1.63 L13.60 4.16 L13.78 4.20 L15.02 1.94 L16.85 5.64 L16.99 5.75 L19.08 4.25 L19.13 8.37 L19.21 8.53 L21.75 8.09 L20.00 11.82Z"/><circle cx="12" cy="12" r="2.2"/></svg>`;
 const LOGO=w=>`<svg width="${w}" height="${w}" viewBox="0 0 100 100" fill="none" stroke="#A3D65C" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M45 30H35a20 20 0 0 0 0 40h10M55 30h10a20 20 0 0 1 0 40H55M35 50h30"/></svg>`;
-const TITLES={calc:'Calculatie',klaar:'Afgewerkt',home:'Agenda',planning:'Planning',todo:'Opdrachten',projects:'Projecten',route:'Routeplanner',dash:'Dashboard',beheer:'Beheer',aanvraag:'Voegvulling aanvragen'};
+const TITLES={action:'Actiecentrum',calc:'Calculatie',klaar:'Afgewerkt',home:'Agenda',planning:'Planning',todo:'Opdrachten',projects:'Projecten',route:'Routeplanner',dash:'Dashboard',beheer:'Beheer',aanvraag:'Voegvulling aanvragen'};
 const TIPS={beheerder:'Je ziet alles. Onder Beheer wijzig je de inlogcodes en de rollen, onder Instellingen het startadres. Verwijderde projecten staan 30 dagen in de prullenbak.',werfleider:'Je ziet alles en maakt projecten en aanvragen aan. Onder Aanvragen vraag je voegvulling of signalisatie aan. Codes en instellingen zijn enkel voor management. Kosten en calculatie ziet enkel management.',uitvoerder:'Onder Agenda zie je je gepubliceerde planning. Onder Afgewerkt vind je je afgewerkte opdrachten per project: daar kan je nog notities en foto’s toevoegen.',zelfstandige:'Onder Agenda zie je je eigen planning. Bij het afronden vul je je gewerkte uren en je prijs in. Onder Afgewerkt kan je die nog aanpassen en notities en foto’s toevoegen.'};
 function tipCard(){const d=S.settings.tipsDone||{};if(!AUTH.role||d[AUTH.role]||V.tab==='project')return '';return `<div class="card" style="background:var(--or2)"><div class="row"><div class="col"><b>👋 Even uitleg</b><div class="mut" style="color:var(--ink)">${TIPS[AUTH.role]||''}</div></div><button class="btn sec sm" onclick="S.settings.tipsDone={...(S.settings.tipsDone||{}),['${AUTH.role}']:1};save();render()">Begrepen</button></div></div>`}
 addEventListener('online',()=>render());addEventListener('offline',()=>render());
@@ -599,7 +600,7 @@ function render(){
   $('#ilsearch').hidden=!ST;
   $('#gear').textContent='⚙︎ Instellingen';$('#gear').setAttribute('aria-label','Instellingen');
   const PL=hasPlan();
-  const okTabs0=B?['todo','projects','project','route','dash','beheer']:W?['todo','projects','project','route','dash']:['todo','projects','project','route'];
+  const okTabs0=B?['todo','projects','project','route','dash','beheer','action']:W?['todo','projects','project','route','dash','action']:['todo','projects','project','route'];
   const U0=isUitv();let okTabs=PL&&!U0?okTabs0.concat('planning'):okTabs0;if(B)okTabs=okTabs.concat('calc');if(U0)okTabs=['home','klaar'];
   if(U0&&V.tab==='todo')V.tab='home';
   if(!okTabs.includes(V.tab))V.tab=W?'projects':U0?'home':B?'planning':'todo';
@@ -607,6 +608,7 @@ function render(){
   const NAV=(B?[['todo','✅','Opdrachten',n],['projects','📁','Projecten'],['route','🧭','Route'],['dash','📊','Dashboard'],['beheer','🔑','Beheer',np]]:(W?[['todo','✅','Opdrachten',n],['projects','📁','Projecten'],['route','🧭','Route'],['dash','📊','Dashboard']]:[['todo','✅','Opdrachten',n],['projects','📁','Projecten'],['route','🧭','Route']]));if(PL&&!U0)NAV.splice(0,0,['planning','📅','Planning',myPlan(true).filter(x=>x.d&&x.d<=todayISO()&&!x.done).length]);if(B){const di=NAV.findIndex(x=>x[0]==='dash');NAV.splice(di<0?NAV.length:di+1,0,['calc','🧮','Calculatie'])}if(U0){const pi=NAV.findIndex(x=>x[0]==='projects');if(pi>=0)NAV.splice(pi,1)}if(U0)NAV.splice(0,1,['home','📊','Dashboard',myPlan(true).filter(x=>x.d&&x.d<=todayISO()&&!x.done).length||n]);
   if(U0)NAV.splice(0,NAV.length,['home','📅','Agenda',myPlan(true).filter(x=>x.d&&x.d<=todayISO()&&!x.done).length],['klaar','✅','Afgewerkt']);
   if(B){const di=NAV.findIndex(x=>x[0]==='dash');if(di>=0)NAV.unshift(...NAV.splice(di,1))}
+  if(ST)NAV.splice(B?1:0,0,['action','🔔','Actiecentrum']);
   $('#nav').innerHTML=NAV.map(([k,i,l,c])=>{const active=V.tab===k||(V.tab==='project'&&k==='projects');return `<button class="${active?'on':''}" ${active?'aria-current="page"':''} onclick="go('${k}')"><span>${i}</span><span class="il-nav-label">${l}</span>${c?`<i class="cnt">${c}</i>`:''}</button>`}).join('');
   $('#back').style.display=V.tab==='project'?'':'none';
   {const nv=$('#nav');if(!nv.dataset.w){nv.dataset.w=1;nv.addEventListener('wheel',e=>{if(nv.scrollWidth>nv.clientWidth&&Math.abs(e.deltaY)>Math.abs(e.deltaX)){nv.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false})}const on=nv.querySelector('button.on');if(on&&nv.scrollWidth>nv.clientWidth){const l=on.offsetLeft-nv.offsetLeft,r=l+on.offsetWidth;if(l<nv.scrollLeft||r>nv.scrollLeft+nv.clientWidth)nv.scrollLeft=Math.max(0,l-40)}}
@@ -614,7 +616,7 @@ function render(){
   $('#title').textContent=p?p.naam:(TITLES[V.tab]||'');
   {let hl=$('#hello');if(!hl){hl=document.createElement('div');hl.id='hello';hl.className='hello';$('#pagehead').insertBefore(hl,$('#title'))}const hr=new Date().getHours(),nm=(myName()||'').split(' ')[0];hl.innerHTML=p?'':`${hr<12?'Goedemorgen':hr<18?'Goedemiddag':'Goedenavond'}${nm?', <b>'+esc(nm)+'</b>':''}${AUTH.role?' '+roleBadge(AUTH.role):''}`;hl.style.display=p?'none':''}
   document.body.classList.toggle('offl',!navigator.onLine);
-  $('#main').innerHTML=notifCard()+tipCard()+(V.tab==='todo'||V.tab==='planning'?insCard()+lateCard():'')+({calc:vCalc,klaar:vKlaar,home:vHome,planning:vPlanning,todo:vTodo,projects:vProjects,project:vProject,route:vRoute,dash:vDash,beheer:vBeheer,aanvraag:vAanvraag})[V.tab]();
+  $('#main').innerHTML=notifCard()+tipCard()+(V.tab==='todo'||V.tab==='planning'?insCard()+lateCard():'')+({action:vAction,calc:vCalc,klaar:vKlaar,home:vHome,planning:vPlanning,todo:vTodo,projects:vProjects,project:vProject,route:vRoute,dash:vDash,beheer:vBeheer,aanvraag:vAanvraag})[V.tab]();
   fillNames();fillMissingAdres();
 }
 
@@ -639,6 +641,103 @@ function ilSearch(){
   };
   out.onclick=e=>{if(!isStaff())return;const el=e.target.closest('button');if(!el)return;const pid=el.dataset.ilProject,tid=el.dataset.ilTask;if(pid&&proj(pid)){closeModal();openProject(pid)}else if(tid&&allTasks().some(x=>String(x.v.id)===tid)){closeModal();opsWorkDetail(tid)}};
   field.oninput=update;update();field.focus();
+}
+
+/* IL-3.1 action model (pure) */
+function ilActionModel(projects,tasks,items,today,end,management,capacityFor,blocked){
+  const active=new Map(projects.filter(p=>p.status!=='klaar'&&!p.verwijderd).map(p=>[p.id,p]));
+  const unique=new Map();
+  for(const x of tasks){if(active.has(x.p.id)&&x.v.taak&&!x.v.qsDeletedAt&&!unique.has(x.v.id))unique.set(x.v.id,x)}
+  const all=[...unique.values()],open=all.filter(x=>!x.v.gedaan);
+  const due=x=>x.v.gepland||x.v.qsDesiredDate||'9999-12-31';
+  const sort=arr=>[...arr].sort((a,b)=>Number(!!b.v.spoed)-Number(!!a.v.spoed)||due(a).localeCompare(due(b))||String(a.v.id).localeCompare(String(b.v.id)));
+  const out={
+    planning:sort(open.filter(({v})=>!v.genomen||!v.gepland)),
+    urgent:sort(open.filter(({v})=>v.spoed)),
+    replan:sort(open.filter(({v})=>v.qsReplanRequested||(v.terugReden&&v.terugGezien===false))),
+    overdue:sort(open.filter(({v})=>v.gepland&&v.gepland<today)),
+    blocked:sort(open.filter(({v})=>v.qsHold||blocked(v))),
+    review:sort(all.filter(({v})=>v.gedaan&&!v.qsReviewOp)),
+    deadlines:[...active.values()].filter(p=>p.qsDeadline&&p.qsDeadline<today).sort((a,b)=>a.qsDeadline.localeCompare(b.qsDeadline)),
+    capacity:[]
+  };
+  if(management){
+    const groups=new Map(),seen=new Set();
+    for(const i of items){
+      if(i.gedaan||i.qsDeletedAt||seen.has(i.id))continue;
+      if(i.kind!=='vak'&&i.kind!=='plan')continue;
+      if(i.kind==='vak'&&(!i.taak||!active.has(i.pid)))continue;
+      if(i.kind==='plan'&&i.pid&&!active.has(i.pid))continue;
+      const id=i.kind==='vak'?i.genomen:i.voor||i.door,date=i.kind==='vak'?i.gepland:i.datum;
+      if(!id||!date||date<today||date>end)continue;
+      seen.add(i.id);
+      const key=JSON.stringify([id,date]),g=groups.get(key)||{id,date,name:i.kind==='vak'?i.genomenNaam:i.voorNaam||i.doorNaam,used:0,estimated:0,items:[]};
+      const h=Number(i.uren),valid=Number.isFinite(h)&&h>0;
+      g.used+=valid?h:1;if(!valid)g.estimated++;g.items.push(i);groups.set(key,g);
+    }
+    out.capacity=[...groups.values()].map(g=>({...g,cap:capacityFor([g.id],g.date)})).filter(g=>g.used>g.cap).sort((a,b)=>a.date.localeCompare(b.date)||(b.used-b.cap)-(a.used-a.cap));
+  }
+  return out;
+}
+/* IL-3.1 action UI */
+const IL_ACTION_CATS=[
+ ['urgent','Dringende opdrachten','r','Open opdrachten gemarkeerd als spoed','!'],
+ ['overdue','Achterstallige opdrachten','r','Gepubliceerde datum verstreken','↗'],
+ ['planning','Opdrachten in te plannen','b','Geen uitvoerder of gepubliceerde datum','▦'],
+ ['replan','Aanvragen tot herplanning','d-or','Nog niet afgehandelde aanvragen','↻'],
+ ['blocked','Geblokkeerd / onderbroken','d-or','Onderbreking of wacht op signalisatie','Ⅱ'],
+ ['review','Uitgevoerd, nog te controleren','n','Afgewerkt zonder kwaliteitscontrole','✓'],
+ ['deadlines','Projectdeadlines verstreken','r','Actieve projecten voorbij hun deadline','!'],
+ ['capacity','Overbelaste capaciteit','d-or','Komende 7 dagen · open gepublicerde uren per account','◷']
+];
+function ilActionData(){
+  if(!isStaff())return null;
+  if(Object.values(IL_ACTION_DATA).some(x=>x!=='ready'))return null;
+  return ilActionModel(S.projects,allTasks(),RAW.items,todayISO(),isoPlus(6),isBeheer(),opsCapacityFor,sigWacht);
+}
+function ilActionOpen(key){
+  if(!isStaff()||!IL_ACTION_CATS.some(c=>c[0]===key)||key==='capacity'&&!isBeheer())return;
+  V.ilAction=key;V.ilActionPage=0;go('action');
+}
+function ilActionTask(id,execution=false){
+  if(!isStaff())return;
+  const v=RAW.items.find(x=>x.id===id&&!x.qsDeletedAt),p=v&&proj(v.pid);
+  if(!v||!p||p.status==='klaar')return toast('Opdracht niet meer beschikbaar');
+  if(vgGrouped(v))return vgDossier(id,execution?'execution':'data');
+  return opsWorkDetail(id);
+}
+function ilActionCountTile(cat,data,selected){
+  const [key,label,color,desc,mark]=cat,n=data?data[key].length:null;
+  return '<button class="il-action-tile'+(selected?' selected':'')+'" data-key="'+key+'" onclick="ilActionOpen(this.dataset.key)" '+(selected?'aria-current="true"':'')+'><span class="il-action-symbol badge '+color+'" aria-hidden="true">'+mark+'</span><span class="il-action-copy"><b>'+label+'</b><small>'+desc+'</small></span><strong class="'+(n?'':'il-action-zero')+'">'+(n===null?'—':n)+'</strong><span aria-hidden="true" class="il-action-arrow">›</span></button>';
+}
+function ilActionWarning(data){
+  if(data)return !navigator.onLine?'<p class="mut">Offline: aantallen kunnen verouderd zijn.</p>':'';
+  return '<p class="mut">'+(Object.values(IL_ACTION_DATA).includes('error')?'Gegevens niet volledig geladen. Vernieuw de app; aantallen zijn nog niet betrouwbaar.':'Projecten en opdrachten worden geladen…')+'</p>';
+}
+function ilActionPreview(){
+  if(!isStaff())return '';
+  const d=ilActionData(),cats=IL_ACTION_CATS.filter(c=>['urgent','planning','replan','review'].includes(c[0]));
+  return '<section class="card il-action-preview"><div class="row"><div class="col"><b>Actiecentrum</b><div class="mut">Wat vraagt aandacht?</div></div><button class="btn sec sm" onclick="go(\'action\')">Alles bekijken</button></div>'+ilActionWarning(d)+'<div class="il-action-grid">'+cats.map(c=>ilActionCountTile(c,d,false)).join('')+'</div></section>';
+}
+function ilActionRow(key,x,planReady){
+  if(key==='deadlines')return '<div class="il-action-row"><div class="col"><b>'+esc(x.naam)+'</b><div class="mut">Deadline: '+esc(x.qsDeadline)+'</div></div><button class="btn sec sm" data-id="'+esc(x.id)+'" onclick="openProject(this.dataset.id)">Open project</button></div>';
+  if(key==='capacity')return '<div class="il-action-row"><div class="col"><b>'+esc(x.name||'Account zonder naam')+'</b><div class="mut">'+esc(fmtDay(x.date))+' · '+hourText(x.used)+' / '+hourText(x.cap)+' u · '+hourText(x.used-x.cap)+' u boven capaciteit</div><div class="mut">'+x.items.length+' open agenda-items / opdrachten'+(x.estimated?' · '+x.estimated+' zonder duur (1 u geschat)':'')+'</div></div><button class="btn sec sm" onclick="go(\'planning\')">Planning</button></div>';
+  const {p,v}=x,attr=' data-id="'+esc(v.id)+'" ',status=opsLabel(v),reason=v.qsHoldReason||v.terugReden||'';
+  const canPlan=isBeheer()&&planReady&&!v.gedaan&&!(v.startOp&&!v.eindOp)&&(key==='planning'||key==='replan'||key==='overdue');
+  return '<div class="il-action-row"><div class="col"><b>'+esc(v.taak)+(v.actie?' · '+esc(v.actie):'')+'</b><div class="mut">'+esc(p.naam)+(v.adres?' · '+esc(v.adres):'')+'</div><div class="mut">'+esc(v.genomenNaam||'Niet toegewezen')+(v.gepland?' · '+esc(fmtDay(v.gepland)):' · Geen gepubliceerde datum')+'</div><span class="badge '+(v.gedaan?'g':key==='urgent'||key==='overdue'?'r':'n')+'">'+esc(status)+'</span>'+((key==='blocked'||key==='replan')&&reason?'<div class="mut">'+esc(reason)+'</div>':'')+'</div><div class="acts il-action-buttons"><button class="btn sec sm"'+attr+'onclick="ilActionTask(this.dataset.id,'+(key==='review')+')">'+(key==='review'?'Uitvoering bekijken':'Opdracht openen')+'</button>'+(canPlan?'<button class="btn sm"'+attr+'onclick="toewijzen(this.dataset.id)">'+(v.genomen?'Herplannen':'Inplannen')+'</button>':'')+'</div></div>';
+}
+function vAction(){
+  if(!isStaff())return '<div class="empty">Geen toegang.</div>';
+  const d=ilActionData(),cats=IL_ACTION_CATS.filter(c=>c[0]!=='capacity'||isBeheer()),key=cats.some(c=>c[0]===V.ilAction)?V.ilAction:'urgent',cat=cats.find(c=>c[0]===key),st=isBeheer()?qsPlanState():null;
+  if(st&&st.state==='idle')setTimeout(()=>{if(isBeheer()&&V.tab==='action')qsPlanLoad()},0);
+  const ready=!!st&&st.state==='ready'&&!st.busy;
+  const planNote=st?'<div class="card il-action-plan"><div class="row"><div class="col"><b>Conceptplanning</b><div class="mut">'+(st.state==='ready'?st.rows.size+' ongepubliceerde conceptwijziging(en)':st.state==='error'?'Niet beschikbaar. De eerdere SQL-migratie 2.7 of een hernieuwde verbinding is nodig.':'Conceptplanning wordt geladen…')+'</div></div><button class="btn sec sm" onclick="go(\'planning\')">Naar planning</button></div></div>':'';
+  let out='<p class="mut">Actieve projecten · gepubliceerde planning. Een opdracht kan in meerdere categorieën staan. Conceptwijzigingen tellen pas mee na publicatie.</p>'+ilActionWarning(d)+'<div class="il-action-grid">'+cats.map(c=>ilActionCountTile(c,d,c[0]===key)).join('')+'</div>'+planNote;
+  if(!d)return out;
+  const rows=d[key],pageSize=20,last=Math.max(0,Math.ceil(rows.length/pageSize)-1),page=Math.min(last,Math.max(0,Number(V.ilActionPage)||0));V.ilActionPage=page;
+  out+='<h2>'+cat[1]+' ('+rows.length+')</h2><section class="card il-action-list">'+(rows.length?rows.slice(page*pageSize,(page+1)*pageSize).map(x=>ilActionRow(key,x,ready)).join(''):'<div class="empty il-action-clear">Geen open aandachtspunten in deze categorie.</div>')+'</section>';
+  if(last)out+='<div class="row"><button class="btn sec sm" '+(!page?'disabled':'')+' onclick="V.ilActionPage--;render()">Vorige</button><span class="mut col">Pagina '+(page+1)+' / '+(last+1)+'</span><button class="btn sec sm" '+(page>=last?'disabled':'')+' onclick="V.ilActionPage++;render()">Volgende</button></div>';
+  return out;
 }
 
 /* ============ Betonploeg: voegvulling aanvragen ============ */
@@ -1356,7 +1455,7 @@ function projList(){
 function setPF(f){V.pf=f;render()}
 function vProjects(){
   const PL=byUser(S.projects),n=PL.length,nk=PL.filter(p=>p.status==='klaar').length,f=V.pf||'open',u=puDef(),UO=userOpts();
-  return `${isWerf()?`<div class="stat il-project-kpis"><div><b>${n-nk}</b>Lopende projecten</div><div><b>${nk}</b>Afgewerkt</div><div><b>${PL.reduce((a,p)=>a+allV(p).filter(v=>v.taak&&!v.gedaan).length,0)}</b>Open opdrachten</div></div>`:''}${isUitv()?'':`<button class="btn big" onclick="newProject()">＋ Nieuw project</button>`}
+  return `${isWerf()?ilActionPreview():''}${isWerf()?`<div class="stat il-project-kpis"><div><b>${n-nk}</b>Lopende projecten</div><div><b>${nk}</b>Afgewerkt</div><div><b>${PL.reduce((a,p)=>a+allV(p).filter(v=>v.taak&&!v.gedaan).length,0)}</b>Open opdrachten</div></div>`:''}${isUitv()?'':`<button class="btn big" onclick="newProject()">＋ Nieuw project</button>`}
   <input type="search" id="pq" placeholder="🔍 Zoek een project, straat of gemeente…" value="${esc(V.pq||'')}" style="margin-top:12px" oninput="V.pq=this.value;$('#plist').innerHTML=projList();fillNames()">
   <div class="row" style="margin-top:12px;align-items:center;gap:10px"><span class="mut" style="white-space:nowrap">Projecten van</span><select onchange="setPU(this.value)" style="flex:1;padding:10px 12px"><option value="mij" ${u==='mij'?'selected':''}>Mijzelf (${S.projects.filter(isMine).length})</option><option value="alle" ${u==='alle'?'selected':''}>Iedereen (${S.projects.length})</option>${UO.map(([k,o])=>`<option value="${esc(k)}" ${u===k?'selected':''}>${esc(o.n)} (${o.c})</option>`).join('')}</select></div>
   <div class="chips" style="margin-top:12px">${[['open','Lopend',n-nk],['klaar','Afgewerkt',nk],['alle','Alle',n],...(isStaff()?[['prullenbak','Prullenbak',S.trash.length]]:[])].map(([k,l,c])=>`<button class="chip ${f===k?'on':''}" onclick="setPF('${k}')">${l} (${c})</button>`).join('')}</div>
@@ -2218,7 +2317,7 @@ function routeHtml(r){
 }
 
 /* ============ Dashboard ============ */
-function vDash(){return (isStaff()?opsDashboard()+ilProjectProgress():'')+vDash0()+(isStaff()?logSection():'')}
+function vDash(){return (isStaff()?ilActionPreview()+opsDashboard()+ilProjectProgress():'')+vDash0()+(isStaff()?logSection():'')}
 function ilProjectProgress(){const rows=S.projects.filter(p=>p.status!=='klaar').map(p=>{const t=allV(p).filter(v=>v.taak),d=t.filter(v=>v.gedaan).length;return {p,total:t.length,done:d}}).slice(0,8);return '<h2>Voortgang actieve projecten</h2><div class="card il-progress">'+(rows.length?rows.map(({p,total,done})=>`<button class="il-progress-row" data-project="${esc(p.id)}" onclick="openProject(this.dataset.project)"><span class="il-progress-title"><b>${esc(p.naam)}</b><span>${total?Math.round(done/total*100)+'%':'Geen opdrachten'}</span></span><span class="bar"><i style="width:${total?done/total*100:0}%"></i></span><span class="mut">${done} / ${total} opdrachten voltooid</span></button>`).join(''):'<div class="empty">Geen actieve projecten.</div>')+'</div>'}
 function logSection(){setTimeout(loadLog,0);return `<h2 style="margin-top:28px">📜 Logboek projecten</h2><div class="mut" style="margin:-6px 2px 8px">Elk aangemaakt en verwijderd project, met wie en wanneer.</div><div id="plog"><span class="mut">Laden…</span></div>`}
 async function loadLog(){
