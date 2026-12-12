@@ -169,3 +169,6 @@ a{color:#426B24}footer{color:#64748B}.lg .tag{color:#CBD5E1}.lg .sv{letter-spaci
 
 /* Personal account transition */
 .il-account{display:grid;gap:12px}.il-account h2,.il-account h3,.il-account p{margin:0}.il-account form{display:grid;gap:8px}.il-account .btn.big{width:100%;min-height:44px}.il-account input{width:100%;min-height:44px}
+
+/* 3.3.15 — personal invitations and management */
+.il-invite-role{border:2px solid #82B34D!important;background:#F7FAF1!important;display:grid;gap:4px}.il-invite-role b{font-size:18px}.il-account-list{display:grid;gap:10px}.il-account-person{display:grid;gap:8px;padding:12px;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere;min-width:0}.il-account-person .col{min-width:0}.il-account-person .row{flex-wrap:wrap}.il-account h4{margin:14px 0 8px}

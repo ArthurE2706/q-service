@@ -8,7 +8,7 @@ function ilAuthEmail(s){return String(s||'').trim().toLowerCase()}
 function ilAuthError(e){return String(e?.message||'Controleer de verbinding.').slice(0,220)}
 function ilAuthPasswordValid(a,b){return typeof a==='string'&&a.length>=12&&a===b}
 function ilAuthLoginMarkup(){
- return '<div class="card il-account"><h2>Inloggen</h2><p class="mut">Gebruik je persoonlijke account.</p>'+(IL_AUTH_INFO?'<p role="status" class="mut">'+esc(IL_AUTH_INFO)+'</p>':'')+'<form onsubmit="event.preventDefault();ilAuthLogin()"><label for="il-email">E-mailadres</label><input id="il-email" type="email" autocomplete="username" required><label for="il-pw">Wachtwoord</label><input id="il-pw" type="password" autocomplete="current-password" required><button type="submit" class="btn big" id="il-auth-login">Inloggen</button></form><button type="button" class="btn sec big" onclick="ilAuthForgot()">Wachtwoord vergeten?</button><div class="mut">Nog geen persoonlijk account? Gebruik je bestaande toegangscode.</div><button type="button" class="btn sec big" onclick="IL_LOGIN_LEGACY=true;IL_AUTH_INFO=\'\';render()">Aanmelden met toegangscode</button></div>';
+ return '<div class="card il-account"><h2>Inloggen</h2><p class="mut">Gebruik je persoonlijke account.</p>'+(IL_AUTH_INFO?'<p role="status" class="mut">'+esc(IL_AUTH_INFO)+'</p>':'')+'<form onsubmit="event.preventDefault();ilAuthLogin()"><label for="il-email">E-mailadres</label><input id="il-email" type="email" autocomplete="username" required><label for="il-pw">Wachtwoord</label><input id="il-pw" type="password" autocomplete="current-password" required><button type="submit" class="btn big" id="il-auth-login">Inloggen</button></form><button type="button" class="btn sec big" onclick="ilAuthForgot()">Wachtwoord vergeten?</button><div class="mut">Nog geen account? Vraag management om een persoonlijke uitnodigingslink.</div></div>';
 }
 async function ilAuthLogin(){
  if(IL_AUTH_BUSY||!SB)return;const email=ilAuthEmail($('#il-email')?.value),password=$('#il-pw')?.value,btn=$('#il-auth-login');
@@ -37,7 +37,7 @@ async function ilAuthSavePassword(recovery=false){
  catch(e){toast('Niet opgeslagen: '+ilAuthError(e))}
  finally{IL_AUTH_BUSY=false;if(btn)btn.disabled=false}
 }
-async function ilAuthCancelRecovery(){if(IL_AUTH_BUSY)return;await signOut();IL_RECOVERY_UID=null;ilAuthClearRedirect();render()}
+async function ilAuthCancelRecovery(){if(IL_AUTH_BUSY)return;if(await signOut()){IL_RECOVERY_UID=null;ilAuthClearRedirect();render()}}
 async function ilAccountOpen(){
  if(!SB||AUTH.state!=='ok')return;const owner=AUTH.id;
  modal('<div class="il-account"><h3>Persoonlijk account</h3><p class="mut">Account controleren…</p><button class="btn sec big" onclick="settings()">Terug</button></div>');
