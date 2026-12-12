@@ -356,6 +356,7 @@ input[type=text],input[type=password],input[type=search],input[type=date],textar
 <script src="js/il-fleet.js"></script>
 <script src="js/il-orders.js"></script>
 <script src="js/il-planning.js"></script>
+<script src="js/il-work-sheets.js"></script>
 </head>
 <body>
 <div id="top">
@@ -620,7 +621,7 @@ function render(){
   $('#title').textContent=p?p.naam:(TITLES[V.tab]||'');
   {let hl=$('#hello');if(!hl){hl=document.createElement('div');hl.id='hello';hl.className='hello';$('#pagehead').insertBefore(hl,$('#title'))}const hr=new Date().getHours(),nm=(myName()||'').split(' ')[0];hl.innerHTML=p?'':`${hr<12?'Goedemorgen':hr<18?'Goedemiddag':'Goedenavond'}${nm?', <b>'+esc(nm)+'</b>':''}${AUTH.role?' '+roleBadge(AUTH.role):''}`;hl.style.display=p?'none':''}
   document.body.classList.toggle('offl',!navigator.onLine);
-  $('#main').innerHTML=notifCard()+tipCard()+(V.tab==='todo'||V.tab==='planning'?insCard()+lateCard():'')+({fleet:vFleet,action:vAction,calc:vCalc,klaar:vKlaar,home:vHome,planning:vPlanning,todo:vTodo,projects:vProjects,project:vProject,route:vRoute,dash:vDash,beheer:vBeheer,aanvraag:vAanvraag})[V.tab]();
+  $('#main').innerHTML=notifCard()+tipCard()+((V.tab==='action'||V.tab==='home'||V.tab==='planning'||V.tab==='projects')?ilNoticePanel():'')+(V.tab==='todo'||V.tab==='planning'?insCard()+lateCard():'')+({fleet:vFleet,action:vAction,calc:vCalc,klaar:vKlaar,home:vHome,planning:vPlanning,todo:vTodo,projects:vProjects,project:vProject,route:vRoute,dash:vDash,beheer:vBeheer,aanvraag:vAanvraag})[V.tab]();
   fillNames();fillMissingAdres();
 }
 
@@ -686,7 +687,7 @@ function ilActionModel(projects,tasks,items,today,end,management,capacityFor,blo
 /* IL-3.1 action UI */
 const IL_ACTION_CATS=[
  ['urgent','Dringende opdrachten','r','Open opdrachten gemarkeerd als spoed','!'],
- ['overdue','Achterstallige opdrachten','r','Gepubliceerde datum verstreken','↗'],
+ ['overdue','Niet afgemelde opdrachten','r','Achterstallig of vandaag na 16 uur','↗'],
  ['planning','Opdrachten in te plannen','b','Geen uitvoerder of gepubliceerde datum','▦'],
  ['replan','Aanvragen tot herplanning','d-or','Nog niet afgehandelde aanvragen','↻'],
  ['blocked','Geblokkeerd / onderbroken','d-or','Onderbreking of wacht op signalisatie','Ⅱ'],
@@ -697,7 +698,8 @@ const IL_ACTION_CATS=[
 function ilActionData(){
   if(!isStaff())return null;
   if(Object.values(IL_ACTION_DATA).some(x=>x!=='ready'))return null;
-  return ilActionModel(S.projects,allTasks(),RAW.items,todayISO(),isoPlus(6),isBeheer(),opsCapacityFor,sigWacht);
+  const day=todayISO(),d=ilActionModel(S.projects,allTasks(),RAW.items,day,isoPlus(6),isBeheer(),opsCapacityFor,sigWacht);
+  const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Brussels',hour:'2-digit',hourCycle:'h23'}).format(new Date()));if(hour>=16){const seen=new Set(d.overdue.map(x=>x.v.id));d.overdue.push(...allTasks().filter(({p,v})=>p.status==='open'&&!v.gedaan&&v.genomen&&v.gepland===day&&!seen.has(v.id)))}return d;
 }
 function ilActionOpen(key){
   if(!isStaff()||!IL_ACTION_CATS.some(c=>c[0]===key)||key==='capacity'&&!isBeheer())return;
@@ -925,7 +927,7 @@ function qsPause(v,now,who){
   return {startOp:null,startDoor:null,startNaam:null,eindOp:null,duurMan:null,duur:total,qsVorigMin:total,qsTimeHistory:v.startOp&&!v.eindOp?[...history,{start:v.startOp,end:now,minutes,by:v.startDoor||who}]:history,qsStatusOp:now};
 }
 function qsFinish(v,now,rate,who){
-  const p={qsHold:null,qsHoldReason:null,qsReviewOp:null,qsReviewDoor:null,qsReviewNaam:null,qsStatusOp:now};
+  const p={qsHold:null,qsHoldReason:null,qsReviewOp:null,qsReviewDoor:null,qsReviewNaam:null,qsReplanRequested:false,terugGezien:true,qsStatusOp:now};
   if(v.startOp&&!v.eindOp){const paused=qsPause(v,now,who);p.duur=paused.duur;p.duurMan=null;p.eindOp=now;p.qsTimeHistory=paused.qsTimeHistory}
   else if(qsMinutes(v)!=null)p.duur=qsMinutes(v);
   const known=qsNumber(v.qsTarief);if(known!==null)p.qsTarief=known;else if(qsNumber(rate)!==null)p.qsTarief=qsNumber(rate);
@@ -1037,12 +1039,7 @@ function opsStateEdit(id){
   const btn=$('#qstateSave'),expected=planExpected(v);
   btn.onclick=async()=>{if(btn.disabled)return;const state=$('#qstate').value,reason=$('#qreason').value.trim();if(!['ready','blocked','deferred','partial'].includes(state))return;if(state!=='ready'&&!reason)return toast('Geef een reden');btn.disabled=true;const now=Date.now();try{await planWrite(id,expected,{...(state!=='ready'&&v.startOp&&!v.eindOp?qsPause(v,now,AUTH.id):{}),qsHold:state==='ready'?null:state,qsHoldReason:state==='ready'?null:reason,qsPrepared:true,qsStatusOp:now,qsStatusDoor:AUTH.id});closeModal();toast('Status opgeslagen')}catch(e){btn.disabled=false;planError(e)}};
 }
-async function opsReview(id){
-  const v=RAW.items.find(x=>x.id===id);if(!isStaff()||!v||!v.gedaan||v.qsReviewOp)return;
-  const expected=planExpected(v);
-  if(!await ask('Bevestig dat je het uitgevoerde werk gecontroleerd hebt.','Goedkeuren'))return;
-  try{await planWrite(id,expected,{qsReviewOp:Date.now(),qsReviewDoor:AUTH.id,qsReviewNaam:myName()});toast('Opdracht gecontroleerd')}catch(e){planError(e)}
-}
+async function opsReview(id){return ilWorkAction(id,'approve')}
 function opsJobEdit(id){
   const v=RAW.items.find(x=>x.id===id);if(!isStaff()||!v||!v.taak)return;
   modal(`<h3>Werkgegevens</h3><label>Geschatte duur (uren)</label><input id="qhours" type="number" min="0.1" step="0.1" value="${esc(v.uren??'')}"><label>Machine / materieel (unieke naam of nummer)</label><input id="qmachine" type="text" maxlength="80" value="${esc(v.qsMachine||'')}"><label>Werkelijk uitgevoerde hoeveelheid</label><input id="qqty" type="number" min="0" step="any" value="${esc(v.qsActualQty??'')}"><label>Eenheid</label><select id="qunit">${['m','m²','stuks','kg','uur'].map(x=>`<option ${x===(v.qsQtyUnit||'m')?'selected':''}>${x}</option>`).join('')}</select><button class="btn big" style="margin-top:12px" id="qjobSave">Opslaan</button>`);
@@ -1055,13 +1052,11 @@ function opsProjectMeta(p){
 }
 function opsProjectEdit(id){
   const p=proj(id);if(!isStaff()||!p)return;
-  modal(`<h3>Projectgegevens aanpassen</h3><label>Interne referentie</label><input type="text" maxlength="80" id="qpref" value="${esc(p.qsRef||'')}"><label>Verantwoordelijke werfleider</label><input type="text" maxlength="100" id="qplead" value="${esc(p.qsLeader||p.doorNaam||'')}"><label>Deadline</label><input type="date" id="qpdate" value="${esc(p.qsDeadline||'')}"><label>Projectnotitie</label><textarea id="qpnote">${esc(p.qsProjectNote||'')}</textarea><label>Link naar projectdocument (HTTPS, optioneel)</label><input type="text" id="qpdoc" value="${esc(p.qsDocLink||'')}"><div class="mut">De link is zichtbaar voor gebruikers die toegang hebben tot dit project.</div><label class="row"><input type="checkbox" id="qprev" ${p.qsReviewRequired?'checked':''}> Controle van alle opdrachten verplicht vóór afsluiting</label><button class="btn big" style="margin-top:12px" id="qpSave">Opslaan</button>`);
-  const btn=$('#qpSave');btn.onclick=async()=>{if(btn.disabled)return;const url=$('#qpdoc').value.trim();if(url&&!opsSafeLink(url))return toast('Gebruik een geldige HTTPS-link');btn.disabled=true;try{await AUTH.db.doc('projects/'+id).guardedUpdate({qsMetaOp:p.qsMetaOp??null,status:p.status??null,verwijderd:p.verwijderd??null},{qsRef:$('#qpref').value.trim(),qsLeader:$('#qplead').value.trim(),qsDeadline:$('#qpdate').value||null,qsProjectNote:$('#qpnote').value.trim(),qsDocLink:url?opsSafeLink(url):null,qsReviewRequired:$('#qprev').checked,qsMetaOp:Date.now()});closeModal();toast('Projectgegevens opgeslagen')}catch(e){btn.disabled=false;planError(e)}};
+  modal(`<h3>Projectgegevens aanpassen</h3><label>Interne referentie</label><input type="text" maxlength="80" id="qpref" value="${esc(p.qsRef||'')}"><label>Verantwoordelijke werfleider</label><input type="text" maxlength="100" id="qplead" value="${esc(p.qsLeader||p.doorNaam||'')}"><label>Account voor meldingen</label><select id="qpleaderid"><option value="${esc(p.ilLeaderId||'')}">${p.ilLeaderId?'Huidige koppeling behouden':'Automatisch (naam / aanmaker)'}</option></select><label>Deadline</label><input type="date" id="qpdate" value="${esc(p.qsDeadline||'')}"><label>Projectnotitie</label><textarea id="qpnote">${esc(p.qsProjectNote||'')}</textarea><label>Link naar projectdocument (HTTPS, optioneel)</label><input type="text" id="qpdoc" value="${esc(p.qsDocLink||'')}"><div class="mut">De link is zichtbaar voor gebruikers die toegang hebben tot dit project.</div><label class="row"><input type="checkbox" id="qprev" ${p.qsReviewRequired?'checked':''}> Controle van alle opdrachten verplicht vóór afsluiting</label><button class="btn big" style="margin-top:12px" id="qpSave">Opslaan</button>`);
+  const lead=$('#qpleaderid');SB.rpc('il_work_leaders').then(({data,error})=>{if(error||$('#qpleaderid')!==lead)return;lead.innerHTML='<option value="">Automatisch (naam / aanmaker)</option>'+data.map(m=>'<option value="'+esc(m.id)+'" '+(m.id===p.ilLeaderId?'selected':'')+'>'+esc(m.name)+'</option>').join('');lead.onchange=()=>{const m=data.find(x=>x.id===lead.value);if(m)$('#qplead').value=m.name}}).catch(()=>{});
+  const btn=$('#qpSave');btn.onclick=async()=>{if(btn.disabled)return;const url=$('#qpdoc').value.trim();if(url&&!opsSafeLink(url))return toast('Gebruik een geldige HTTPS-link');btn.disabled=true;try{await AUTH.db.doc('projects/'+id).guardedUpdate({qsMetaOp:p.qsMetaOp??null,status:p.status??null,verwijderd:p.verwijderd??null},{qsRef:$('#qpref').value.trim(),qsLeader:$('#qplead').value.trim(),ilLeaderId:$('#qpleaderid').value||null,qsDeadline:$('#qpdate').value||null,qsProjectNote:$('#qpnote').value.trim(),qsDocLink:url?opsSafeLink(url):null,qsReviewRequired:$('#qprev').checked,qsMetaOp:Date.now()});closeModal();toast('Projectgegevens opgeslagen')}catch(e){btn.disabled=false;planError(e)}};
 }
-function opsWorkDetail(id){
-  const v=RAW.items.find(x=>x.id===id),p=v&&proj(v.pid);if(!p||(!isStaff()&&!isMijnGen(v)))return toast('Opdracht niet beschikbaar');
-  modal(`<h3>${esc(v.taak||'Opdracht')}</h3><b>${esc(p.naam)}</b>${adresHtml(v)}${planSummary(v)}${v.nota?`<p>${esc(v.nota)}</p>`:''}${v.foto?`<img src="${esc(v.foto)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:12px" data-lb>`:''}${planLink(v)}${ilOrderExecution(v,p)}${opsControls(v)}${pdButton(p.id)}${isStaff()&&!v.gedaan&&!qsOrderHistory(v)?`<button class="btn sec sm" onclick="editItem('${v.id}')">Opdracht aanpassen</button>`:''}<div class="acts" style="margin-top:10px">${mapsPin(v)?`<a class="btn sec sm" href="${esc(mapsPin(v))}" target="_blank" rel="noopener">Navigeren</a>`:''}<button class="btn sec sm" onclick="addSig('${p.id}',false,true,'${v.id}')">Foto afwerking</button><button class="btn sec sm" onclick="notAdd('${v.id}')">Notitie</button></div><button class="btn big" style="margin-top:12px" onclick="closeModal()">Terug naar planning</button>`);
-}
+function opsWorkDetail(id){return ilWorkSheet(id)}
 async function startVak(id){const v=RAW.items.find(x=>x.id===id);if(IL_TIMER_BUSY)return toast('Timercontrole bezig');if(!v||proj(v.pid)?.status!=='open'||v.gedaan||!isMijnGen(v)||v.startOp&&!v.eindOp||wachtToast(v))return toast('Opdracht niet beschikbaar om te starten');const now=Date.now(),prior=qsMinutes(v);IL_TIMER_BUSY=true;try{await ilCheckTimer(id);await planWrite(id,planExpected(v),{startOp:now,startDoor:AUTH.id,startNaam:myName(),eindOp:null,qsVorigMin:prior,duur:prior,duurMan:null,qsStatusOp:now,qsPrepared:true});closeModal();toast('Gestart om '+hm(now))}catch(e){toast(String(e?.message||'Start niet bevestigd').slice(0,140))}finally{IL_TIMER_BUSY=false}}
 async function stopNiet(id){const v=RAW.items.find(x=>x.id===id);if(!v||v.gedaan||!v.startOp||v.eindOp||!isMijnGen(v))return;try{await planWrite(id,planExpected(v),qsPause(v,Date.now(),AUTH.id));closeModal();toast('Timer gepauzeerd. Gewerkte tijd bewaard.')}catch(e){planError(e)}}
 function timerHtml(v){if(v.gedaan||v.kind!=='vak')return '';if(!v.startOp)return `<button class="btn sm" style="margin-top:10px;width:100%" onclick="startVak('${v.id}')">▶ Start</button>`;
@@ -1433,7 +1428,7 @@ async function doneVak0(pid,vid,nota,expected){
   try{await planWrite(vid,expected||planExpected(v0),{gedaan:true,klaarOp:now,klaarDoor:AUTH.id,klaarNaam:myName(),...tp,...zg,...(v0.taak==='Boren'&&v0.ilDrillType!=='functioneel'?{qsActualQty:boorCores(proj(pid),v0).length,qsQtyUnit:'stuks'}:{}),...(DV&&DV.vid===vid&&DV.zx?DV.zx:{}),...(nota?{klaarNota:nota,klaarNotaDoor:myName()}:{})})}catch(e){toast('Opdracht niet afgerond. Probeer opnieuw.');return false}
   closeModal();toast('Aangeduid als gedaan',{t:'Ongedaan maken',f:()=>undoVak(pid,vid)});
   const p=proj(pid);
-  if(isStaff()&&p&&p.status!=='klaar'&&!unfinishedWork(p).length){modal(`<h3>Alle taken van “${esc(p.naam)}” zijn gedaan</h3><p>Project afwerken en naar het dashboard verplaatsen?</p><div class="row"><button class="btn sec col" onclick="closeModal()">Later</button><button class="btn ok col" onclick="finish('${p.id}')">Afwerken</button></div>`)}
+  if(isStaff()&&p&&p.status!=='klaar'&&!unfinishedWork(p).length&&!unreviewedWork(p).length){modal(`<h3>Alle taken van “${esc(p.naam)}” zijn gedaan</h3><p>Project afwerken en naar het dashboard verplaatsen?</p><div class="row"><button class="btn sec col" onclick="closeModal()">Later</button><button class="btn ok col" onclick="finish('${p.id}')">Afwerken</button></div>`)}
   return true;
 }
 /* Commentaar bij een afgeronde opdracht */
@@ -1503,7 +1498,7 @@ function pcard(p){
  return '<button type="button" class="il-project-card" onclick="openProject('+ilArg(p.id)+')"><div class="il-project-card-top"><div class="il-project-card-heading"><small class="il-project-ref">'+esc(ref)+'</small><strong class="il-project-name">'+esc(p.naam)+'</strong><span class="il-project-location">'+esc(p.adres||'Geen projectlocatie ingesteld')+'</span></div><div class="il-project-card-status"><span class="il-project-status '+(closed?'complete':'')+'">'+(closed?'Afgewerkt':'Lopend')+'</span>'+(p.spoed?'<span class="il-project-urgent">Dringend</span>':'')+'<span aria-hidden="true" class="il-project-chevron">›</span></div></div><div class="il-project-progress"><div><span>Voortgang</span><b>'+m.pct+'%</b></div><div class="il-project-track" role="progressbar" aria-label="Uitgevoerde opdrachten" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+m.pct+'"><i style="width:'+m.pct+'%"></i></div></div><div class="il-project-card-counts">'+[[m.total,'Opdrachten'],[m.open,'Openstaand'],[m.done,'Uitgevoerd']].map(([n,l])=>'<div><b>'+n+'</b><span>'+l+'</span></div>').join('')+'</div><div class="il-project-card-footer"><div><span>Verantwoordelijke</span><b>'+esc(leader)+'</b></div><span>'+m.planned+' ingepland</span></div></button>';
 }
 function confirmProject(){go('projects')}
-function openProject(id){if(!proj(id))return toast('Project niet gevonden');V.psection='tasks';V.ptab='all';go('project',id)}
+function openProject(id){if(!proj(id))return toast('Project niet gevonden');V.psection='tasks';V.ptab='all';V.ilWorkFilter='open';go('project',id)}
 let NP=null,npT=null,NPS=false;
 /* Address lookup: explicit search, never automatic requests on each keystroke. */
 const IL_ADDRESS_CACHE=new Map();
@@ -1581,7 +1576,8 @@ function showOpenWork(p,items){
 }
 async function confirmFinish(id){
   const p=proj(id);if(!isStaff()||!p||p.status==='klaar'||PROJECT_STATUS_BUSY.has(id))return;
-  const open=[...unfinishedWork(p),...(p.qsReviewRequired?unreviewedWork(p):[])];if(open.length)return showOpenWork(p,open);
+  const open=[...unfinishedWork(p),...unreviewedWork(p)];if(open.length)return showOpenWork(p,open);
+  const missing=projectWork(p).filter(v=>v.gedaan&&v.duurMan==null&&v.duur==null&&v.qsVorigMin==null&&v.zUren==null&&!(v.startOp&&v.eindOp));if(missing.length){modal('<h3>Projectcontrole</h3><p class="mut">Bij '+missing.length+' opdracht(en) ontbreken werkuren.</p>'+missing.map(v=>'<div class="card"><b>'+esc(v.taak)+'</b><button class="btn sec sm" onclick="calcEdit('+ilArg(v.id)+')">Werkuren registreren</button></div>').join('')+'<button class="btn sec big" onclick="closeModal()">Sluiten</button>');return;}
   if(await ask('Project afsluiten? De bestaande opdrachtstatussen en geregistreerde uren blijven ongewijzigd.','Project afsluiten'))await finish(id);
 }
 // Controleer ook buiten de lokale cache; pagineer op stabiele ID.
@@ -1610,13 +1606,13 @@ async function finish(id){
   PROJECT_STATUS_BUSY.add(id);
   try{
     const open=unfinishedWork(p);if(open.length){showOpenWork(p,open);return false}
-    const serverOpen=await serverOpenWork(id,!!p.qsReviewRequired);if(serverOpen.length){showOpenWork(p,serverOpen);return false}
+    const serverOpen=await serverOpenWork(id,true);if(serverOpen.length){showOpenWork(p,serverOpen);return false}
     const latest=proj(id);if(!latest||latest.status==='klaar')return false;
-    const localOpen=[...unfinishedWork(latest),...(latest.qsReviewRequired?unreviewedWork(latest):[])];if(localOpen.length){showOpenWork(latest,localOpen);return false}
+    const localOpen=[...unfinishedWork(latest),...unreviewedWork(latest)];if(localOpen.length){showOpenWork(latest,localOpen);return false}
     await updProj(id,{status:'klaar',klaarOp:Date.now(),klaarDoor:AUTH.id,klaarNaam:myName()},true);
-  }catch(e){toast('Project niet afgesloten. Controleer openstaande machineverhuur en verbinding.');return false}
+  }catch(e){toast('Project niet afgesloten: '+String(e?.message||'Controleer verbinding').slice(0,180));return false}
   finally{PROJECT_STATUS_BUSY.delete(id)}
-  closeModal();go('dash');toast('Project afgesloten');waShare(id,true).catch(()=>toast('Project afgesloten; WhatsApp kon niet geopend worden.'));return true;
+  closeModal();go('dash');toast('Project afgesloten');modal('<h3>Project afgesloten</h3><p class="mut">Het volledige werfrapport is beschikbaar.</p><button class="btn big" onclick="closeModal();reportPdfGo('+ilArg(id)+',{done:true})">Werfrapport downloaden</button><button class="btn sec big" onclick="closeModal();waShare('+ilArg(id)+',true)">Delen via WhatsApp</button><button class="btn sec big" onclick="closeModal()">Sluiten</button>');return true;
 }
 async function reopen(id){
   const p=proj(id);if(!isStaff()||!p||p.status!=='klaar'||PROJECT_STATUS_BUSY.has(id))return false;
@@ -1719,7 +1715,7 @@ function vProject(){
   const p=proj(V.pid);if(!p)return '<div class="empty">Project niet gevonden</div>';
   const U=isUitv(),staff=isStaff(),section=V.psection||'tasks',tasks=projectWork(p),W=WERK.filter(w=>U?(w.uitv&&(!w.hide0||w.n(p))):w.n(p)>0);
   const total=tasks.length,done=tasks.filter(v=>v.gedaan).length,open=total-done,pct=total?Math.round(done/total*100):0;
-  let h=`<div class="card qs-project-head"><div class="row"><div class="col"><b>${esc(p.naam)}</b><div class="mut">${p.status==='klaar'?'Afgesloten':'Actief project'} · ${fmtD(p.datum)}</div></div>${staff?(p.status==='klaar'?`<button class="btn sec sm" onclick="reopen('${p.id}')">Heropenen</button>`:`<button class="btn ok sm" onclick="confirmFinish('${p.id}')">✔ Project klaar</button>`):''}</div>${staff?`<div class="qs-project-stats"><div><b>${total}</b><span>Opdrachten</span></div><div><b>${open}</b><span>Openstaand</span></div><div><b>${done}</b><span>Uitgevoerd</span></div></div><div class="row"><span class="mut col">Projectvoortgang</span><b>${pct}%</b></div><div class="bar" style="margin-top:7px"><i role="progressbar" aria-label="Projectvoortgang" aria-valuenow="${pct}" style="width:${pct}%"></i></div>${p.status==='klaar'&&open?'<p style="color:var(--rd)">Afgesloten project met open werk. Heropen het project om dit te corrigeren.</p>':''}`:''}</div>`;
+  let h=`<div class="card qs-project-head"><div class="row"><div class="col"><b>${esc(p.naam)}</b><div class="mut">${p.status==='klaar'?'Afgesloten':'Actief project'} · ${fmtD(p.datum)}</div></div>${staff?(p.status==='klaar'?`<button class="btn sec sm" onclick="reopen('${p.id}')">Heropenen</button>`:`<button class="btn ok sm" onclick="confirmFinish('${p.id}')">✔ Project klaar</button>`):''}</div>${staff?`<div class="qs-project-stats"><div><b>${total}</b><span>Opdrachten</span></div><div><b>${open}</b><span>Openstaand</span></div><div><b>${tasks.filter(v=>v.gedaan&&v.qsReviewOp).length}</b><span>Goedgekeurd</span></div></div><div class="row"><span class="mut col">Uitvoeringsvoortgang</span><b>${pct}%</b></div><div class="bar" style="margin-top:7px"><i role="progressbar" aria-label="Projectvoortgang" aria-valuenow="${pct}" style="width:${pct}%"></i></div>${p.status==='klaar'&&open?'<p style="color:var(--rd)">Afgesloten project met open werk. Heropen het project om dit te corrigeren.</p>':''}`:''}</div>`;
   h+=`<div class="tabs qs-project-tabs">${[['tasks','Opdrachten'],['docs','Documenten'],...(staff?[['fleet','Materieel']]:[]),['info','Info']].map(([k,l])=>`<button class="${section===k?'on':''}" onclick="pdSelect('${k}')">${l}</button>`).join('')}</div>`;
   if(section==='fleet'&&staff)return `<div class="pview">${h}${ilFleetProject(p)}</div>`;
   if(section==='docs')return `<div class="pview">${h}${pdPanel(p.id)}</div>`;
@@ -1731,10 +1727,7 @@ function vProject(){
   if(staff){
     if(RAW.retired?.some(v=>v.pid===p.id))h+='<div class="mut">Historische opdrachten buiten gebruik gesteld. Raadpleeg een volledige databaseback-up voor de oorspronkelijke gegevens.</div>';const trashCount=RAW.archived.filter(v=>v.pid===p.id&&v.qsDeletedAt&&v.kind==='vak'&&v.taak).length;
     h+=`<div class="row" style="justify-content:flex-end;margin-bottom:8px"><button class="btn sec sm" onclick="qsOrderTrash('${p.id}')">Prullenbak (${trashCount})</button></div>`;
-    if(V.ptab!=='all'&&!W.some(w=>w.k===V.ptab))V.ptab='all';
-    h+=`<div class="chips" style="margin-top:2px"><button class="chip ${V.ptab==='all'?'on':''}" onclick="V.ptab='all';render()">Alle opdrachten (${total})</button>${W.map(w=>`<button class="chip ${V.ptab===w.k?'on':''}" onclick="V.ptab='${w.k}';render()">${w.naam} (${w.n(p)})</button>`).join('')}</div>`;
-    if(V.ptab==='all')h+=tasks.length?'<div class="pgrid">'+tasks.map(v=>ilProjectOrderCard(p,v)).join('')+'</div>':'<div class="empty">Nog geen opdrachten. Voeg werkzaamheden toe via Nieuwe opdracht.</div>';
-    else h+=`<div class="pgrid">${W.find(w=>w.k===V.ptab).html(p)}</div>`;
+    h+=ilWorkList(p,tasks);
   }else{
     // Assigned tasks are usable from the planning; do not extend the older project scope.
     const mine=tasks.filter(v=>v.genomen===AUTH.id);
@@ -2017,7 +2010,7 @@ async function reportPdfGo(pid,sel){
   const img=(u,x,yy,w,maxh)=>{if(!u||String(u).startsWith('data:image/svg'))return 0;const src=FD[u]||u;try{const pr=doc.getImageProperties(src);let h=w*pr.height/pr.width,ww=w;if(h>maxh){ww=w*maxh/h;h=maxh}doc.addImage(src,pr.fileType||'JPEG',x,yy,ww,h);doc.setDrawColor(...LINE);doc.setLineWidth(.2);doc.rect(x,yy,ww,h);return h}catch(e){return 0}};
   const who=id=>names[id]||'';
   const adr=i=>i.adres||(i.lat!=null?`${(+i.lat).toFixed(5)}, ${(+i.lng).toFixed(5)}`:'');
-  const status=v=>v.gedaan?'Gedaan'+(v.klaarOp?' '+fmt(v.klaarOp):'')+(who(v.klaarDoor)?' door '+who(v.klaarDoor):'')+(v.klaarNota?' - Commentaar: '+v.klaarNota:''):'Open';
+  const status=v=>v.gedaan?'Gedaan'+(v.klaarOp?' '+fmt(v.klaarOp):'')+(who(v.klaarDoor)?' door '+who(v.klaarDoor):'')+(v.qsReviewOp?' - Goedgekeurd '+fmt(v.qsReviewOp)+' door '+(v.qsReviewNaam||'Werfleiding'):' - Te controleren'):'Open';
   const soort=v=>v.taak==='Overige'?'Overige'+(v.actie?' - '+v.actie:''):v.taak==='Signalisatie'?'Signalisatie '+(v.actie||'plaatsen'):v.taak==='Boren'?'Boorsessie':v.taak==='Zagen'?'Zagen'+(v.zaagType==='breed'?' (breed)':''):v.taak==='Krimpzagen'?'Krimpzagen':(v.taak||'Betonvak');
   const matT=v=>[v.materiaal&&MAT[v.materiaal]?'Materiaal: '+MAT[v.materiaal]:'',v.taak==='Zagen'&&v.gemarkeerd!=null?(v.gemarkeerd?'Gemarkeerd':'Niet gemarkeerd'):'',v.sigNodig?'Werfsignalisatie nodig':''].filter(Boolean).join(' - ');
   const zaag=v=>v.taak==='Signalisatie'||v.taak==='Boren'||v.taak==='Overige'?'':v.zagen===false?'Niet zagen':(v.zaagType==='breed'?'Breed zagen':v.zaagType==='krimp'?'Krimpzagen':'Normaal zagen')+(v.gezaagd?' - gezaagd':' - nog te zagen');
@@ -2038,6 +2031,7 @@ async function reportPdfGo(pid,sel){
     row(hdr,true,[240,242,238]);
     L.forEach((v,i)=>row([String(i+1),soort(v)+(v.spoed?' - spoed':''),[adr(v),zaag(v),v.taak==='Boren'?boorCores(p,v).length+' boorkernen':'',v.nota?'Opm.: '+v.nota:''].filter(Boolean).join('\n'),status(v)]));
     y+=4}
+  if(L.length){sec('Uitvoering en goedkeuring');L.forEach(v=>{const lines=[ilOrderTitle(v)+' · '+(v.adres||'Geen adres'), 'Uitvoerder: '+(v.genomenNaam||'Niet toegewezen')+' · Werkduur: '+(qsMinutes(v)==null?'Niet geregistreerd':fmtDuur(qsMinutes(v))), 'Afwerking: '+(v.klaarNota||'—'), 'Goedkeuring: '+(v.qsReviewOp?fmt(v.qsReviewOp)+' · '+(v.qsReviewNaam||'Werfleiding'):'Niet goedgekeurd'),v.ilManualReason?'Handmatig: '+v.ilManualReason:''].filter(Boolean);for(const line of lines){const wrapped=wrap(line,CW);for(const part of wrapped){need(7);y+=txt(part,M,y,CW,9.2,false,INK)+1}}y+=4})}
   // Detailkaart met foto
   const card=(title,sub,rows,fotos)=>{
     fotos=fotos.filter(okImg);const fw=fotos.length>1?42:58,fh=fotos.length>1?42:58;
