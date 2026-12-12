@@ -342,6 +342,7 @@ input[type=text],input[type=password],input[type=search],input[type=date],textar
 @media(max-width:480px){.qs-task-card.card{padding:12px}.qs-task-card .plan-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.qs-task-card .acts .btn{white-space:normal}}
 
 .sg-catalog{margin:12px 0;border:1px solid var(--line);border-radius:12px;padding:10px}.sg-catalog summary{font-weight:700;cursor:pointer;padding:6px}.sg-list{max-height:420px;overflow:auto;overscroll-behavior:contain}.sg-row{display:flex;align-items:center;gap:7px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}.sg-row[hidden]{display:none!important}.sg-row input{width:53px;padding:6px;text-align:center;flex:none}.sg-img{width:38px;height:40px;object-fit:contain;flex:none}.sg-arrow,.sg-detour,.sg-speed,.sg-code{width:38px;min-width:38px;min-height:32px;display:inline-flex;align-items:center;justify-content:center;font-weight:750;font-size:12px;text-align:center}.sg-arrow{background:#08619c;color:#fff;border-radius:50%;height:38px;font-size:27px}.sg-detour{background:#f8a52a;color:#111;font-size:25px;border:1px solid #222;border-radius:4px}.sg-speed{border:4px solid #d40020;border-radius:50%;height:38px;background:white;font-size:15px;color:#111}.sg-code{border:1px solid var(--line);border-radius:5px;color:var(--mut);overflow-wrap:anywhere}.sg-selected{padding:10px;background:#f7f8f6;border-radius:10px;margin:10px 0}.sg-selected .sg-row:last-child{border:0}.il-text-options{display:grid;gap:7px;margin:6px 0 12px}.il-text-option{display:block;width:100%;text-align:left;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card,#fff);color:var(--ink);font:inherit;font-weight:600;cursor:pointer}.il-text-option.on{background:#e8f3d9;color:#263c17;border-color:#82b34d}.il-hour-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:6px 0 12px}.il-hour-grid .chip{width:100%;text-align:center;min-height:40px}.il-order-section{margin:14px 0;padding-top:12px;border-top:1px solid var(--line)}
+.il-address-search{display:flex;align-items:center;gap:8px}.il-address-search input{flex:1;min-width:0}.il-address-search button{flex:none}.il-address-results{display:grid;gap:6px;margin:6px 0}.il-address-results small{display:block;font-weight:400;white-space:normal}.il-address-results button{white-space:normal;overflow-wrap:anywhere}
 </style>
 <link rel="stylesheet" href="css/infralink.css">
 <link rel="manifest" href="manifest.webmanifest">
@@ -1487,23 +1488,60 @@ function pcard(p){const a=allV(p);const d=a.filter(v=>v.gedaan||!v.taak).length;
 function confirmProject(){go('projects')}
 function openProject(id){if(!proj(id))return toast('Project niet gevonden');V.psection='tasks';V.ptab='all';go('project',id)}
 let NP=null,npT=null,NPS=false;
+/* Address lookup: explicit search, never automatic requests on each keystroke. */
+const IL_ADDRESS_CACHE=new Map();
+function ilAddressResults(rows){
+ const seen=new Set(),out=[];
+ for(const x of Array.isArray(rows)?rows:[]){
+  if(x.lat==null||x.lon==null||String(x.lat).trim()===''||String(x.lon).trim()==='')continue;
+  const lat=Number(x.lat),lng=Number(x.lon),a=x.address||{};
+  if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)continue;
+  const st=a.road||a.pedestrian||a.footway||a.path||a.cycleway||a.neighbourhood||'',nr=a.house_number||'',town=a.village||a.town||a.city||a.municipality||'',pc=a.postcode||'';
+  const nm=[[st,nr].filter(Boolean).join(' '),[pc,town].filter(Boolean).join(' ')].filter(Boolean).join(', ')||String(x.display_name||'').trim();
+  const full=String(x.display_name||nm).trim(),key=lat.toFixed(6)+','+lng.toFixed(6)+':'+nm;
+  if(!nm||seen.has(key))continue;seen.add(key);out.push({nm,full,st,nr,town,pc,lat:+lat.toFixed(6),lng:+lng.toFixed(6)});
+ }
+ return out.slice(0,6);
+}
 async function addrSearch(q){
-  await gslot();
-  const mk=j=>j.map(x=>{const a=x.address||{},st=a.road||a.pedestrian||a.footway||a.path||a.cycleway||a.neighbourhood||'',nr=a.house_number||'',town=a.village||a.town||a.city||a.municipality||'',pc=a.postcode||'';
-    const nm=[[st,nr].filter(Boolean).join(' '),[pc,town].filter(Boolean).join(' ')].filter(Boolean).join(', ')||(x.display_name||'').split(',').slice(0,3).join(',');return{nm,st,nr,pc,town,lat:+(+x.lat).toFixed(6),lng:+(+x.lon).toFixed(6)}});
-  const go=async qq=>{for(const cc of ['&countrycodes=be','']){const r=await fetch(`${NOM}/search?format=jsonv2&limit=5&addressdetails=1&accept-language=nl${cc}&q=${encodeURIComponent(qq)}`);if(!r.ok)continue;const j=await r.json();if(j.length)return mk(j)}return []};
-  try{let r=await go(q);if(r.length)return r;
-    const m=q.match(/^(.*?)\s+(\d+\s?[a-zA-Z]?(?:[-\/]\d+)?)\b(.*)$/);
-    if(m){await gslot();r=await go((m[1]+' '+m[3]).trim());return r.map(x=>({...x,nr:m[2].replace(/\s/g,'')}))}}catch(e){}
-  return [];
+ q=String(q||'').trim();if(q.length<3)return [];
+ const c=parseCoords(q);if(c&&Number.isFinite(c.lat)&&Number.isFinite(c.lng)&&Math.abs(c.lat)<=90&&Math.abs(c.lng)<=180)return [{nm:q,full:q,lat:c.lat,lng:c.lng}];
+ const key=q.toLowerCase();if(IL_ADDRESS_CACHE.has(key))return IL_ADDRESS_CACHE.get(key);
+ await gslot();
+ const r=await fetch(NOM+'/search?'+new URLSearchParams({format:'jsonv2',limit:'6',addressdetails:'1','accept-language':'nl',countrycodes:'be',q}),{signal:typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function'?AbortSignal.timeout(12000):undefined});
+ if(!r.ok)throw Error('Adresdienst tijdelijk niet beschikbaar ('+r.status+').');
+ const rows=ilAddressResults(await r.json());
+ if(IL_ADDRESS_CACHE.size>=100)IL_ADDRESS_CACHE.delete(IL_ADDRESS_CACHE.keys().next().value);
+ IL_ADDRESS_CACHE.set(key,rows);return rows;
+}
+function ilAddressMarkup(prefix,value,placeholder='Straat, huisnummer en gemeente'){
+ return '<div class="il-address-search"><input type="search" id="'+prefix+'q" value="'+esc(value||'')+'" placeholder="'+esc(placeholder)+'" autocomplete="off" enterkeyhint="search"><button type="button" class="btn sec sm" id="'+prefix+'go">Adres zoeken</button></div><div id="'+prefix+'results" class="il-address-results" aria-live="polite"></div><small class="mut">Adresgegevens © OpenStreetMap-bijdragers</small>';
+}
+function ilWireAddress(prefix,onSelect,onInput=()=>{}){
+ const input=$('#'+prefix+'q'),btn=$('#'+prefix+'go'),box=$('#'+prefix+'results');if(!input||!btn||!box)return;
+ let sequence=0;
+ input.oninput=()=>{sequence++;btn.disabled=false;box.textContent='';onInput(input.value)};
+ const search=async()=>{
+  const q=input.value.trim(),n=++sequence;
+  if(q.length<3){box.textContent='Typ een straat en gemeente (minstens 3 tekens).';return}
+  btn.disabled=true;box.textContent='Adres zoeken…';
+  const current=()=>$('#'+prefix+'q')===input&&sequence===n&&input.value.trim()===q;
+  try{
+   const rows=await addrSearch(q);if(!current())return;box.textContent='';
+   if(!rows.length){box.textContent='Geen adres gevonden. Probeer straat, huisnummer en gemeente of postcode.';return}
+   for(const row of rows){const b=document.createElement('button');b.type='button';b.className='il-text-option';b.textContent=row.nm;const details=document.createElement('small');details.className='mut';details.textContent=row.full!==row.nm?row.full:'';b.appendChild(details);b.onclick=()=>{if(!current())return;sequence++;input.value=row.nm;box.textContent='Adres geselecteerd.';onSelect(row)};box.appendChild(b)}
+  }catch(e){if(current())box.textContent='Adres zoeken niet beschikbaar. Probeer opnieuw of vul het adres handmatig in.'}
+  finally{if($('#'+prefix+'q')===input&&sequence===n)btn.disabled=false}
+ };
+ btn.onclick=search;input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(!btn.disabled)search()}};
 }
 function newProject(){
   if(!isStaff())return;
   const projectId=uid(),createdAt=Date.now(),owner=AUTH.id;
-  modal(`<h3>Nieuw project</h3><p class="mut">Maak eerst het overkoepelende werfdossier aan. Opdrachten, uitvoeringslocaties, planning en algemene documenten voeg je daarna toe.</p><label>Projectnaam of adres *</label><input id="pn" type="text" maxlength="160" placeholder="Bv. Dorpsstraat – Oosterzele" autocomplete="off"><button class="btn big" id="pc" style="margin-top:16px">Project aanmaken</button><button class="btn sec big" style="margin-top:8px" onclick="closeModal()">Annuleren</button>`);
-  const btn=$('#pc'),input=$('#pn');
+  modal(`<h3>Nieuw project</h3><p class="mut">Maak eerst het overkoepelende werfdossier aan. Opdrachten, uitvoeringslocaties, planning en algemene documenten voeg je daarna toe.</p><label>Projectnaam *</label><input id="pn" type="text" maxlength="160" placeholder="Bv. Dorpsstraat – Oosterzele" autocomplete="off"><label>Projectlocatie (optioneel)</label>${ilAddressMarkup('ilproj','')}<button class="btn big" id="pc" style="margin-top:16px">Project aanmaken</button><button class="btn sec big" style="margin-top:8px" onclick="closeModal()">Annuleren</button>`);
+  const btn=$('#pc'),input=$('#pn');let location={adres:'',lat:null,lng:null};ilWireAddress('ilproj',r=>{location={adres:r.nm,lat:r.lat,lng:r.lng}},value=>{location={adres:value.trim(),lat:null,lng:null}});
   btn.onclick=async()=>{if(btn.disabled||AUTH.id!==owner||!isStaff())return;const naam=input.value.trim();if(!naam)return toast('Vul een projectnaam of adres in');if(naam.length>160)return toast('Maximaal 160 tekens');btn.disabled=true;btn.textContent='Opslaan…';
-    try{await putProj({id:projectId,naam,datum:createdAt,status:'open',door:owner,doorNaam:myName(),doorTel:normTel(myTel())},true)}
+    try{await putProj({id:projectId,naam,...location,datum:createdAt,status:'open',door:owner,doorNaam:myName(),doorTel:normTel(myTel())},true)}
     catch(e){btn.disabled=false;btn.textContent='Opnieuw proberen';fail();return}
     if($('#pc')===btn&&AUTH.id===owner){closeModal();openProject(projectId);toast('Project aangemaakt. Voeg opdrachten of documenten toe.')}
   };
@@ -1512,8 +1550,8 @@ function newProject(){
 }
 function editProject(id){
   const p=proj(id);if(!isStaff()||!p)return;
-  modal(`<h3>Projectnaam aanpassen</h3><label>Projectnaam of adres *</label><input id="en" type="text" maxlength="160" value="${esc(p.naam)}"><p class="mut">Opdrachtlocaties, spoed en planning blijven ongewijzigd. Aanvullende projectgegevens staan bij Info.</p><button class="btn big" style="margin-top:12px" id="esv">Opslaan</button>`);
-  const btn=$('#esv');btn.onclick=async()=>{if(btn.disabled)return;const naam=$('#en').value.trim();if(!naam||naam.length>160)return toast('Vul een geldige projectnaam in');btn.disabled=true;try{await AUTH.db.doc('projects/'+id).guardedUpdate({naam:p.naam,verwijderd:p.verwijderd??null},{naam});closeModal();toast('Projectnaam opgeslagen')}catch(e){btn.disabled=false;planError(e)}};
+  modal(`<h3>Projectnaam aanpassen</h3><label>Projectnaam *</label><input id="en" type="text" maxlength="160" value="${esc(p.naam)}"><label>Projectlocatie (optioneel)</label>${ilAddressMarkup('ilprojedit',p.adres||'')}<p class="mut">Bestaande opdrachtlocaties, spoed en planning blijven ongewijzigd. Aanvullende projectgegevens staan bij Info.</p><button class="btn big" style="margin-top:12px" id="esv">Opslaan</button>`);
+  const btn=$('#esv');let location={adres:p.adres??null,lat:p.lat??null,lng:p.lng??null};ilWireAddress('ilprojedit',r=>{location={adres:r.nm,lat:r.lat,lng:r.lng}},value=>{location={adres:value.trim(),lat:null,lng:null}});btn.onclick=async()=>{if(btn.disabled)return;const naam=$('#en').value.trim();if(!naam||naam.length>160)return toast('Vul een geldige projectnaam in');btn.disabled=true;try{await AUTH.db.doc('projects/'+id).guardedUpdate({naam:p.naam,verwijderd:p.verwijderd??null,adres:p.adres??null,lat:p.lat??null,lng:p.lng??null},{naam,...location});closeModal();toast('Projectnaam opgeslagen')}catch(e){btn.disabled=false;planError(e)}};
 }
 /* QS-002: afsluiten verandert alleen de projectstatus, nooit de opdrachten. */
 const projectWork=p=>allV(p).filter(v=>v.taak);
@@ -1744,17 +1782,13 @@ function eiRender(){if(!EI)return;const id=EI.id,v0=RAW.items.find(x=>x.id===id)
   ${v.taak&&v.taak!=='Boren'?`<label>Gewenste datum</label><div class="chips" style="align-items:center"><button class="chip ${v.qsDesiredDate===todayISO()?'on':''}" onclick="eiSet('${id}',{qsDesiredDate:todayISO()})">Vandaag</button><button class="chip ${v.qsDesiredDate===isoPlus(1)?'on':''}" onclick="eiSet('${id}',{qsDesiredDate:isoPlus(1)})">Morgen</button><button class="chip ${v.qsDesiredDate?'':'on'}" onclick="eiSet('${id}',{qsDesiredDate:null})">Nog geen datum</button></div><input type="date" value="${v.qsDesiredDate||''}" onchange="eiSet('${id}',{qsDesiredDate:/^\\d{4}-\\d{2}-\\d{2}$/.test(this.value)?this.value:null})" style="width:100%;min-height:48px${v.qsDesiredDate&&v.qsDesiredDate!==todayISO()&&v.qsDesiredDate!==isoPlus(1)?';background:#0b0b0c;color:#fff;border-color:#0b0b0c;font-weight:700;color-scheme:dark':''}">${v.qsDesiredDate?'':'<div class="mut" style="margin-top:4px">Tik op Vandaag, Morgen of kies een dag in het veld.</div>'}<label>Geschatte tijd</label><div class="chips">${[1,2,3,4,5,6,7,8].map(u=>`<button class="chip ${v.uren===u?'on':''}" onclick="eiSet('${id}',{uren:${v.uren===u?'null':u}})">${u} u</button>`).join('')}</div>`:''}
   <label>Locatie</label><div class="mut" style="font-size:15px;color:var(--ink)">📍 ${v.adres?esc(v.adres):v.lat!=null?(+v.lat).toFixed(5)+', '+(+v.lng).toFixed(5):'Geen locatie'}</div>
   <div class="chips" style="margin-top:8px"><button class="chip" onclick="eiHere('${id}')">📍 Waar ik sta</button>${p&&(p.lat!=null||p.naam)?`<button class="chip" onclick="eiProj('${id}')">Locatie van project</button>`:''}</div>
-  <input type="text" id="eiq" placeholder="Of zoek een adres: straat en huisnummer, gemeente" autocomplete="off"><div id="eis" style="margin-top:6px"></div>
+  ${ilAddressMarkup('illegacy','')}
   ${v.taak?`<label>Opmerking</label><textarea id="ein" placeholder="Opmerking bij deze opdracht…" oninput="eiNota(this.value)" style="min-height:70px">${esc(v.nota||'')}</textarea>`:''}
   ${eiDirty()?'<div class="mut" style="margin-top:10px;color:#c2410c;font-weight:600">Wijzigingen zijn nog niet opgeslagen.</div>':''}
   <div class="row" style="margin-top:12px"><button class="btn sec col" onclick="eiCancel()">Annuleren</button><button class="btn col" onclick="eiSave()">✓ Opslaan</button></div>`,'ei');
-  let t=null;const i=$('#eiq'),box=$('#eis');
-  i.oninput=()=>{clearTimeout(t);const q=i.value.trim();if(q.length<3){box.innerHTML='';return}
-    t=setTimeout(async()=>{box.innerHTML='<div class="mut" style="padding:6px 2px">Adres zoeken…</div>';const r=await addrSearch(q);if(!$('#eiq')||$('#eiq').value.trim()!==q)return;
-      box.innerHTML=r.length?r.map((x,n)=>`<button class="btn sec" style="width:100%;justify-content:flex-start;text-align:left;margin-bottom:6px;font-weight:600" data-i="${n}">📍 ${esc(x.nm)}</button>`).join(''):'<div class="mut" style="padding:6px 2px">Geen adres gevonden. Probeer straat en gemeente.</div>';
-      box.querySelectorAll('[data-i]').forEach(bt=>bt.onclick=()=>{const x=r[+bt.dataset.i];eiSet(id,{lat:x.lat,lng:x.lng,adres:x.st?[[x.st,x.nr].filter(Boolean).join(' '),[x.pc,x.town].filter(Boolean).join(' ')].filter(Boolean).join(', '):x.nm},'Locatie aangepast')})},700)};
+  ilWireAddress('illegacy',x=>eiSet(id,{lat:x.lat,lng:x.lng,adres:x.nm},'Locatie aangepast'));
 }
-function eiSet(id,patch,msg){if(!EI||EI.id!==id)EI={id,patch:{}};const n=$('#ein');if(n)EI.patch.nota=n.value;Object.assign(EI.patch,patch);if($('#eiq'))eiRender()}
+function eiSet(id,patch,msg){if(!EI||EI.id!==id)EI={id,patch:{}};const n=$('#ein');if(n)EI.patch.nota=n.value;Object.assign(EI.patch,patch);if($('#illegacyq'))eiRender()}
 function eiNota(t){if(!EI)return;EI.patch.nota=t;const w=document.querySelector('#overlay .box');if(w&&!w.querySelector('[data-eid]')){const r=w.querySelector('.row:last-child');if(r){const d=document.createElement('div');d.dataset.eid=1;d.className='mut';d.style.cssText='margin-top:10px;color:#c2410c;font-weight:600';d.textContent='Wijzigingen zijn nog niet opgeslagen.';r.before(d)}}}
 async function eiCancel(){if(eiDirty()&&!await ask('Je wijzigingen zijn nog niet opgeslagen. Toch teruggaan zonder op te slaan?','Niet opslaan')){eiRender();return}EI=null;closeModal()}
 async function eiSave(){if(!EI)return;const {id,patch}=EI,v0=RAW.items.find(x=>x.id===id)||{};const P={...patch};if('nota' in P){P.nota=(P.nota||'').trim();if(P.nota===(v0.nota||''))delete P.nota}

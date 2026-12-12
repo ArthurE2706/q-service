@@ -1,0 +1,4 @@
+# InfraLink 3.3.2 — project- en opdrachtformulier
+Voegvullen: enkel breedzagen ja/nee als specifieke keuze, geschatte totale duur blijft 1–8 uur. Historische normaal-zaagopdrachten blijven bij ongewijzigde bewerking behouden. Geen oude lengte/voegtype-invoer voor nieuwe opdrachten.
+Adres zoeken: expliciete zoekopdracht via bestaande OpenStreetMap Nominatim-dienst, Belgische resultaten, maximaal zes werkelijke locaties, adres én coördinaten overnemen na selectie. Geen autocomplete-verzoeken en geen verzonnen huisnummers. Project aanmaken/aanpassen, hoofdopdracht en afwijkende signalisatielocatie. Handmatig adres zonder GPS blijft mogelijk. Bestaande opdrachten wijzigen niet als projectlocatie verandert.
+Geen nieuwe SQL. 85 gesimuleerde assertions en gecombineerde JS-syntax gecontroleerd. Geen live adresdienst-, browser-, Vercel- of databasecontrole. Herstelpunt 37c5dec7f7fd2de070dffa4c52b313810605c173.
