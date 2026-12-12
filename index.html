@@ -1050,7 +1050,28 @@ function opsJobEdit(id){
 function opsSafeLink(s){try{const u=new URL(String(s||''));return u.protocol==='https:'&&!u.username&&!u.password?u.href:''}catch(e){return ''}}
 function opsProjectMeta(p){
   const tasks=projectWork(p),places=new Set(tasks.filter(v=>v.lat!=null&&v.lng!=null).map(v=>`${v.lat},${v.lng}`)),plans=tasks.filter(v=>v.plan).length,review=tasks.filter(v=>v.gedaan&&v.qsReviewOp).length;
-  return `<div class="card"><div class="row"><b class="col">Projectgegevens</b><button class="btn sec sm" onclick="opsProjectEdit('${p.id}')">Aanpassen</button></div><div class="qs-meta"><div><span>Project-ID</span><b>QS-${esc(p.id)}</b></div><div><span>Referentie</span><b>${esc(p.qsRef||'—')}</b></div><div><span>Verantwoordelijke</span><b>${esc(p.qsLeader||p.doorNaam||'Niet ingesteld')}</b></div><div><span>Deadline</span><b style="color:${p.qsDeadline&&p.qsDeadline<todayISO()&&p.status!=='klaar'?'var(--rd)':'inherit'}">${p.qsDeadline?esc(fmtDay(p.qsDeadline)):'Niet ingesteld'}</b></div><div><span>Locaties / taakplannen</span><b>${places.size} / ${plans}</b></div><div><span>Gecontroleerd</span><b>${review}/${tasks.length}${p.qsReviewRequired?' · verplicht':''}</b></div></div>${p.qsProjectNote?`<p class="mut" style="white-space:pre-wrap">${esc(p.qsProjectNote)}</p>`:''}${opsSafeLink(p.qsDocLink)?`<a class="btn sec sm" href="${esc(opsSafeLink(p.qsDocLink))}" target="_blank" rel="noopener noreferrer">Projectdocument openen</a>`:''}</div>`;
+  return `<div class="card"><div class="row"><b class="col">Projectgegevens</b><button class="btn sec sm" onclick="opsProjectEdit('${p.id}')">Aanpassen</button></div><div class="qs-meta"><div><span>Project-ID</span><b>QS-${esc(p.id)}</b></div><div><span>Referentie</span><b>${esc(p.qsRef||'—')}</b></div><div><span>Verantwoordelijke</span><b>${esc(p.qsLeader||p.doorNaam||'Niet ingesteld')}</b></div><div><span>Deadline</span><b style="color:${p.qsDeadline&&p.qsDeadline<todayISO()&&p.status!=='klaar'?'var(--rd)':'inherit'}">${p.qsDeadline?esc(fmtDay(p.qsDeadline)):'Niet ingesteld'}</b></div><div><span>Locaties / taakplannen</span><b>${places.size} / ${plans}</b></div><div><span>Gecontroleerd</span><b>${review}/${tasks.length}${p.qsReviewRequired?' · verplicht':''}</b></div></div>${ilProjectLocationCard(p,true)}${p.qsProjectNote?`<p class="mut" style="white-space:pre-wrap">${esc(p.qsProjectNote)}</p>`:''}${opsSafeLink(p.qsDocLink)?`<a class="btn sec sm" href="${esc(opsSafeLink(p.qsDocLink))}" target="_blank" rel="noopener noreferrer">Projectdocument openen</a>`:''}</div>`;
+}
+function ilProjectLocationCard(p,editable=false){
+ const address=String(p.adres||'').trim(),pin=mapsPin(p);
+ return '<div style="border-top:1px solid var(--line);margin-top:12px;padding-top:12px"><div class="row"><b class="col">Projectlocatie</b>'+(editable&&isStaff()?'<button type="button" class="btn sec sm" onclick="ilProjectLocationEdit('+ilArg(p.id)+')">Locatie aanpassen</button>':'')+'</div><div style="margin-top:5px">'+esc(address||'Geen projectadres ingesteld')+'</div>'+(pin?'<a class="btn sec sm" style="margin-top:8px" href="'+esc(pin)+'" target="_blank" rel="noopener noreferrer">Open in Maps</a>':'')+'</div>';
+}
+function ilProjectLocationEdit(id){
+ const p=proj(id),owner=AUTH.id;if(!isStaff()||!p||p.verwijderd)return;
+ const expected={adres:p.adres??null,lat:p.lat??null,lng:p.lng??null,status:p.status??null,verwijderd:p.verwijderd??null};
+ let location={adres:p.adres??null,lat:p.lat??null,lng:p.lng??null};
+ modal('<h3>Projectlocatie aanpassen</h3><div class="mut">'+esc(p.naam)+'</div><label>Projectadres</label>'+ilAddressMarkup('ilprojectlocation',p.adres||'')+'<p class="mut">Het nieuwe adres wordt gebruikt wanneer je bij een nieuwe of bestaande opdracht Projectlocatie kiest. Eerder opgeslagen opdrachtadressen blijven ongewijzigd.</p><button class="btn big" id="ilprojectlocationsave">Opslaan</button><button class="btn sec big" onclick="closeModal()">Annuleren</button>','nobg');
+ const btn=$('#ilprojectlocationsave'),input=$('#ilprojectlocationq');
+ ilWireAddress('ilprojectlocation',r=>{location={adres:r.nm,lat:r.lat,lng:r.lng}},value=>{location={adres:value.trim(),lat:null,lng:null}});
+ btn.onclick=async()=>{
+  if(btn.disabled||AUTH.id!==owner||!isStaff())return;
+  const current=proj(id);if(!current||current.verwijderd)return toast('Project niet beschikbaar');
+  const address=input.value.trim();if(!address)return toast('Vul een projectadres in.');
+  if(address!==String(location.adres||'').trim())location={adres:address,lat:null,lng:null};
+  btn.disabled=true;btn.textContent='Opslaan…';
+  try{await AUTH.db.doc('projects/'+id).guardedUpdate(expected,{...location,adres:address});if(AUTH.id===owner&&$('#ilprojectlocationsave')===btn){closeModal();toast('Projectlocatie opgeslagen');render()}}
+  catch(e){if($('#ilprojectlocationsave')===btn){btn.disabled=false;btn.textContent='Opslaan';planError(e)}}
+ };
 }
 function opsProjectEdit(id){
   const p=proj(id);if(!isStaff()||!p)return;
@@ -1737,7 +1758,7 @@ function vProject(){
   if(section==='fleet'&&staff)return `<div class="pview">${h}${ilFleetProject(p)}</div>`;
   if(section==='docs')return `<div class="pview">${h}${pdPanel(p.id)}</div>`;
   if(section==='info'){
-    h+=staff?opsProjectMeta(p)+(isBeheer()?kostCard(p):'')+`<div class="card"><b>Projectbeheer</b><div class="acts" style="margin-top:10px"><button class="btn sec sm" onclick="editProject('${p.id}')">Naam aanpassen</button><button class="btn sec sm" onclick="reportPdf('${p.id}')">📄 Rapport PDF</button>${brReportButton(p.id)}<button class="btn wa sm" onclick="waShare('${p.id}')">WhatsApp</button><button class="btn sec sm" onclick="mergeProject('${p.id}')">Samenvoegen</button></div></div><div class="card il-project-danger"><b>Project verwijderen</b><p class="mut">Verplaats dit project naar de prullenbak. Opdrachten, foto’s, documenten, uren en kosten blijven bewaard.</p><button class="btn danger sm" onclick="delProject(${ilArg(p.id)})">Project verwijderen</button></div>`:`<div class="card"><b>${esc(p.naam)}</b><div class="mut">${fmtD(p.datum)}</div>${p.qsProjectNote?`<p>${esc(p.qsProjectNote)}</p>`:''}</div>`;
+    h+=staff?opsProjectMeta(p)+(isBeheer()?kostCard(p):'')+`<div class="card"><b>Projectbeheer</b><div class="acts" style="margin-top:10px"><button class="btn sec sm" onclick="editProject('${p.id}')">Naam aanpassen</button><button class="btn sec sm" onclick="reportPdf('${p.id}')">📄 Rapport PDF</button>${brReportButton(p.id)}<button class="btn wa sm" onclick="waShare('${p.id}')">WhatsApp</button><button class="btn sec sm" onclick="mergeProject('${p.id}')">Samenvoegen</button></div></div><div class="card il-project-danger"><b>Project verwijderen</b><p class="mut">Verplaats dit project naar de prullenbak. Opdrachten, foto’s, documenten, uren en kosten blijven bewaard.</p><button class="btn danger sm" onclick="delProject(${ilArg(p.id)})">Project verwijderen</button></div>`:`<div class="card"><b>${esc(p.naam)}</b><div class="mut">${fmtD(p.datum)}</div>${ilProjectLocationCard(p,false)}${p.qsProjectNote?`<p>${esc(p.qsProjectNote)}</p>`:''}</div>`;
     return `<div class="pview">${h}</div>`;
   }
   if(staff&&p.status!=='klaar')h+=`<button class="btn big" style="margin-bottom:12px" onclick="addSheet('${p.id}')">＋ Nieuwe opdracht</button>`;
