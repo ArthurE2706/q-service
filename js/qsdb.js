@@ -1,5 +1,13 @@
 /* Kleine laag bovenop Supabase: documenten per tabel, met live updates.
    Biedt dezelfde simpele interface (collection/doc/onSnapshot/set/update/delete) als de app verwacht. */
+function qsEqualJSON(a,b){
+  if(a===b)return true;
+  if(a==null||b==null||typeof a!==typeof b||typeof a!=='object')return false;
+  if(Array.isArray(a)!==Array.isArray(b))return false;
+  if(Array.isArray(a))return a.length===b.length&&a.every((x,i)=>qsEqualJSON(x,b[i]));
+  const ak=Object.keys(a),bk=Object.keys(b);
+  return ak.length===bk.length&&ak.every(k=>Object.hasOwn(b,k)&&qsEqualJSON(a[k],b[k]));
+}
 window.QSDB = {
   make(SB, uid) {
     const T = ['members', 'projects', 'items'], cache = {}, loadP = {}, L = {}, chans = [], loading = {}, channels = {}; let closed=false;
@@ -66,7 +74,7 @@ window.QSDB = {
           const {data:row,error}=await SB.from(t).select('id,data,updated_at').eq('id',id).maybeSingle();
           if(error)throw error;
           if(!row||!row.data||!row.updated_at)throw Error('Opdracht niet beschikbaar');
-          const stale=Object.keys(expected).some(k=>(row.data[k]??null)!==(expected[k]??null));
+          const stale=Object.keys(expected).some(k=>!qsEqualJSON(row.data[k]??null,expected[k]??null));
           if(stale){change(t,id,row.data);throw Error('Opdracht intussen gewijzigd')}
           const next={...row.data,...patch};
           const before=cache[t].get(id);
