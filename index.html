@@ -1566,22 +1566,49 @@ async function addrSearch(q){
 function ilAddressMarkup(prefix,value,placeholder='Straat, huisnummer en gemeente'){
  return '<div class="il-address-search"><input type="search" id="'+prefix+'q" value="'+esc(value||'')+'" placeholder="'+esc(placeholder)+'" autocomplete="off" enterkeyhint="search"><button type="button" class="btn sec sm" id="'+prefix+'go">Adres zoeken</button></div><div id="'+prefix+'results" class="il-address-results" aria-live="polite"></div><small class="mut">Adresgegevens: Digitaal Vlaanderen · © OpenStreetMap-bijdragers (Photon)</small>';
 }
-function ilWireAddress(prefix,onSelect,onInput=()=>{}){
+// Optional priority addresses are local suggestions; normal address searches remain unchanged.
+function ilDepotAddressSuggestions(){
+ return depots().filter(d=>String(d.adres||'').trim()).map(d=>{
+  const confirmed=S.settings.depots?.[d.k],geo=confirmed?.geoAdres===d.adres&&Number.isFinite(confirmed.lat)&&Number.isFinite(confirmed.lng)&&Math.abs(confirmed.lat)<=90&&Math.abs(confirmed.lng)<=180;
+  return {nm:d.adres,full:d.adres,label:d.naam,lat:geo?confirmed.lat:null,lng:geo?confirmed.lng:null};
+ });
+}
+function ilWireAddress(prefix,onSelect,onInput=()=>{},priority=null){
  const input=$('#'+prefix+'q'),btn=$('#'+prefix+'go'),box=$('#'+prefix+'results');if(!input||!btn||!box)return;
- let sequence=0,timer=null;
- input.oninput=()=>{sequence++;clearTimeout(timer);btn.disabled=false;box.textContent='';onInput(input.value);if(input.value.trim().length>=3)timer=setTimeout(()=>{if($('#'+prefix+'q')===input)search()},700)};
+ let sequence=0,timer=null,chosen=false;
+ const attached=()=>$('#'+prefix+'q')===input;
+ const priorityRows=()=>priority?(priority()||[]):[];
+ const normalize=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
+ const show=(rows=[],message='')=>{
+  if(!attached())return;
+  box.textContent='';
+  const favorites=priorityRows(),keys=new Set(favorites.map(r=>normalize(r.nm))),n=sequence,q=input.value;
+  const current=()=>attached()&&sequence===n&&input.value===q;
+  const title=s=>{const el=document.createElement('div');el.className='mut';el.textContent=s;box.appendChild(el)};
+  const add=(row,favorite)=>{
+   const b=document.createElement('button');b.type='button';b.className='il-text-option';b.textContent=favorite?row.label:row.nm;
+   const details=document.createElement('small');details.className='mut';details.textContent=favorite?row.nm:row.full!==row.nm?row.full:'';b.appendChild(details);
+   b.onclick=()=>{if(!current())return;sequence++;clearTimeout(timer);chosen=true;btn.disabled=false;input.value=row.nm;box.textContent='Adres geselecteerd.';onSelect(row)};
+   box.appendChild(b);
+  };
+  if(favorites.length){title('Onze depots');for(const row of favorites)add(row,true)}
+  const other=rows.filter(row=>!keys.has(normalize(row.nm)));
+  if(other.length){if(favorites.length)title('Andere adressen');for(const row of other)add(row,false)}
+  if(message)title(message);
+ };
+ input.oninput=()=>{sequence++;clearTimeout(timer);chosen=false;btn.disabled=false;show();onInput(input.value);if(input.value.trim().length>=3)timer=setTimeout(()=>{if(attached())search()},700)};
+ if(priority)input.onfocus=()=>{if(!attached()||btn.disabled)return;chosen=false;show()};
  const search=async()=>{
-  clearTimeout(timer);if($('#'+prefix+'q')!==input)return;
-  const q=input.value.trim(),n=++sequence;
-  if(q.length<3){box.textContent='Typ een straat en gemeente (minstens 3 tekens).';return}
-  btn.disabled=true;box.textContent='Adres zoeken…';
-  const current=()=>$('#'+prefix+'q')===input&&sequence===n&&input.value.trim()===q;
+  clearTimeout(timer);if(!attached())return;
+  const q=input.value.trim(),n=++sequence;chosen=false;
+  if(q.length<3){btn.disabled=false;show([],'Typ een straat en gemeente (minstens 3 tekens).');return}
+  btn.disabled=true;show([],'Adres zoeken…');
+  const current=()=>attached()&&sequence===n&&input.value.trim()===q&&!chosen;
   try{
-   const rows=await addrSearch(q);if(!current())return;box.textContent='';
-   if(!rows.length){box.textContent='Geen adres gevonden. Probeer straat, huisnummer en gemeente of postcode.';return}
-   for(const row of rows){const b=document.createElement('button');b.type='button';b.className='il-text-option';b.textContent=row.nm;const details=document.createElement('small');details.className='mut';details.textContent=row.full!==row.nm?row.full:'';b.appendChild(details);b.onclick=()=>{if(!current())return;sequence++;input.value=row.nm;box.textContent='Adres geselecteerd.';onSelect(row)};box.appendChild(b)}
-  }catch(e){if(current())box.textContent='Adres zoeken niet beschikbaar. Probeer opnieuw of vul het adres handmatig in.'}
-  finally{if($('#'+prefix+'q')===input&&sequence===n)btn.disabled=false}
+   const rows=await addrSearch(q);if(!current())return;
+   show(rows,rows.length?'':'Geen adres gevonden. Probeer straat, huisnummer en gemeente of postcode.');
+  }catch(e){if(current())show([],'Adres zoeken niet beschikbaar. Probeer opnieuw of vul het adres handmatig in.')}
+  finally{if(attached()&&sequence===n)btn.disabled=false}
  };
  btn.onclick=search;input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(!btn.disabled)search()}};
 }
