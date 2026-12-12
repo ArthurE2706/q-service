@@ -804,10 +804,11 @@ function fillMissingAdres(){
 const adresHtml=v=>v.adres?`<div class="mut">📍 ${esc(v.adres)}</div>`:v.lat!=null?`<div class="mut">📍 ${(+v.lat).toFixed(5)}, ${(+v.lng).toFixed(5)}</div>`:'';
 
 function ensureLoc(g){return new Promise(res=>{if(g)return res(g);
-  modal(`<h3 style="margin-top:0">⚠️ Geen locatie bij deze foto</h3><p class="mut">Zonder locatie kan niemand het betonvak terugvinden.</p><button class="btn big" id="el1">📍 Mijn huidige locatie</button><label>Of typ een adres, plak coördinaten of een Google Maps-link</label><input type="text" id="el2" placeholder="bv. Dorpsstraat 12, Ophasselt"><button class="btn big" style="margin-top:10px" id="el3">Bewaren met deze locatie</button><div class="row" style="margin-top:10px"><button class="btn sec col" id="el4">Toch zonder bewaren</button><button class="btn danger col" id="el5">Annuleer</button></div>`,'loc-choice');
+  modal(`<h3 style="margin-top:0">⚠️ Geen locatie bij deze foto</h3><p class="mut">Zonder locatie kan niemand het betonvak terugvinden.</p><button class="btn big" id="el1">📍 Mijn huidige locatie</button><label>Of typ een adres, plak coördinaten of een Google Maps-link</label>${ilAddressMarkup('ilel','', 'Adres, coördinaten of Maps-link')}<button class="btn big" style="margin-top:10px" id="el3">Bewaren met deze locatie</button><div class="row" style="margin-top:10px"><button class="btn sec col" id="el4">Toch zonder bewaren</button><button class="btn danger col" id="el5">Annuleer</button></div>`,'loc-choice');
   const fin=v=>{closeModal();res(v)};
   $('#el1').onclick=async()=>{toast('Locatie ophalen…');const l=await getLoc();l?fin(l):toast('Geen locatie beschikbaar')};
-  $('#el3').onclick=async()=>{toast('Zoeken…');const c=await resolveLoc($('#el2').value);c?fin(c):toast('Adres of coördinaten niet gevonden')};
+  let selected=null;ilWireAddress('ilel',r=>{selected={lat:r.lat,lng:r.lng,adres:r.nm}},()=>{selected=null});
+  $('#el3').onclick=async()=>{toast('Zoeken…');const c=selected||await resolveLoc($('#ilelq').value);c?fin(c):toast('Adres of coördinaten niet gevonden')};
   $('#el4').onclick=()=>fin(null);$('#el5').onclick=()=>fin('cancel');})}
 
 /* ---- Betonploeg ---- */
@@ -840,10 +841,11 @@ async function startRequest(){
   toast(DRAFT.gps?'Foto en locatie klaar':'Geen locatie gevonden. Vul ze in.');
 }
 function draftLoc(){
-  modal(`<h3 style="margin-top:0">Locatie invullen</h3><button class="btn big" id="gps">📍 Mijn huidige locatie</button><label>Of typ een adres, plak coördinaten of een Google Maps-link</label><input type="text" id="co" placeholder="bv. Dorpsstraat 12, Ophasselt"><button class="btn sec big" style="margin-top:10px" id="ok">Opslaan</button>`);
+  modal(`<h3 style="margin-top:0">Locatie invullen</h3><button class="btn big" id="gps">📍 Mijn huidige locatie</button><label>Of typ een adres, plak coördinaten of een Google Maps-link</label>${ilAddressMarkup('ilco','', 'Adres, coördinaten of Maps-link')}<button class="btn sec big" style="margin-top:10px" id="ok">Opslaan</button>`);
   const apply=l=>{const d=DRAFT;d.gps={lat:l.lat,lng:l.lng};d.adres=l.adres||null;closeModal();render();if(!d.adres)revGeo(l.lat,l.lng).then(a=>{if(DRAFT===d&&a){d.adres=a;softRender()}})};
   $('#gps').onclick=async()=>{toast('Locatie ophalen…');const l=await getLoc();l?apply(l):toast('Geen locatie beschikbaar')};
-  $('#ok').onclick=async()=>{toast('Zoeken…');const c=await resolveLoc($('#co').value);c?apply(c):toast('Adres of coördinaten niet gevonden')};
+  let selected=null;ilWireAddress('ilco',r=>{selected={lat:r.lat,lng:r.lng,adres:r.nm}},()=>{selected=null});
+  $('#ok').onclick=async()=>{toast('Zoeken…');const c=selected||await resolveLoc($('#ilcoq').value);c?apply(c):toast('Adres of coördinaten niet gevonden')};
 }
 let sending=false;
 async function sendRequest(){
@@ -1500,7 +1502,7 @@ function pcard(p){
 function confirmProject(){go('projects')}
 function openProject(id){if(!proj(id))return toast('Project niet gevonden');V.psection='tasks';V.ptab='all';V.ilWorkFilter='open';go('project',id)}
 let NP=null,npT=null,NPS=false;
-/* Address lookup: explicit search, never automatic requests on each keystroke. */
+/* Belgian address autocomplete: Digitaal Vlaanderen and Photon (OSM). Nominatim is not used for autocomplete. */
 const IL_ADDRESS_CACHE=new Map();
 function ilAddressResults(rows){
  const seen=new Set(),out=[];
@@ -1515,25 +1517,39 @@ function ilAddressResults(rows){
  }
  return out.slice(0,6);
 }
+function ilBelgianRows(vlaanderen,photon){
+ const official=(vlaanderen?.LocationResult||[]).map(x=>({lat:x.Location?.Lat_WGS84,lon:x.Location?.Lon_WGS84,address:{road:x.Thoroughfarename,house_number:x.Housenumber,postcode:x.Zipcode,city:x.Municipality},display_name:x.FormattedAddress}));
+ const osm=(photon?.features||[]).filter(f=>String(f.properties?.countrycode||'').toUpperCase()==='BE').map(f=>{const p=f.properties||{},c=f.geometry?.coordinates||[];return {lat:c[1],lon:c[0],address:{road:p.street||p.name,house_number:p.housenumber,postcode:p.postcode,city:p.city||p.locality||p.district||p.county},display_name:[p.name,p.street,p.housenumber,p.postcode,p.city,p.country].filter(Boolean).join(', ')}});
+ const seen=new Set(),out=[];
+ for(const x of [...ilAddressResults(official),...ilAddressResults(osm)]){
+  const key=x.nm.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+  if(seen.has(key))continue;seen.add(key);out.push(x);
+ }
+ return out.slice(0,8);
+}
 async function addrSearch(q){
  q=String(q||'').trim();if(q.length<3)return [];
  const c=parseCoords(q);if(c&&Number.isFinite(c.lat)&&Number.isFinite(c.lng)&&Math.abs(c.lat)<=90&&Math.abs(c.lng)<=180)return [{nm:q,full:q,lat:c.lat,lng:c.lng}];
  const key=q.toLowerCase();if(IL_ADDRESS_CACHE.has(key))return IL_ADDRESS_CACHE.get(key);
- await gslot();
- const r=await fetch(NOM+'/search?'+new URLSearchParams({format:'jsonv2',limit:'6',addressdetails:'1','accept-language':'nl',countrycodes:'be',q}),{signal:typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function'?AbortSignal.timeout(12000):undefined});
- if(!r.ok)throw Error('Adresdienst tijdelijk niet beschikbaar ('+r.status+').');
- const rows=ilAddressResults(await r.json());
- if(IL_ADDRESS_CACHE.size>=100)IL_ADDRESS_CACHE.delete(IL_ADDRESS_CACHE.keys().next().value);
- IL_ADDRESS_CACHE.set(key,rows);return rows;
+ const get=async url=>{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6000);try{const r=await fetch(url,{signal:controller.signal,headers:{Accept:'application/json'}});if(!r.ok)throw Error('Adresdienst '+r.status);return await r.json()}finally{clearTimeout(timer)}};
+ const [vl,osm]=await Promise.allSettled([
+  get('https://geo.api.vlaanderen.be/geolocation/v4/Location?'+new URLSearchParams({q,c:'5'})),
+  get('https://photon.komoot.io/api/?'+new URLSearchParams({q,limit:'6',countrycode:'BE'}))
+ ]);
+ if(vl.status==='rejected'&&osm.status==='rejected')throw Error('Adresdiensten tijdelijk niet beschikbaar');
+ const rows=ilBelgianRows(vl.value,osm.value);
+ if(vl.status==='fulfilled'&&osm.status==='fulfilled'&&rows.length){if(IL_ADDRESS_CACHE.size>=100)IL_ADDRESS_CACHE.delete(IL_ADDRESS_CACHE.keys().next().value);IL_ADDRESS_CACHE.set(key,rows)}
+ return rows;
 }
 function ilAddressMarkup(prefix,value,placeholder='Straat, huisnummer en gemeente'){
- return '<div class="il-address-search"><input type="search" id="'+prefix+'q" value="'+esc(value||'')+'" placeholder="'+esc(placeholder)+'" autocomplete="off" enterkeyhint="search"><button type="button" class="btn sec sm" id="'+prefix+'go">Adres zoeken</button></div><div id="'+prefix+'results" class="il-address-results" aria-live="polite"></div><small class="mut">Adresgegevens © OpenStreetMap-bijdragers</small>';
+ return '<div class="il-address-search"><input type="search" id="'+prefix+'q" value="'+esc(value||'')+'" placeholder="'+esc(placeholder)+'" autocomplete="off" enterkeyhint="search"><button type="button" class="btn sec sm" id="'+prefix+'go">Adres zoeken</button></div><div id="'+prefix+'results" class="il-address-results" aria-live="polite"></div><small class="mut">Adresgegevens: Digitaal Vlaanderen · © OpenStreetMap-bijdragers (Photon)</small>';
 }
 function ilWireAddress(prefix,onSelect,onInput=()=>{}){
  const input=$('#'+prefix+'q'),btn=$('#'+prefix+'go'),box=$('#'+prefix+'results');if(!input||!btn||!box)return;
- let sequence=0;
- input.oninput=()=>{sequence++;btn.disabled=false;box.textContent='';onInput(input.value)};
+ let sequence=0,timer=null;
+ input.oninput=()=>{sequence++;clearTimeout(timer);btn.disabled=false;box.textContent='';onInput(input.value);if(input.value.trim().length>=3)timer=setTimeout(()=>{if($('#'+prefix+'q')===input)search()},700)};
  const search=async()=>{
+  clearTimeout(timer);if($('#'+prefix+'q')!==input)return;
   const q=input.value.trim(),n=++sequence;
   if(q.length<3){box.textContent='Typ een straat en gemeente (minstens 3 tekens).';return}
   btn.disabled=true;box.textContent='Adres zoeken…';
@@ -1786,10 +1802,11 @@ async function addVak(pid,gal,ov){
   modal(`<h3 style="margin-top:0">${t==='Signalisatie'?'Signalisatie-opdracht bewaard':'Betonvak bewaard'}</h3>${wegGevraagd(t)?'<p>Signalisatie weghalen staat ook als aparte opdracht in dit project.</p>':''}${t?`<p>Taak: <span class="badge">${esc(t)}</span> – staat nu bij de opdrachten.</p>`:isUitv()?'':`<p>Nog geen taak.</p><button class="btn ok big" style="margin-bottom:10px" onclick="requestTaak('${v.id}','Voegvullen')">Voegvulling aanvragen</button>`}${g?`<a class="btn big" target="_blank" rel="noopener" href="${mapsPin(v)}">📍 Open in Google Maps</a>`:'<p class="mut">Geen locatie gevonden. Vul ze in via “Locatie invullen”.</p>'}<button class="btn sec big" style="margin-top:10px" onclick="closeModal()">Sluiten</button>`);
 }
 function setLoc(id){
-  modal(`<h3 style="margin-top:0">Locatie invullen</h3><button class="btn big" id="gps">📍 Mijn huidige locatie</button><label>Of typ een adres, plak coördinaten of een Google Maps-link</label><input type="text" id="co" placeholder="bv. Dorpsstraat 12, Ophasselt"><button class="btn sec big" style="margin-top:10px" id="ok">Opslaan</button>`);
+  modal(`<h3 style="margin-top:0">Locatie invullen</h3><button class="btn big" id="gps">📍 Mijn huidige locatie</button><label>Of typ een adres, plak coördinaten of een Google Maps-link</label>${ilAddressMarkup('ilco','', 'Adres, coördinaten of Maps-link')}<button class="btn sec big" style="margin-top:10px" id="ok">Opslaan</button>`);
   const apply=l=>{GEO.tried.delete(id);updItem(id,{lat:l.lat,lng:l.lng,adres:l.adres||null}).then(()=>{if(!l.adres)fillAdres({id,lat:l.lat,lng:l.lng})});closeModal()};
   $('#gps').onclick=async()=>{toast('Locatie ophalen…');const l=await getLoc();l?apply(l):toast('Geen locatie beschikbaar')};
-  $('#ok').onclick=async()=>{toast('Zoeken…');const c=await resolveLoc($('#co').value);c?apply(c):toast('Adres of coördinaten niet gevonden')};
+  let selected=null;ilWireAddress('ilco',r=>{selected={lat:r.lat,lng:r.lng,adres:r.nm}},()=>{selected=null});
+  $('#ok').onclick=async()=>{toast('Zoeken…');const c=selected||await resolveLoc($('#ilcoq').value);c?apply(c):toast('Adres of coördinaten niet gevonden')};
 }
 /* Opdracht achteraf aanpassen (locatie, foto, plan, datum, signalisatie) */
 let EI=null;
@@ -2125,22 +2142,25 @@ function settings(){
   const s=S.settings,B=isStaff();
   modal(`<h3 style="margin-top:0">Instellingen</h3><div class="card" style="background:var(--or2)">👤 <b data-uid="${AUTH.id}">…</b><div style="margin-top:4px">${roleBadge(AUTH.role)}</div><div class="row" style="margin-top:6px"><span class="mut col">📞 ${myTel()?esc(myTel()):'Geen telefoonnummer'}</span><button class="btn sec sm" onclick="editTel()">Wijzig</button></div>${wantsNotif()?`<div class="row" style="margin-top:6px"><span class="mut col">🔔 Meldingen: ${notifOk()?'aan':'uit'}</span>${notifOk()?'':'<button class="btn sec sm" onclick="askNotif()">Aanzetten</button>'}</div>`:''}<div class="mut" id="conn" style="margin-top:6px">Verbinding testen…</div></div>
   ${B?`<label>Reservestartpunt route (als je locatie niet beschikbaar is)</label><input type="text" id="sn" value="${esc(s.startNaam)}">
-  <label>Startadres</label><input type="text" id="sa" value="${esc(s.startAdres||'')}" placeholder="bv. Reukenstraat 20, 9500 Geraardsbergen">
+  <label>Startadres</label>${ilAddressMarkup('ilstart',s.startAdres||'')}
   <label>Startcoördinaten (worden uit het adres gezocht)</label><input type="text" id="sc" value="${s.startLat}, ${s.startLng}">
   <button class="btn sec sm" id="sg" style="margin-top:8px">📍 Gebruik mijn huidige locatie</button>
-  <label style="margin-top:16px"><b style="color:var(--ink)">Depots (laatste stop van de route)</b></label>${depots().map(d=>`<label>${esc(d.naam)}</label><input type="text" data-dep="${d.k}" value="${esc(d.adres)}" placeholder="Straat en huisnummer, gemeente">`).join('')}
+  <label style="margin-top:16px"><b style="color:var(--ink)">Depots (laatste stop van de route)</b></label>${depots().map(d=>`<label>${esc(d.naam)}</label>${ilAddressMarkup('ildep'+d.k,d.adres)}`).join('')}
   <label>WhatsApp-nummer voor “project klaar” (met landcode, bv. 32470123456)</label><input type="text" id="sw" value="${esc(s.wa)}" inputmode="tel">
   <p class="mut">Typ het adres van het startpunt. Bij opslaan zoekt de app de coördinaten erbij voor de volgorde van de route. Google Maps start op het adres.</p>`:''}
   ${B&&!isBeheer()?'<button class="btn sec big" style="margin-bottom:10px" id="bkb" onclick="backup()">Back-up downloaden</button><div class="mut" id="bks" style="margin-bottom:10px"></div>':''}<button class="btn sec big" style="margin-bottom:10px" onclick="signOut()">Uitloggen</button>
   <div class="row"><button class="btn sec col" onclick="closeModal()">${B?'Annuleer':'Sluiten'}</button>${B?'<button class="btn col" id="ss">Opslaan</button>':''}</div>`);
   fillNames();checkConn();
   if(!B)return;
-  $('#sg').onclick=async()=>{const l=await getLoc();if(l)$('#sc').value=`${l.lat}, ${l.lng}`;else toast('Geen locatie beschikbaar')};
+  const depotSelected={};let startSelected=null;
+  ilWireAddress('ilstart',r=>{startSelected=r;$('#sc').value=r.lat+', '+r.lng},()=>{if(startSelected)$('#sc').value=s.startLat+', '+s.startLng;startSelected=null});
+  for(const d of depots())ilWireAddress('ildep'+d.k,r=>{depotSelected[d.k]=r},()=>{delete depotSelected[d.k]});
+  $('#sg').onclick=async()=>{const l=await getLoc();if(l){startSelected=null;$('#sc').value=l.lat+', '+l.lng}else toast('Geen locatie beschikbaar')};
   $('#ss').onclick=async()=>{
-    document.querySelectorAll('[data-dep]').forEach(e=>{const k=e.dataset.dep,v=e.value.trim(),d=depots().find(x=>x.k===k);if(v&&d&&v!==d.adres){const o=S.settings.depots=S.settings.depots||{};o[k]={adres:v}}});
-    const adr=$('#sa').value.trim(),oldC=`${s.startLat}, ${s.startLng}`,scv=$('#sc').value.trim();let c;
+    const adr=$('#ilstartq').value.trim(),oldC=`${s.startLat}, ${s.startLng}`,scv=$('#sc').value.trim();let c;
     if(scv!==oldC){c=parseCoords(scv);if(!c)return toast('Ongeldige coördinaten')}
     else if(adr&&adr!==s.startAdres){toast('Adres zoeken…');c=await fwdGeo(adr);if(!c)return toast('Adres niet gevonden. Controleer de schrijfwijze.')}
+    for(const d of depots()){const k=d.k,v=$('#ildep'+k+'q').value.trim(),r=depotSelected[k];if(v&&(v!==d.adres||r)){const o=S.settings.depots=S.settings.depots||{};o[k]={adres:v,...(r?{lat:r.lat,lng:r.lng,geoAdres:v}:{})}}}
     s.startNaam=$('#sn').value.trim()||s.startNaam;s.startAdres=adr;if(c){s.startLat=c.lat;s.startLng=c.lng}s.startGeo=s.startGeo||!!c;
     s.wa=$('#sw').value.trim();save();V.route=null;closeModal();render()};
 }
