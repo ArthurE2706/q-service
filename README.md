@@ -1,6 +1,6 @@
-# Q Service – werfopvolging
+# InfraLink – werfopvolging
 
-Website voor Q Service: de betonploeg vraagt een voegvulling aan met een foto (locatie automatisch), de uitvoerder
+Website voor InfraLink: de betonploeg vraagt een voegvulling aan met een foto (locatie automatisch), de uitvoerder
 ziet de opdrachten met Google Maps-link, combineert ze tot een route vanuit het depot in Ophasselt en maakt rapporten.
 
 - **Website:** één statische pagina (`index.html`), gehost op Vercel.

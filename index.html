@@ -2,10 +2,10 @@
 <html lang="nl">
 <head>
 <meta charset="utf-8">
-<title>Q Service – Werfopvolging</title>
+<title>InfraLink – Werfopvolging</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0b0c">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%230b0b0c'/%3E%3Cpath d='M93 70V30Q93 8 70 8H30Q8 8 8 30V70Q8 92 30 92H72Q88 92 80 80L50 48' fill='none' stroke='%23b5f03a' stroke-width='6' stroke-linecap='round' transform='translate(0 0) scale(.8) translate(12 12)'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <style>
 :root{--bg:#f4f5f2;--card:#fff;--ink:#0f1412;--mut:#667068;--or:#b5f03a;--orink:#2f5200;--or2:#eefad2;--rd:#e5484d;--ok:#1f9d55;--line:#e3e6df;--r:16px;--blk:#0b0b0c}
@@ -15,7 +15,7 @@ body.login{background:radial-gradient(1200px 600px at 50% -10%,#1d2a10 0,#0b0b0c
 #top{position:sticky;top:0;z-index:5;background:var(--blk);color:#fff;padding-top:env(safe-area-inset-top);border-bottom:1px solid #1e2220}
 .hwrap{max-width:1000px;margin:0 auto;display:flex;align-items:center;gap:8px 18px;padding:10px 16px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;cursor:pointer;margin-right:auto}
-.brand span{font-size:12px;font-weight:700;letter-spacing:.38em;margin-right:-.38em}
+.brand span{font-size:12px;font-weight:700;letter-spacing:.16em;margin-right:-.16em}
 .hright{display:flex;gap:8px;align-items:center;order:2}
 .hbtn{background:#1c201e;color:#fff;border:1px solid #2a302d;border-radius:999px;padding:8px 14px;font-size:14px;font-weight:600;cursor:pointer}
 .hbtn.light{background:#fff;color:var(--ink);border-color:var(--line)}
@@ -90,7 +90,7 @@ a{color:#2f6f00}
 .bar{height:8px;background:#eceee8;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--or)}
 .acts{display:flex;flex-wrap:wrap;gap:8px}
 .lg{text-align:center;margin:8vh 0 26px}
-.lg .sv{color:#fff;font-weight:700;letter-spacing:.42em;margin-right:-.42em;margin-top:14px;font-size:15px}
+.lg .sv{color:#fff;font-weight:700;letter-spacing:.22em;margin-right:-.22em;margin-top:14px;font-size:15px}
 .lg .tag{color:#9aa49d;font-size:14px;margin-top:10px}
 .ic{display:inline-flex;align-items:center;vertical-align:-0.16em;line-height:0}.ic svg{width:1.1em;height:1.1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #nav button span .ic svg{width:22px;height:22px;stroke-width:1.8}#nav button span{filter:none}
@@ -344,7 +344,8 @@ input[type=text],input[type=password],input[type=search],input[type=date],textar
 .sg-catalog{margin:12px 0;border:1px solid var(--line);border-radius:12px;padding:10px}.sg-catalog summary{font-weight:700;cursor:pointer;padding:6px}.sg-list{max-height:420px;overflow:auto;overscroll-behavior:contain}.sg-row{display:flex;align-items:center;gap:7px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}.sg-row[hidden]{display:none!important}.sg-row input{width:53px;padding:6px;text-align:center;flex:none}.sg-img{width:38px;height:40px;object-fit:contain;flex:none}.sg-arrow,.sg-detour,.sg-speed,.sg-code{width:38px;min-width:38px;min-height:32px;display:inline-flex;align-items:center;justify-content:center;font-weight:750;font-size:12px;text-align:center}.sg-arrow{background:#08619c;color:#fff;border-radius:50%;height:38px;font-size:27px}.sg-detour{background:#f8a52a;color:#111;font-size:25px;border:1px solid #222;border-radius:4px}.sg-speed{border:4px solid #d40020;border-radius:50%;height:38px;background:white;font-size:15px;color:#111}.sg-code{border:1px solid var(--line);border-radius:5px;color:var(--mut);overflow-wrap:anywhere}.sg-selected{padding:10px;background:#f7f8f6;border-radius:10px;margin:10px 0}.sg-selected .sg-row:last-child{border:0}</style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.svg">
-<meta name="description" content="Q Service werfopvolging: voegvullingen aanvragen met foto en locatie, opdrachten en routes voor de uitvoerder.">
+<meta name="apple-mobile-web-app-title" content="InfraLink">
+<meta name="description" content="InfraLink werfopvolging: voegvullingen aanvragen met foto en locatie, opdrachten en routes voor de uitvoerder.">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="js/config.js"></script>
@@ -360,7 +361,7 @@ input[type=text],input[type=password],input[type=search],input[type=date],textar
 </div>
 <div class="pagehead" id="pagehead"><button class="hbtn light" id="back" style="display:none">‹ Terug</button><h1 id="title"></h1></div>
 <main id="main"></main>
-<footer>© Q Service · Werfopvolging · 2.1</footer>
+<footer>© InfraLink · Werfopvolging · 2.1</footer>
 <input type="file" id="cam" accept="image/*" capture="environment" hidden>
 <input type="file" id="pick" accept="image/*" multiple hidden>
 <input type="file" id="planf" accept="image/*,application/pdf" hidden>
@@ -576,13 +577,13 @@ const openTasks=()=>S.projects.flatMap(p=>allV(p).filter(v=>!v.gedaan&&v.taak).m
 const doneP=()=>S.projects.filter(p=>p.status==='klaar');
 
 const SAW=`<svg width="1.25em" height="1.25em" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" stroke="currentColor" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="round" style="vertical-align:-0.18em" aria-hidden="true"><path d="M20.00 12.00 L22.48 12.71 L19.28 15.31 L19.21 15.47 L21.13 17.18 L17.13 18.14 L16.99 18.25 L17.98 20.63 L13.95 19.76 L13.78 19.80 L13.64 22.37 L10.40 19.84 L10.22 19.80 L8.98 22.06 L7.15 18.36 L7.01 18.25 L4.92 19.75 L4.87 15.63 L4.79 15.47 L2.25 15.91 L4.00 12.18 L4.00 12.00 L1.52 11.29 L4.72 8.69 L4.79 8.53 L2.87 6.82 L6.87 5.86 L7.01 5.75 L6.02 3.37 L10.05 4.24 L10.22 4.20 L10.36 1.63 L13.60 4.16 L13.78 4.20 L15.02 1.94 L16.85 5.64 L16.99 5.75 L19.08 4.25 L19.13 8.37 L19.21 8.53 L21.75 8.09 L20.00 11.82Z"/><circle cx="12" cy="12" r="2.2"/></svg>`;
-const LOGO=w=>`<svg width="${w}" height="${w}" viewBox="0 0 100 100" fill="none" stroke="#b5f03a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M93 70V30Q93 8 70 8H30Q8 8 8 30V70Q8 92 30 92H72Q88 92 80 80L50 48"/></svg>`;
+const LOGO=w=>`<svg width="${w}" height="${w}" viewBox="0 0 100 100" fill="none" stroke="#b5f03a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M45 30H35a20 20 0 0 0 0 40h10M55 30h10a20 20 0 0 1 0 40H55M35 50h30"/></svg>`;
 const TITLES={calc:'Calculatie',klaar:'Afgewerkt',home:'Agenda',planning:'Planning',todo:'Opdrachten',projects:'Projecten',route:'Routeplanner',dash:'Dashboard',beheer:'Beheer',aanvraag:'Voegvulling aanvragen'};
 const TIPS={beheerder:'Je ziet alles. Onder Beheer wijzig je de inlogcodes en de rollen, onder Instellingen het startadres. Verwijderde projecten staan 30 dagen in de prullenbak.',werfleider:'Je ziet alles en maakt projecten en aanvragen aan. Onder Aanvragen vraag je voegvulling of signalisatie aan. Codes en instellingen zijn enkel voor management. Kosten en calculatie ziet enkel management.',uitvoerder:'Onder Agenda zie je je gepubliceerde planning. Onder Afgewerkt vind je je afgewerkte opdrachten per project: daar kan je nog notities en foto’s toevoegen.',zelfstandige:'Onder Agenda zie je je eigen planning. Bij het afronden vul je je gewerkte uren en je prijs in. Onder Afgewerkt kan je die nog aanpassen en notities en foto’s toevoegen.'};
 function tipCard(){const d=S.settings.tipsDone||{};if(!AUTH.role||d[AUTH.role]||V.tab==='project')return '';return `<div class="card" style="background:var(--or2)"><div class="row"><div class="col"><b>👋 Even uitleg</b><div class="mut" style="color:var(--ink)">${TIPS[AUTH.role]||''}</div></div><button class="btn sec sm" onclick="S.settings.tipsDone={...(S.settings.tipsDone||{}),['${AUTH.role}']:1};save();render()">Begrepen</button></div></div>`}
 addEventListener('online',()=>render());addEventListener('offline',()=>render());
 function goHome(){if(AUTH.state==='ok')go(isWerf()?'projects':isBeheer()?'planning':'home')}
-$('#brand').innerHTML=LOGO(34)+'<span>SERVICE</span>';
+$('#brand').innerHTML=LOGO(34)+'<span>INFRALINK</span>';
 const isDesk=()=>window.matchMedia('(min-width:1200px)').matches;
 let DESK0=null;window.addEventListener('resize',()=>{const d=isDesk();if(DESK0!==null&&d!==DESK0){DESK0=d;render()}});
 function render(){
@@ -1614,7 +1615,7 @@ function brMeasure(id,zid,cid){const {v,z}=brCurrent({id,zid}),c=z?.cores?.find(
 function brReportRows(p,id=null){const orders=(p.boor||[]).filter(v=>!id||v.id===id);const rows=orders.flatMap(v=>(v.qsZones||[]).flatMap((z,i)=>(z.cores||[]).map(c=>({...c,zone:i+1,order:v.id,material:c.material,number:c.number}))));for(const c of p.cores||[]){if(id&&c.bron!==id)continue;rows.push({...c,order:c.bron||null,material:c.type,number:c.nr||null,legacy:true})}return rows.sort((a,b)=>(a.tijd||0)-(b.tijd||0)||String(a.id).localeCompare(String(b.id)))}
 function brReportButton(pid,id=null){return '<button class="btn sec sm" onclick="brReport('+vgArg(pid)+','+(id?vgArg(id):'null')+')">📄 Boorkernrapport PDF</button>'}
 let BR_REPORT_BUSY=false;
-async function brReport(pid,id=null){const p=proj(pid);if(!p||BR_REPORT_BUSY||!isStaff())return;if(!window.jspdf)return toast('PDF-bibliotheek niet geladen');const rows=brReportRows(p,id);if(!rows.length)return toast('Nog geen boorkernen geregistreerd');BR_REPORT_BUSY=true;try{const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'});const names={};try{const ids=[...new Set(rows.map(c=>c.door).filter(Boolean))];if(ids.length&&AUTH.user){const ps=await AUTH.user.profiles(ids);ids.forEach(k=>names[k]=ps[k]?.name||'')}}catch(e){}const cleanText=s=>String(s??'').replace(/[^\x20-\x7e\xa0-\xff\n]/g,'-');let missing=0;for(let i=0;i<rows.length;i++){const c=rows[i];if(i)doc.addPage();doc.setFillColor(18,23,20);doc.rect(0,0,210,25,'F');doc.setTextColor(181,240,58);doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text('Q SERVICE | BOORKERNRAPPORT',15,15);doc.setTextColor(20,25,22);doc.setFontSize(16);doc.text(doc.splitTextToSize(cleanText(p.naam).slice(0,140),180),15,35);doc.setFontSize(11);doc.setFont('helvetica','normal');const lines=['Rapportkern '+String(i+1).padStart(3,'0')+' / '+rows.length,'Kernnummer: '+(c.number??'onbekend')+' | Opdracht: '+(c.order||'losse kern')+(c.zone?' | Werkzone '+c.zone:''),'Materiaal: '+(c.material||'onbekend'),'Datum: '+(c.tijd?fmt(c.tijd):'onbekend')+' | Uitvoerder: '+(c.doorNaam||names[c.door]||'onbekend'),'GPS: '+(vgLocation(c)?c.lat+', '+c.lng:'niet geregistreerd'),...((c.material==='Greppel'?brLayers(c.material):[c.material]).filter(Boolean).map(m=>m+': '+(c.thickness?.[m]!=null?c.thickness[m]+' cm':'niet gemeten'))),'Opmerking: '+(c.nota||'-')];let y=51;for(const line of lines){const wrapped=doc.splitTextToSize(cleanText(line).slice(0,350),180);doc.text(wrapped,15,y);y+=wrapped.length*5+2}if(y>205){doc.addPage();doc.setFont('helvetica','bold');doc.text('Boorkern '+String(i+1).padStart(3,'0')+' - foto’s',15,22);y=35}y=Math.max(113,y+3);for(const [k,label,x] of [['foto','Foto boorkern',15],['foto2','Foto boorlocatie',108]]){doc.setFont('helvetica','bold');doc.text(label,x,y);try{if(!c[k])throw Error('missing');const src=await fotoData(c[k]),pr=doc.getImageProperties(src),scale=Math.min(87/pr.width,Math.max(20,265-y)/pr.height);doc.addImage(src,pr.fileType||'JPEG',x,y+5,pr.width*scale,pr.height*scale)}catch(e){missing++;doc.setFont('helvetica','normal');doc.text('Foto niet beschikbaar',x,y+10)}}doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text('Q Service | '+(i+1)+' / '+rows.length,15,285)}doc.save('boorkernrapport-'+String(p.naam||'project').replace(/[^a-z0-9_-]+/gi,'-')+(id?'-opdracht':'')+'.pdf');if(missing)toast('Rapport gemaakt; '+missing+' foto(s) niet beschikbaar')}catch(e){toast('Rapport maken mislukt')}finally{BR_REPORT_BUSY=false}}
+async function brReport(pid,id=null){const p=proj(pid);if(!p||BR_REPORT_BUSY||!isStaff())return;if(!window.jspdf)return toast('PDF-bibliotheek niet geladen');const rows=brReportRows(p,id);if(!rows.length)return toast('Nog geen boorkernen geregistreerd');BR_REPORT_BUSY=true;try{const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'});const names={};try{const ids=[...new Set(rows.map(c=>c.door).filter(Boolean))];if(ids.length&&AUTH.user){const ps=await AUTH.user.profiles(ids);ids.forEach(k=>names[k]=ps[k]?.name||'')}}catch(e){}const cleanText=s=>String(s??'').replace(/[^\x20-\x7e\xa0-\xff\n]/g,'-');let missing=0;for(let i=0;i<rows.length;i++){const c=rows[i];if(i)doc.addPage();doc.setFillColor(18,23,20);doc.rect(0,0,210,25,'F');doc.setTextColor(181,240,58);doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text('INFRALINK | BOORKERNRAPPORT',15,15);doc.setTextColor(20,25,22);doc.setFontSize(16);doc.text(doc.splitTextToSize(cleanText(p.naam).slice(0,140),180),15,35);doc.setFontSize(11);doc.setFont('helvetica','normal');const lines=['Rapportkern '+String(i+1).padStart(3,'0')+' / '+rows.length,'Kernnummer: '+(c.number??'onbekend')+' | Opdracht: '+(c.order||'losse kern')+(c.zone?' | Werkzone '+c.zone:''),'Materiaal: '+(c.material||'onbekend'),'Datum: '+(c.tijd?fmt(c.tijd):'onbekend')+' | Uitvoerder: '+(c.doorNaam||names[c.door]||'onbekend'),'GPS: '+(vgLocation(c)?c.lat+', '+c.lng:'niet geregistreerd'),...((c.material==='Greppel'?brLayers(c.material):[c.material]).filter(Boolean).map(m=>m+': '+(c.thickness?.[m]!=null?c.thickness[m]+' cm':'niet gemeten'))),'Opmerking: '+(c.nota||'-')];let y=51;for(const line of lines){const wrapped=doc.splitTextToSize(cleanText(line).slice(0,350),180);doc.text(wrapped,15,y);y+=wrapped.length*5+2}if(y>205){doc.addPage();doc.setFont('helvetica','bold');doc.text('Boorkern '+String(i+1).padStart(3,'0')+' - foto’s',15,22);y=35}y=Math.max(113,y+3);for(const [k,label,x] of [['foto','Foto boorkern',15],['foto2','Foto boorlocatie',108]]){doc.setFont('helvetica','bold');doc.text(label,x,y);try{if(!c[k])throw Error('missing');const src=await fotoData(c[k]),pr=doc.getImageProperties(src),scale=Math.min(87/pr.width,Math.max(20,265-y)/pr.height);doc.addImage(src,pr.fileType||'JPEG',x,y+5,pr.width*scale,pr.height*scale)}catch(e){missing++;doc.setFont('helvetica','normal');doc.text('Foto niet beschikbaar',x,y+10)}}doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text('InfraLink | '+(i+1)+' / '+rows.length,15,285)}doc.save('boorkernrapport-'+String(p.naam||'project').replace(/[^a-z0-9_-]+/gi,'-')+(id?'-opdracht':'')+'.pdf');if(missing)toast('Rapport gemaakt; '+missing+' foto(s) niet beschikbaar')}catch(e){toast('Rapport maken mislukt')}finally{BR_REPORT_BUSY=false}}
 
 
 /* QS 2.6 — ordered miscellaneous work zones. */
@@ -2252,8 +2253,8 @@ async function reportPdfGo(pid,sel){
   const t=x=>String(x??'').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,'-').replace(/[^\x20-\x7E\xA0-\xFF]/g,'');
   const col=c=>doc.setTextColor(...c);
   const font=(sz,b)=>{doc.setFont('helvetica',b?'bold':'normal');doc.setFontSize(sz)};
-  const head=()=>{doc.setFillColor(11,11,12);doc.rect(0,0,W,18,'F');doc.setDrawColor(...ACC);doc.setLineWidth(1.2);doc.roundedRect(M,4.5,9,9,2.2,2.2,'S');doc.line(M+4.5,9,M+8,12.6);
-    col(ACC);font(11,true);doc.text('Q SERVICE',M+13,11.2);col([255,255,255]);font(9);doc.text(t('Werfrapport · '+p.naam).slice(0,70),W-M,11.2,{align:'right'});col(INK);y=28};
+  const head=()=>{doc.setFillColor(11,11,12);doc.rect(0,0,W,18,'F');doc.setDrawColor(...ACC);doc.setLineWidth(1.2);doc.roundedRect(M,6.4,4.2,5.2,2,2,'S');doc.roundedRect(M+5,6.4,4.2,5.2,2,2,'S');doc.line(M+2.6,9,M+6.6,9);
+    col(ACC);font(11,true);doc.text('INFRALINK',M+13,11.2);col([255,255,255]);font(9);doc.text(t('Werfrapport · '+p.naam).slice(0,70),W-M,11.2,{align:'right'});col(INK);y=28};
   const need=h=>{if(y+h>BOT){doc.addPage();head();return true}return false};
   const wrap=(s,w)=>String(s??'').split('\n').flatMap(l=>doc.splitTextToSize(t(l),w));
   const txt=(s,x,yy,w,sz=9.5,b=false,c=INK)=>{font(sz,b);col(c);const ls=wrap(s,w);doc.text(ls,x,yy);return ls.length*sz*0.42};
@@ -2304,7 +2305,7 @@ async function reportPdfGo(pid,sel){
       C.forEach(c=>card(`Kern ${c.nr} - ${c.type||''}`,'',R([adr(c),fmt(c.tijd)+(who(c.door)?' door '+who(c.door):''),c.foto2?'Foto 1: kern - foto 2: locatie':'Foto van de locatie ontbreekt',c.nota?'Opmerking: '+c.nota:''],c),[c.foto,c.foto2].filter(Boolean)))});
     const O=(p.cores||[]).filter(c=>!c.bron);if(O.length){need(12);font(10.5,true);col(INK);doc.text('Boringen zonder boorsessie',M,y+2);y+=7;O.forEach(c=>card(`Kern ${c.nr} - ${c.type||''}`,'',R([adr(c),fmt(c.tijd),c.nota?'Opmerking: '+c.nota:''],c),[c.foto,c.foto2].filter(Boolean)))}}
   [['Foto’s signalisatie',f=>!f.soort],['Foto’s bij opdrachten',f=>f.soort==='opdracht'],['Afgewerkt werk',f=>f.soort==='afgewerkt']].forEach(([tl,fl])=>{const F=(p.fotos||[]).filter(fl);if(F.length){sec(tl);F.forEach((f,i)=>card(`Foto ${i+1}`,'',R([adr(f),fmt(f.tijd)+(who(f.door)?' door '+who(f.door):''),f.nota?'Commentaar: '+f.nota:''],f),[f.foto]))}});
-  const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setDrawColor(...LINE);doc.setLineWidth(.2);doc.line(M,286,W-M,286);font(7.8);col(MUT);doc.text(t('Q Service - Werfrapport '+p.naam).slice(0,80),M,290.5);doc.text(`Pagina ${i} van ${n}`,W-M,290.5,{align:'right'})}
+  const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setDrawColor(...LINE);doc.setLineWidth(.2);doc.line(M,286,W-M,286);font(7.8);col(MUT);doc.text(t('InfraLink - Werfrapport '+p.naam).slice(0,80),M,290.5);doc.text(`Pagina ${i} van ${n}`,W-M,290.5,{align:'right'})}
   const fn='Werfrapport-'+p.naam.replace(/[^\w\-]+/g,'_').slice(0,40)+'-'+todayISO()+'.pdf';
   pdfOut(doc.output('blob'),fn,'Rapport klaar')
 }
@@ -2334,7 +2335,7 @@ async function pshPdf(){if(!window.jspdf){toast('PDF-bibliotheek niet geladen. C
   const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),W=210,M=15,CW=W-2*M,BOT=282;let y=0;
   const t=x=>String(x??'').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,'-').replace(/[^\x20-\x7E\xA0-\xFF]/g,'');
   const font=(sz,b)=>{doc.setFont('helvetica',b?'bold':'normal');doc.setFontSize(sz)},col=c=>doc.setTextColor(...c);
-  const head=()=>{doc.setFillColor(11,11,12);doc.rect(0,0,W,18,'F');doc.setDrawColor(181,240,58);doc.setLineWidth(1.2);doc.roundedRect(M,4.5,9,9,2.2,2.2,'S');doc.line(M+4.5,9,M+8,12.6);col([181,240,58]);font(11,true);doc.text('Q SERVICE',M+13,11.2);col([255,255,255]);font(9);doc.text(t('Planning · '+PSH.w.disp),W-M,11.2,{align:'right'});y=28};
+  const head=()=>{doc.setFillColor(11,11,12);doc.rect(0,0,W,18,'F');doc.setDrawColor(181,240,58);doc.setLineWidth(1.2);doc.roundedRect(M,6.4,4.2,5.2,2,2,'S');doc.roundedRect(M+5,6.4,4.2,5.2,2,2,'S');doc.line(M+2.6,9,M+6.6,9);col([181,240,58]);font(11,true);doc.text('INFRALINK',M+13,11.2);col([255,255,255]);font(9);doc.text(t('Planning · '+PSH.w.disp),W-M,11.2,{align:'right'});y=28};
   const need=h=>{if(y+h>BOT){doc.addPage();head()}};
   head();col([20,24,22]);font(18,true);doc.text(t('Planning '+PSH.w.disp),M,y+4);y+=10;font(10);col([110,118,112]);doc.text(t(pshTitle()+' · gemaakt '+new Date().toLocaleString('nl-BE')),M,y);y+=8;
   pshGroups().forEach(g=>{need(16);doc.setFillColor(238,250,210);doc.roundedRect(M,y,CW,8,2,2,'F');col([20,24,22]);font(11,true);doc.text(t(g.d?new Date(g.d+'T12:00').toLocaleDateString('nl-BE',{weekday:'long',day:'numeric',month:'long'}):'Zonder datum'),M+3,y+5.5);y+=12;
@@ -2357,7 +2358,7 @@ function pdfDown(){const o=PDFOUT;if(!o)return;const a=document.createElement('a
 /* ============ WhatsApp ============ */
 function appLink(){try{return location.href.split('#')[0]}catch(e){return ''}}
 async function waShare(id,afterFinish){
-  const p=proj(id);if(!p)return;const ctel=p.doorTel||await telOf(p.door),cn=p.doorNaam||'de aanmaker';const txt=`Project "${p.naam}" ${p.status==='klaar'?'is klaar ('+fmtD(p.klaarOp||Date.now())+').':'is nog in uitvoering.'}\nBekijk het in de Q Service-app: ${appLink()}#project-${p.id}`;
+  const p=proj(id);if(!p)return;const ctel=p.doorTel||await telOf(p.door),cn=p.doorNaam||'de aanmaker';const txt=`Project "${p.naam}" ${p.status==='klaar'?'is klaar ('+fmtD(p.klaarOp||Date.now())+').':'is nog in uitvoering.'}\nBekijk het in de InfraLink-app: ${appLink()}#project-${p.id}`;
   const num=ctel||(S.settings.wa||'').replace(/[^\d]/g,'');
   const url=`https://wa.me/${num}?text=${encodeURIComponent(txt)}`;
   modal(`<h3 style="margin-top:0">${afterFinish?'Project afgewerkt 🎉':'WhatsApp-melding'}</h3><label style="margin-top:0">Bericht</label><textarea readonly style="min-height:110px">${esc(txt)}</textarea>${ctel?`<p class="mut">Naar <b>${esc(cn)}</b> (aanmaker van het project) · ${esc(fmtTel(ctel))}</p>`:num?'<p class="mut">De aanmaker heeft geen telefoonnummer. Het bericht gaat naar het nummer uit de instellingen.</p>':'<p class="mut">Geen telefoonnummer van de aanmaker bekend: je kiest in WhatsApp zelf de ontvanger.</p>'}<a class="btn wa big" style="margin-top:10px" target="_blank" rel="noopener" href="${url}">Verstuur via WhatsApp</a><button class="btn sec big" style="margin-top:8px" onclick="closeModal()">${afterFinish?'Overslaan':'Sluiten'}</button>`);
@@ -2486,7 +2487,7 @@ async function codeGo(){
   }catch(e){toast(e&&e.message==='anon'?'Inloggen is nog niet ingeschakeld (Supabase: anonymous sign-ins).':'Inloggen mislukt. Controleer je verbinding.');const b=$('#cb');if(b)b.disabled=false}
 }
 function vLogin(){
-  const logo=`<div class="lg"><div>${LOGO(120)}</div><div class="sv">SERVICE</div><div class="tag">Werfopvolging voor boren, voegwerk en signalisatie</div></div>`;
+  const logo=`<div class="lg"><div>${LOGO(120)}</div><div class="sv">INFRALINK</div><div class="tag">Werfopvolging voor boren, voegwerk en signalisatie</div></div>`;
   const st=AUTH.state;let b;
   if(st==='loading')b='<div class="card" style="text-align:center"><span class="mut">Aanmelden…</span></div>';
   else if(st==='offline')b=`<div class="card"><b>Verbinden mislukt</b><p class="mut">${AUTH.msg?esc(AUTH.msg):'Controleer je internetverbinding en probeer opnieuw.'}</p><button class="btn big" onclick="location.reload()">Opnieuw proberen</button></div>`;
@@ -2521,7 +2522,7 @@ async function backup(){
     for(const i of items){if(!vgGrouped(i))continue;i.qsZones=clean(i.qsZones);for(const q of i.qsZones){if(ovIs(q)&&q.plan){try{const response=await fetch(q.plan);if(!response.ok)throw Error('Plan niet beschikbaar');const ext=String(q.planNaam||'').split('.').pop().toLowerCase();const name=i.id+'-'+q.id+'-plan.'+(/^(pdf|jpg|jpeg|png)$/.test(ext)?ext:'bin');z.file('plannen/'+name,await response.blob());q.plan='plannen/'+name}catch(e){fail++}}for(const c of q.cores||[]){for(const k of ['foto','foto2']){if(!c[k])continue;n++;try{const response=await fetch(c[k]);if(!response.ok)throw Error('Foto niet beschikbaar');const name=i.id+'-'+q.id+'-'+c.id+'-'+k+'.jpg';dir.file(name,await response.blob());c[k]='fotos/'+name}catch(e){fail++}}}for(const k of ['photos','afterPhotos']){const list=q[k]||[];for(let j=0;j<list.length;j++){try{const response=await fetch(list[j]);if(!response.ok)throw Error('Foto niet beschikbaar');const name=i.id+'-'+q.id+'-'+k+'-'+j+'.jpg';dir.file(name,await response.blob());list[j]='fotos/'+name;n++}catch(e){fail++}}}}}
     z.file('gegevens.json',JSON.stringify({gemaakt:new Date().toISOString(),projecten:RAW.projects,items},null,1));
     say('Bestand maken…');const blob=await z.generateAsync({type:'blob'});
-    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='qservice-backup-'+todayISO()+'.zip';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),8000);
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='infralink-backup-'+todayISO()+'.zip';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),8000);
     say(`✅ Back-up gedownload (${RAW.projects.length} projecten, ${n-fail} foto’s${fail?`, ${fail} foto’s niet opgehaald`:''}).`)}
   catch(e){say('❌ Back-up mislukt: '+((e&&e.message)||'fout'))}
   if($('#bkb'))$('#bkb').disabled=false;

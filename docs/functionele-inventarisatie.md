@@ -1,4 +1,4 @@
-# Q Service — Functionele inventarisatie en acceptatieplan
+# InfraLink — Functionele inventarisatie en acceptatieplan
 
 Datum: 11 december 2026. Statische analyse van main (0f5fb5de81263fa26bec1bbc6ed840e1b19191e7). De ontwikkelbranch bevat inmiddels ook een interface-update (963da48cc6f31cfb5d706a999fca49014738df89). Alle acceptatietests staan nog open.
 

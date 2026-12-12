@@ -1,4 +1,4 @@
-// Q Service – enkel voor meldingen (geen caching).
+// InfraLink – enkel voor meldingen (geen caching).
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('notificationclick', e => {
