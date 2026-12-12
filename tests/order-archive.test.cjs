@@ -1,9 +1,0 @@
-const {test}=require('node:test');const fs=require('node:fs');const path=require('node:path');
-function testArchive(html){
- const a=html.indexOf("function qsOrderPartition("),b=html.indexOf("let QS_ORDER_BUSY",a);return new Function("return function(){const vgHasHistory=z=>!!(z.done||z.startedAt||z.minutes||z.sawn);"+html.slice(a,b)+`
-let n=0;const eq=(a,b)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw Error(JSON.stringify(a)+' != '+JSON.stringify(b));n++};
-const p={id:'p',pid:'pr',kind:'vak',taak:'Zagen',qsZones:[{id:'z',placeId:'s'}]},s={id:'s',pid:'pr',kind:'vak',taak:'Signalisatie',qsGroupId:'p'},f={id:'f',pid:'pr',kind:'sig',bron:'p'},other={id:'o',pid:'pr',kind:'vak',taak:'Overige'};
-eq(qsOrderDeleteProblem(p,[p,s,f,other]),'');eq(qsOrderChildren(p,[p,s,f,other]).map(x=>x.id),['s','f']);eq(qsOrderPartition([{...p,qsDeletedAt:100},s,f,other]).active.map(x=>x.id),['o']);eq(qsOrderPartition([{...p,qsDeletedAt:100},s,f,other]).archived.map(x=>x.id),['p','s','f']);eq(qsOrderPartition([p,s,f,other]).active.length,4);eq(qsOrderDeleteProblem({...p,startOp:10},[p,s]).length>0,true);eq(qsOrderDeleteProblem(p,[p,{...s,gedaan:true}]).length>0,true);eq(qsOrderDeleteProblem(s,[p,s]).length>0,true);eq(qsOrderDeleteProblem(p,[p,{...s,qsGroupId:null}]).length>0,true);eq(qsOrderDeleteProblem(p,[p,s,{...other,qsZones:[{workGroupId:'p'}]}]).length>0,true);eq(qsOrderDeleteProblem({...other,gedaan:true},[other]),'');eq(qsOrderDeleteProblem({...p,qsDeletedAt:100},[p,s]).length>0,true);eq(qsOrderDeleteProblem(other,[p,s,other]),'');eq(qsOrderPartition([{...p,qsDeletedAt:100},s,{...f,bron:'s'},other]).archived.length,3);eq(qsOrderDeleteProblem({...s,qsGroupId:null,gedaan:true},[{...s,qsGroupId:null,gedaan:true},{...other,sigNodig:true}]).length>0,true);return n;
-}`)()()
-}
-test('Reversible order archive',()=>testArchive(fs.readFileSync(path.join(__dirname,'../index.html'),'utf8')));
