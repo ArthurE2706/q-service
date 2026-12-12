@@ -1,0 +1,5 @@
+# 3.3.7 – Transport en Werfwerkzaamheden
+
+De bestaande stijl is behouden. Twee zelfstandige opdrachttypes met afzonderlijke actieknoppen. Transport: materiaal ophalen, materiaal leveren, machinetransport; twee verplichte adressen. Werfwerkzaamheden: herstellen, opbraak, reinigen, opruimen, voorbereiden, afwerken, overige werkzaamheden. De planning heeft een opdrachttypefilter. Geen nieuwe machineparkfunctionaliteit. Beide gebruiken bestaande planning, tijdregistratie, werkfiche en opvolging.
+
+**Verplicht:** maak een database-back-up en voer `supabase/il-transport-werf-3.3.7.sql` uit in Supabase SQL Editor. De migratie verwijdert oude Overige-opdrachten, uitsluitend gekoppelde signalisatie, afhankelijke itemrijen, concepten, kosten en historiek; gedeelde signalisatie blijft. Fysieke opslagbestanden worden niet verwijderd. De aparte kostensoort 'overige kosten' blijft behouden. Stel de nieuwe uurtarieven in indien gebruikt. SQL niet uitgevoerd of tegen live database getest vanuit deze chat. Browser en volledige regressietests nog niet uitgevoerd.
