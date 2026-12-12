@@ -99,7 +99,7 @@ function ilHoursValid(v){return Number.isInteger(Number(v))&&Number(v)>=1&&Numbe
 function ilHoursButtons(value,handler){return '<div class="il-hour-grid">'+[1,2,3,4,5,6,7,8].map(n=>'<button type="button" class="chip '+(Number(value)===n?'on':'')+'" aria-pressed="'+(Number(value)===n)+'" onclick="'+handler+'('+n+')">'+n+' u</button>').join('')+'</div>'}
 function ilHours(n){ilOrderSet('uren',n,true)}
 function addSheet(pid){ilOrderOpen(pid)}
-function ilOrderSet(k,value,rerender=false){if(!IL_ORDER||IL_ORDER_BUSY||rerender&&!ilOrderPreserve())return;const d=IL_ORDER;d[k]=value;if(k==='actie'&&!ilMachineTransport(d)){d.ilTransportMachineId='';d.ilTransportMachineLabel=''}if(k==='actie'&&ilMachineTransport(d)){d.ilMachineId='';ilFleetEnsure()}if(k==='direct'&&!value)d.assignee='';if(rerender)ilOrderRender();if(k==='direct'&&value)ilOrderRefreshPeople();}
+function ilOrderSet(k,value,rerender=false){if(!IL_ORDER||IL_ORDER_BUSY||rerender&&!ilOrderPreserve())return;const d=IL_ORDER;d[k]=value;if(k==='actie'&&!ilMachineTransport(d)){d.ilTransportMachineId='';d.ilTransportMachineLabel=''}if(k==='actie'&&ilMachineTransport(d)){d.ilMachineId='';ilFleetEnsure()}if(k==='direct'&&!value){d.assignee='';d.crew=[];}if(rerender)ilOrderRender();if(k==='direct'&&value)ilOrderRefreshPeople();}
 function ilOrderType(t){const d=IL_ORDER;if(!d||d.edit||IL_ORDER_BUSY||!ilOrderPreserve())return;d.taak=t;d.ilTransportMachineId='';d.ilTransportMachineLabel='';d.zaagType=t==='Voegvullen'?'':'normaal';d.actie=t==='Signalisatie'?'plaatsen':'';d.gemarkeerd=null;d.ilPlaceId='';d.ilSignalFor='';d.ilRemoveId='';d.needPlace=false;d.needRemove=false;d.signalDraft={};d.ilDepth='';d.ilDiameter='';ilOrderRender()}
 function ilOrderMat(m){const d=IL_ORDER;if(!d||IL_ORDER_BUSY)return;d.ilMaterials=d.ilMaterials.includes(m)?d.ilMaterials.filter(x=>x!==m):[...d.ilMaterials,m];ilOrderRender()}
 function ilOrderInput(k,label,type='text',extra=''){const d=IL_ORDER;return '<label>'+label+'</label><input type="'+type+'" value="'+esc(d[k]??'')+'" oninput="ilOrderSet(\''+k+'\',this.value)" '+extra+'>'}
@@ -117,11 +117,34 @@ function ilOrderPeople(d=IL_ORDER){
  }
  return out.sort((a,b)=>a.name.localeCompare(b.name,'nl')||a.id.localeCompare(b.id));
 }
+function ilCrewMap(v){return v?.ilCrew&&typeof v.ilCrew==='object'&&!Array.isArray(v.ilCrew)?v.ilCrew:{}}
+function ilCrewIds(v){return Object.keys(ilCrewMap(v))}
+function ilAssignedTo(v,id){return !!id&&(v?.genomen===id||Object.hasOwn(ilCrewMap(v),id))}
+function ilAssignedAny(v,ids){return ids.some(id=>ilAssignedTo(v,id))}
+function ilCrewTime(v,id){return v?.ilCrewTimes?.[id]||{}}
+function ilCrewActive(v){return Object.entries(v?.ilCrewTimes||{}).filter(([,t])=>!!t?.start).map(([id,t])=>({id,name:ilCrewMap(v)[id]||t.name||id}))}
+function ilCrewNames(v){return [v?.genomenNaam,...Object.values(ilCrewMap(v))].filter(Boolean).join(' · ')}
+function ilCrewChecks(people,selected,lead,handler,day,skip=[]){
+ return '<label>Mede-uitvoerders (optioneel)</label>'+people.filter(g=>g.id!==lead).map(g=>'<label class="row"><input type="checkbox" '+(selected.includes(g.id)?'checked':'')+' onchange="'+handler+'('+esc(ilArg(g.id))+',this.checked)"><span class="col">'+esc(g.name)+' <small class="mut">'+hourText(dagItems([g.id],g.name,day,skip).reduce((a,i)=>a+urenVan(i),0))+'/'+opsCapacityFor([g.id],day)+' u</small></span></label>').join('');
+}
+function ilDirectCrewPick(id,on){const d=IL_ORDER;if(!d||IL_ORDER_BUSY)return;d.crew=[...new Set([...(d.crew||[]).filter(x=>x!==id),...(on&&id!==d.assignee?[id]:[])])];ilOrderPeopleUpdate()}
+function ilDirectLeadPick(id){const d=IL_ORDER;if(!d||IL_ORDER_BUSY)return;d.assignee=id;d.crew=(d.crew||[]).filter(x=>x!==id);ilOrderPeopleUpdate()}
+function ilCrewControls(v){
+ const own=ilCrewTime(v,AUTH.id),active=ilCrewActive(v),staff=isStaff(),member=ilCrewIds(v).includes(AUTH.id),arg=ilArg(v.id),locked=v.gedaan||proj(v.pid)?.status!=='open'||opsPaused(v)||sigWacht(v);
+ const entries=Object.entries(ilCrewMap(v)).map(([id,name])=>{const t=ilCrewTime(v,id);return '<div class="row"><span class="col">'+esc(name)+' · '+esc(fmtDuur((Number(t.minutes)||0)+(t.start?Math.max(0,Math.round((Date.now()-t.start)/60000)):0)))+(t.start?' · actief':'')+'</span>'+(staff&&t.start?'<button class="btn sec sm" onclick="ilCrewAct('+arg+',\'stop\','+ilArg(id)+')">Timer stoppen</button>':'')+'</div>'}).join('');
+ return ilCrewIds(v).length?'<div class="card"><b>Uitvoeringsteam</b><div class="mut">Hoofduitvoerder: '+esc(v.genomenNaam||'Niet ingesteld')+'</div>'+entries+(member&&!v.gedaan?'<button class="btn '+(own.start?'sec':'ok')+' big" '+(!own.start&&locked?'disabled':'')+' onclick="ilCrewAct('+arg+',\''+(own.start?'stop':'start')+'\')">'+(own.start?'Mijn werk stoppen':'Mijn werktimer starten')+'</button>':'')+(active.length?'<p class="mut">Actieve mede-uitvoerders: '+esc(active.map(x=>x.name).join(', '))+'</p>':'')+'</div>':'';
+}
+let IL_CREW_BUSY=false;
+async function ilCrewAct(id,action,member=null,note=null){
+ if(IL_CREW_BUSY)return;IL_CREW_BUSY=true;
+ try{const {data,error}=await SB.rpc('il_crew_action',{p_id:id,p_action:action,p_member:member,p_note:note});if(error||!data)throw error||Error('Niet bevestigd');toast(action==='start'?'Eigen werktimer gestart':action==='stop'?'Eigen werktijd bewaard':'Notitie toegevoegd');closeModal();}
+ catch(e){toast(String(e?.message||'Niet bevestigd').slice(0,180))}finally{IL_CREW_BUSY=false}
+}
 function ilOrderPeopleMarkup(d){
  const people=ilOrderPeople(d),selected=people.find(g=>g.id===d.assignee);
- return '<label for="il-direct-person">Kies uitvoerder *</label><select id="il-direct-person" aria-label="Kies uitvoerder" onchange="ilOrderSet(\'assignee\',this.value);ilOrderPeopleUpdate()"><option value="">Selecteer een uitvoerder</option>'+people.map(g=>'<option value="'+esc(g.id)+'" '+(d.assignee===g.id?'selected':'')+'>'+esc(g.name)+' · '+hourText(dagItems([g.id],g.name,d.day,[]).reduce((a,i)=>a+urenVan(i),0))+'/'+opsCapacityFor([g.id],d.day)+' u</option>').join('')+'</select>'+
+ return '<label for="il-direct-person">Hoofduitvoerder *</label><select id="il-direct-person" aria-label="Kies hoofduitvoerder" onchange="ilDirectLeadPick(this.value)"><option value="">Selecteer een uitvoerder</option>'+people.map(g=>'<option value="'+esc(g.id)+'" '+(d.assignee===g.id?'selected':'')+'>'+esc(g.name)+' · '+hourText(dagItems([g.id],g.name,d.day,[]).reduce((a,i)=>a+urenVan(i),0))+'/'+opsCapacityFor([g.id],d.day)+' u</option>').join('')+'</select>'+
  (d.directPeopleLoading?'<p class="mut" role="status">Uitvoerders laden…</p>':d.directPeopleError?'<p class="mut" role="alert">Personeelslijst niet bevestigd. Probeer opnieuw.</p>':!people.length?'<p class="mut">Geen beschikbare uitvoerders gevonden. Controleer de gebruikersrollen of vernieuw de lijst.</p>':'')+
- (selected?'<div class="mut">Geselecteerd: '+esc(selected.name)+'</div>':'');
+ (selected?'<div class="mut">Hoofduitvoerder: '+esc(selected.name)+'</div>'+ilCrewChecks(people,d.crew||[],d.assignee,'ilDirectCrewPick',d.day):'');
 }
 function ilOrderPeopleUpdate(){
  const d=IL_ORDER,el=document.getElementById('il-direct-people');
@@ -203,7 +226,7 @@ async function ilOrderRefreshPeople(){
   if(error||!Array.isArray(data))throw error||Error('Personeelslijst ontbreekt');
   if(IL_ORDER!==d||d.owner!==AUTH.id)return;
   d.directPeople=data;
-  if(d.assignee&&!ilOrderPeople(d).some(g=>g.id===d.assignee))d.assignee='';
+  if(d.assignee&&!ilOrderPeople(d).some(g=>g.id===d.assignee))d.assignee='';d.crew=(d.crew||[]).filter(id=>id!==d.assignee&&ilOrderPeople(d).some(g=>g.id===id));
  }catch(e){if(IL_ORDER===d)d.directPeopleError=true}
  finally{if(IL_ORDER===d){d.directPeopleLoading=false;ilOrderPeopleUpdate()}}
 }
@@ -240,7 +263,7 @@ async function ilOrderSave(next){
  IL_ORDER_BUSY=true;try{
  const btn=$('#ilordersave');if(btn)btn.disabled=true;
  for(let i=0;i<d.photos.length;i++)if(String(d.photos[i]).startsWith('data:'))d.photos[i]=await uploadFoto(d.photos[i]);
- const now=Date.now(),data=ilOrderData(d,now,AUTH.id,myName());d.pending={data,signals:ilSignalRows(d,now,AUTH.id,myName(),NOFOTO),next:!!next};
+ const now=Date.now(),data=ilOrderData(d,now,AUTH.id,myName());if(d.direct&&(d.crew||[]).length){const people=ilOrderPeople(d);if(d.crew.some(id=>id===d.assignee||!people.some(p=>p.id===id)))throw Error('Ongeldig uitvoeringsteam');data.ilCrew=Object.fromEntries(d.crew.map(id=>[id,people.find(p=>p.id===id).name]));}d.pending={data,signals:ilSignalRows(d,now,AUTH.id,myName(),NOFOTO),next:!!next};
  }catch(e){toast('Foto-upload niet bevestigd. Probeer opnieuw.');ilOrderRender();return}finally{IL_ORDER_BUSY=false}
  return ilOrderCommit(d);
 }
@@ -319,7 +342,7 @@ function sgStep(prefix,i,d){const el=document.getElementById('sgqty-'+prefix+'-'
 function sgRead(prefix){const m=[];for(let i=0;i<SG_CATALOG.length;i++){const el=document.getElementById('sgqty-'+prefix+'-'+i);if(!el)continue;const n=Number(el.value);if(!Number.isInteger(n)||n<0||n>9999)throw Error('Gebruik hele aantallen tussen 0 en 9999');if(n)m.push({id:SG_CATALOG[i].id,qty:n})}return m}
 async function brReport(pid,id=null){const p=proj(pid);if(!p||BR_REPORT_BUSY||!isStaff())return;if(!window.jspdf)return toast('PDF-bibliotheek niet geladen');const rows=brReportRows(p,id);if(!rows.length)return toast('Nog geen boorkernen geregistreerd');BR_REPORT_BUSY=true;try{const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'});const names={};try{const ids=[...new Set(rows.map(c=>c.door).filter(Boolean))];if(ids.length&&AUTH.user){const ps=await AUTH.user.profiles(ids);ids.forEach(k=>names[k]=ps[k]?.name||'')}}catch(e){}const cleanText=s=>String(s??'').replace(/[^\x20-\x7e\xa0-\xff\n]/g,'-');let missing=0;for(let i=0;i<rows.length;i++){const c=rows[i];if(i)doc.addPage();doc.setFillColor(18,23,20);doc.rect(0,0,210,25,'F');doc.setTextColor(163,214,92);doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text('INFRALINK | BOORKERNRAPPORT',15,15);doc.setTextColor(20,25,22);doc.setFontSize(16);doc.text(doc.splitTextToSize(cleanText(p.naam).slice(0,140),180),15,35);doc.setFontSize(11);doc.setFont('helvetica','normal');const lines=['Rapportkern '+String(i+1).padStart(3,'0')+' / '+rows.length,'Kernnummer: '+(c.number??'onbekend')+' | Opdracht: '+(c.order||'losse kern'),'Materiaal: '+(c.material||'onbekend'),'Datum: '+(c.tijd?fmt(c.tijd):'onbekend')+' | Uitvoerder: '+(c.doorNaam||names[c.door]||'onbekend'),'GPS: '+(ilLocation(c)?c.lat+', '+c.lng:'niet geregistreerd'),...((c.material==='Greppel'?brLayers(c.material):[c.material]).filter(Boolean).map(m=>m+': '+(c.thickness?.[m]!=null?c.thickness[m]+' cm':'niet gemeten'))),'Opmerking: '+(c.nota||'-')];let y=51;for(const line of lines){const wrapped=doc.splitTextToSize(cleanText(line).slice(0,350),180);doc.text(wrapped,15,y);y+=wrapped.length*5+2}if(y>205){doc.addPage();doc.setFont('helvetica','bold');doc.text('Boorkern '+String(i+1).padStart(3,'0')+' - foto’s',15,22);y=35}y=Math.max(113,y+3);for(const [k,label,x] of [['foto','Foto boorkern',15],['foto2','Foto boorlocatie',108]]){doc.setFont('helvetica','bold');doc.text(label,x,y);try{if(!c[k])throw Error('missing');const src=await fotoData(c[k]),pr=doc.getImageProperties(src),scale=Math.min(87/pr.width,Math.max(20,265-y)/pr.height);doc.addImage(src,pr.fileType||'JPEG',x,y+5,pr.width*scale,pr.height*scale)}catch(e){missing++;doc.setFont('helvetica','normal');doc.text('Foto niet beschikbaar',x,y+10)}}doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text('InfraLink | '+(i+1)+' / '+rows.length,15,285)}doc.save('boorkernrapport-'+String(p.naam||'project').replace(/[^a-z0-9_-]+/gi,'-')+(id?'-opdracht':'')+'.pdf');if(missing)toast('Rapport gemaakt; '+missing+' foto(s) niet beschikbaar')}catch(e){toast('Rapport maken mislukt')}finally{BR_REPORT_BUSY=false}}
 async function ilCheckTimer(id){
- if(RAW.items.some(v=>v.id!==id&&!v.gedaan&&v.startOp&&!v.eindOp&&(v.startDoor===AUTH.id||v.genomen===AUTH.id)))throw Error('Er loopt al een andere werktimer');
+ if(RAW.items.some(v=>v.id!==id&&!v.gedaan&&((v.startOp&&!v.eindOp&&(v.startDoor===AUTH.id||v.genomen===AUTH.id))||ilCrewTime(v,AUTH.id).start)))throw Error('Er loopt al een andere werktimer');
  let last=null;for(;;){let q=SB.from('items').select('id,data').eq('data->>startDoor',AUTH.id).order('id',{ascending:true}).limit(100);if(last)q=q.gt('id',last);const {data,error}=await q;if(error||!Array.isArray(data))throw error||Error('Timercontrole mislukt');if(data.some(r=>r.id!==id&&!r.data.gedaan&&r.data.startOp&&!r.data.eindOp))throw Error('Er loopt al een andere werktimer');if(data.length<100)break;last=data[data.length-1].id}
 }
 
