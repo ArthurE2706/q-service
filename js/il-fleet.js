@@ -41,7 +41,7 @@ function ilFleetState(){
  if(IL_FLEET.owner!==owner)IL_FLEET={owner,status:'idle',data:null,err:'',busy:false};
  return IL_FLEET;
 }
-function ilFleetRelevant(){return ['fleet','dash','action','calc'].includes(V.tab)||V.tab==='project'&&V.psection==='fleet'}
+function ilFleetRelevant(){return ['fleet','dash','action','calc','planning'].includes(V.tab)||V.tab==='project'&&V.psection==='fleet'}
 async function ilFleetRefresh(){
  const s=ilFleetState();if(!s.owner||s.status==='loading'||!SB)return false;
  s.status='loading';s.err='';

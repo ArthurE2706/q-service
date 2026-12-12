@@ -71,7 +71,7 @@ window.QSDB = {
           const next={...row.data,...patch};
           const before=cache[t].get(id);
           let guard=SB.from(t).update({data:next,updated_at:new Date().toISOString()}).eq('id',id).eq('updated_at',row.updated_at);
-          guard=Number.isInteger(row.data.qsZoneRev)?guard.eq('data->>qsZoneRev',String(row.data.qsZoneRev)):guard.eq('data',JSON.stringify(row.data));
+          guard=Number.isInteger(row.data.ilOrderRev)?guard.eq('data->>ilOrderRev',String(row.data.ilOrderRev)):guard.eq('data',JSON.stringify(row.data));
           const {data:written,error:writeError}=await guard.select('id,data');
           if(writeError)throw writeError;
           if(!written||written.length!==1)throw Error('Opdracht intussen gewijzigd; vernieuw het scherm');

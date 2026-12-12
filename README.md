@@ -1,6 +1,6 @@
 # InfraLink – werfopvolging
 
-Versie 3.2.1: [vereenvoudigd opdrachtbeheer](docs/release-3.2.1.md). Versie 3.2: [Machinepark & interne verhuur](docs/release-3.2.md), [actiecentrum](docs/release-3.1.md) en [interface](docs/release-3.0.md).
+Versie 3.3: [Opdrachtbeheer & Planning Pro](docs/release-3.3.md). **Upgrade bestaande installatie:** [één SQL-migratie](supabase/infralink-3.3.sql) na volledige database- en Storage-back-up. Zie ook [Machinepark](docs/release-3.2.md), [actiecentrum](docs/release-3.1.md) en [interface](docs/release-3.0.md).
 
 Website voor InfraLink: de betonploeg vraagt een voegvulling aan met een foto (locatie automatisch), de uitvoerder
 ziet de opdrachten met Google Maps-link, combineert ze tot een route vanuit het depot in Ophasselt en maakt rapporten.
@@ -80,8 +80,10 @@ Voer `supabase/logboek.sql` uit. De database houdt zelf bij wie wanneer een proj
 Voer `supabase/whatsapp.sql` uit. Elke ontvanger activeert eenmalig CallMeBot (https://www.callmebot.com) voor zijn eigen nummer en krijgt een persoonlijke apikey. Voeg daarna per persoon een rij toe aan `notify_whatsapp` (zie onderaan het script) en test met `select public.test_whatsapp();`. De apikeys staan enkel in de database, nooit in de code of in de app.
 
 ## Rollen (één app, drie inlogcodes)
-Voer `supabase/rollen.sql` uit ALS LAATSTE (en opnieuw na elk ander script). De beheerder stelt de codes in onder Beheer, Toegangscodes.
+Historische installatie-instructie: voer `supabase/rollen.sql` uitsluitend uit bij de oorspronkelijke basisinstallatie, vóór de nieuwere migraties. Bij een bestaande InfraLink-installatie gebruik je de upgrade hierboven; herhaal geen oude rollen- of reset-scripts. De beheerder stelt de codes in onder Beheer, Toegangscodes.
 - **Beheerder**: alles, plus inlogcodes, rollen en instellingen.
 - **Werfleider**: alles zien, projecten en aanvragen aanmaken, bewerken en verwijderen.
 - **Uitvoerder**: opdrachten en route zien, afvinken, foto's van signalisatie en afgewerkt werk toevoegen in projecten. Geen projecten of aanvragen aanmaken, niets verwijderen.
 De oude betonploeg-code wordt werfleider.
+
+Vorige tussenrelease: [3.2.1](docs/release-3.2.1.md).
