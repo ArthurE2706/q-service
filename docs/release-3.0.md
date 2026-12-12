@@ -1,0 +1,8 @@
+# InfraLink 3.0 — UI/UX redesign
+
+- Lichtgrijs canvas, witte kaarten, antracietblauwe navigatie, gedempt limegroen, vlakke knoppen, consistente statuskleuren en minder visuele effecten.
+- Zijmenu op desktop (vanaf 1200 px), ondermenu op smartphone (tot 759 px), bestaande horizontale navigatie op tablet. Bestaande rechten en tabs blijven behouden. Management start voortaan op Dashboard; werfleider op Projecten; uitvoerder en zelfstandige op Agenda.
+- Management/werfleider: lokaal zoeken in bestaande project- en opdrachtgegevens, met directe toegang tot dossier. Werfleider krijgt project-KPI's in de huidige filterscope. Dashboard toont voortgang van maximaal acht actieve projecten op basis van werkelijke taken. Uitvoerder ziet eerste geplande opdracht uit bestaande volgorde, daarna overige opdrachten en afgewerkt werk. Achterstallige opdrachten blijven eerst zichtbaar.
+- Planning, werkzones, uitvoeringsacties en databasekoppelingen blijven behouden; datum vandaag is niet langer rood tenzij andere waarschuwing van toepassing. Geen SQL-migratie nodig voor deze release. De eerdere 2.7-migratie blijft vereist voor conceptplanning.
+- Geen donkere modus in deze release (hardcoded legacy kleuren vereisen verdere contrastcontrole); geen nieuw meldingencentrum. Bestaande meldingen blijven functioneren.
+- Inline JavaScript geparseerd, vier gerichte zoekchecks met testgegevens, integratie van de stylesheet en manifest gecontroleerd. Geen live database- of fysieke browser/toesteltest uitgevoerd. Controleer responsieve navigatie, formulieren, kaarten, planning en drie rollen na deployment.

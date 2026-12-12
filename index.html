@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>InfraLink – Werfopvolging</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b0b0c">
+<meta name="theme-color" content="#151D28">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <style>
@@ -342,6 +342,7 @@ input[type=text],input[type=password],input[type=search],input[type=date],textar
 @media(max-width:480px){.qs-task-card.card{padding:12px}.qs-task-card .plan-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.qs-task-card .acts .btn{white-space:normal}}
 
 .sg-catalog{margin:12px 0;border:1px solid var(--line);border-radius:12px;padding:10px}.sg-catalog summary{font-weight:700;cursor:pointer;padding:6px}.sg-list{max-height:420px;overflow:auto;overscroll-behavior:contain}.sg-row{display:flex;align-items:center;gap:7px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}.sg-row[hidden]{display:none!important}.sg-row input{width:53px;padding:6px;text-align:center;flex:none}.sg-img{width:38px;height:40px;object-fit:contain;flex:none}.sg-arrow,.sg-detour,.sg-speed,.sg-code{width:38px;min-width:38px;min-height:32px;display:inline-flex;align-items:center;justify-content:center;font-weight:750;font-size:12px;text-align:center}.sg-arrow{background:#08619c;color:#fff;border-radius:50%;height:38px;font-size:27px}.sg-detour{background:#f8a52a;color:#111;font-size:25px;border:1px solid #222;border-radius:4px}.sg-speed{border:4px solid #d40020;border-radius:50%;height:38px;background:white;font-size:15px;color:#111}.sg-code{border:1px solid var(--line);border-radius:5px;color:var(--mut);overflow-wrap:anywhere}.sg-selected{padding:10px;background:#f7f8f6;border-radius:10px;margin:10px 0}.sg-selected .sg-row:last-child{border:0}</style>
+<link rel="stylesheet" href="css/infralink.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.svg">
 <meta name="apple-mobile-web-app-title" content="InfraLink">
@@ -355,13 +356,13 @@ input[type=text],input[type=password],input[type=search],input[type=date],textar
 <div id="top">
   <div class="hwrap">
     <a class="brand" id="brand" onclick="goHome()"></a>
-    <nav id="nav"></nav>
-    <div class="hright"><button class="hbtn" id="refr" aria-label="Vernieuwen" onclick="hardRefresh()">↻</button><button class="hbtn" id="gear" aria-label="Instellingen">⚙︎ Instellingen</button></div>
+    <nav id="nav" aria-label="Hoofdnavigatie"></nav>
+    <div class="hright"><button class="hbtn il-search" id="ilsearch" type="button" aria-label="Zoek projecten en opdrachten" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg><span>Zoeken</span></button><button class="hbtn" id="refr" aria-label="Vernieuwen" onclick="hardRefresh()">↻</button><button class="hbtn" id="gear" aria-label="Instellingen">⚙︎ Instellingen</button></div>
   </div>
 </div>
 <div class="pagehead" id="pagehead"><button class="hbtn light" id="back" style="display:none">‹ Terug</button><h1 id="title"></h1></div>
 <main id="main"></main>
-<footer>© InfraLink · Werfopvolging · 2.1</footer>
+<footer>© InfraLink · Werfopvolging · 3.0</footer>
 <input type="file" id="cam" accept="image/*" capture="environment" hidden>
 <input type="file" id="pick" accept="image/*" multiple hidden>
 <input type="file" id="planf" accept="image/*,application/pdf" hidden>
@@ -570,6 +571,7 @@ let V={tab:'todo',pid:null,ptab:'a',selT:{},route:null,back:false};
 function go(tab,pid=null){if(tab==='project'&&(V.tab!=='project'||V.pid!==pid)){V.psection='tasks';V.ptab='all'}V.tab=tab;V.pid=pid;if(pid)V.ptab=V.ptab||'a';render();scrollTo(0,0)}
 $('#back').onclick=()=>go('projects');
 $('#gear').onclick=()=>settings();
+$('#ilsearch').onclick=()=>ilSearch();
 const proj=id=>S.projects.find(p=>p.id===id);
 const sigWegItem=v=>({id:uid(),pid:v.pid,kind:'vak',foto:v.foto,taak:'Signalisatie',actie:'weghalen',nota:'Signalisatie weghalen',lat:v.lat,lng:v.lng,adres:v.adres||null,gedaan:false,zagen:false,spoed:!!v.spoed,tijd:v.tijd,aangevraagd:Date.now(),bron:v.id,door:AUTH.id,qsDesiredDate:v.qsDesiredDate||null,gepland:null});
 const allV=p=>[...(p.vakken||[]),...(p.zagen||[]),...(p.sigop||[]),...(p.boor||[]),...(p.overig||[])];
@@ -577,12 +579,12 @@ const openTasks=()=>S.projects.flatMap(p=>allV(p).filter(v=>!v.gedaan&&v.taak).m
 const doneP=()=>S.projects.filter(p=>p.status==='klaar');
 
 const SAW=`<svg width="1.25em" height="1.25em" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" stroke="currentColor" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="round" style="vertical-align:-0.18em" aria-hidden="true"><path d="M20.00 12.00 L22.48 12.71 L19.28 15.31 L19.21 15.47 L21.13 17.18 L17.13 18.14 L16.99 18.25 L17.98 20.63 L13.95 19.76 L13.78 19.80 L13.64 22.37 L10.40 19.84 L10.22 19.80 L8.98 22.06 L7.15 18.36 L7.01 18.25 L4.92 19.75 L4.87 15.63 L4.79 15.47 L2.25 15.91 L4.00 12.18 L4.00 12.00 L1.52 11.29 L4.72 8.69 L4.79 8.53 L2.87 6.82 L6.87 5.86 L7.01 5.75 L6.02 3.37 L10.05 4.24 L10.22 4.20 L10.36 1.63 L13.60 4.16 L13.78 4.20 L15.02 1.94 L16.85 5.64 L16.99 5.75 L19.08 4.25 L19.13 8.37 L19.21 8.53 L21.75 8.09 L20.00 11.82Z"/><circle cx="12" cy="12" r="2.2"/></svg>`;
-const LOGO=w=>`<svg width="${w}" height="${w}" viewBox="0 0 100 100" fill="none" stroke="#b5f03a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M45 30H35a20 20 0 0 0 0 40h10M55 30h10a20 20 0 0 1 0 40H55M35 50h30"/></svg>`;
+const LOGO=w=>`<svg width="${w}" height="${w}" viewBox="0 0 100 100" fill="none" stroke="#A3D65C" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M45 30H35a20 20 0 0 0 0 40h10M55 30h10a20 20 0 0 1 0 40H55M35 50h30"/></svg>`;
 const TITLES={calc:'Calculatie',klaar:'Afgewerkt',home:'Agenda',planning:'Planning',todo:'Opdrachten',projects:'Projecten',route:'Routeplanner',dash:'Dashboard',beheer:'Beheer',aanvraag:'Voegvulling aanvragen'};
 const TIPS={beheerder:'Je ziet alles. Onder Beheer wijzig je de inlogcodes en de rollen, onder Instellingen het startadres. Verwijderde projecten staan 30 dagen in de prullenbak.',werfleider:'Je ziet alles en maakt projecten en aanvragen aan. Onder Aanvragen vraag je voegvulling of signalisatie aan. Codes en instellingen zijn enkel voor management. Kosten en calculatie ziet enkel management.',uitvoerder:'Onder Agenda zie je je gepubliceerde planning. Onder Afgewerkt vind je je afgewerkte opdrachten per project: daar kan je nog notities en foto’s toevoegen.',zelfstandige:'Onder Agenda zie je je eigen planning. Bij het afronden vul je je gewerkte uren en je prijs in. Onder Afgewerkt kan je die nog aanpassen en notities en foto’s toevoegen.'};
 function tipCard(){const d=S.settings.tipsDone||{};if(!AUTH.role||d[AUTH.role]||V.tab==='project')return '';return `<div class="card" style="background:var(--or2)"><div class="row"><div class="col"><b>👋 Even uitleg</b><div class="mut" style="color:var(--ink)">${TIPS[AUTH.role]||''}</div></div><button class="btn sec sm" onclick="S.settings.tipsDone={...(S.settings.tipsDone||{}),['${AUTH.role}']:1};save();render()">Begrepen</button></div></div>`}
 addEventListener('online',()=>render());addEventListener('offline',()=>render());
-function goHome(){if(AUTH.state==='ok')go(isWerf()?'projects':isBeheer()?'planning':'home')}
+function goHome(){if(AUTH.state==='ok')go(isWerf()?'projects':isBeheer()?'dash':'home')}
 $('#brand').innerHTML=LOGO(34)+'<span>INFRALINK</span>';
 const isDesk=()=>window.matchMedia('(min-width:1200px)').matches;
 let DESK0=null;window.addEventListener('resize',()=>{const d=isDesk();if(DESK0!==null&&d!==DESK0){DESK0=d;render()}});
@@ -594,6 +596,7 @@ function render(){
   $('#top').style.display=login?'none':'';$('#pagehead').style.display=login?'none':'';
   if(login){$('#main').innerHTML=vLogin();fillNames();return}
   const B=isBeheer(),W=isWerf(),ST=B||W;
+  $('#ilsearch').hidden=!ST;
   $('#gear').textContent='⚙︎ Instellingen';$('#gear').setAttribute('aria-label','Instellingen');
   const PL=hasPlan();
   const okTabs0=B?['todo','projects','project','route','dash','beheer']:W?['todo','projects','project','route','dash']:['todo','projects','project','route'];
@@ -603,7 +606,8 @@ function render(){
   const n=openTasks().length,np=pendingN();
   const NAV=(B?[['todo','✅','Opdrachten',n],['projects','📁','Projecten'],['route','🧭','Route'],['dash','📊','Dashboard'],['beheer','🔑','Beheer',np]]:(W?[['todo','✅','Opdrachten',n],['projects','📁','Projecten'],['route','🧭','Route'],['dash','📊','Dashboard']]:[['todo','✅','Opdrachten',n],['projects','📁','Projecten'],['route','🧭','Route']]));if(PL&&!U0)NAV.splice(0,0,['planning','📅','Planning',myPlan(true).filter(x=>x.d&&x.d<=todayISO()&&!x.done).length]);if(B){const di=NAV.findIndex(x=>x[0]==='dash');NAV.splice(di<0?NAV.length:di+1,0,['calc','🧮','Calculatie'])}if(U0){const pi=NAV.findIndex(x=>x[0]==='projects');if(pi>=0)NAV.splice(pi,1)}if(U0)NAV.splice(0,1,['home','📊','Dashboard',myPlan(true).filter(x=>x.d&&x.d<=todayISO()&&!x.done).length||n]);
   if(U0)NAV.splice(0,NAV.length,['home','📅','Agenda',myPlan(true).filter(x=>x.d&&x.d<=todayISO()&&!x.done).length],['klaar','✅','Afgewerkt']);
-  $('#nav').innerHTML=NAV.map(([k,i,l,c])=>`<button class="${V.tab===k||(V.tab==='project'&&k==='projects')?'on':''}" onclick="go('${k}')"><span>${i}</span>${l}${c?`<i class="cnt">${c}</i>`:''}</button>`).join('');
+  if(B){const di=NAV.findIndex(x=>x[0]==='dash');if(di>=0)NAV.unshift(...NAV.splice(di,1))}
+  $('#nav').innerHTML=NAV.map(([k,i,l,c])=>{const active=V.tab===k||(V.tab==='project'&&k==='projects');return `<button class="${active?'on':''}" ${active?'aria-current="page"':''} onclick="go('${k}')"><span>${i}</span><span class="il-nav-label">${l}</span>${c?`<i class="cnt">${c}</i>`:''}</button>`}).join('');
   $('#back').style.display=V.tab==='project'?'':'none';
   {const nv=$('#nav');if(!nv.dataset.w){nv.dataset.w=1;nv.addEventListener('wheel',e=>{if(nv.scrollWidth>nv.clientWidth&&Math.abs(e.deltaY)>Math.abs(e.deltaX)){nv.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false})}const on=nv.querySelector('button.on');if(on&&nv.scrollWidth>nv.clientWidth){const l=on.offsetLeft-nv.offsetLeft,r=l+on.offsetWidth;if(l<nv.scrollLeft||r>nv.scrollLeft+nv.clientWidth)nv.scrollLeft=Math.max(0,l-40)}}
   const p=V.tab==='project'?proj(V.pid):null;
@@ -614,6 +618,29 @@ function render(){
   fillNames();fillMissingAdres();
 }
 
+/* InfraLink 3.0: local search of existing role-visible records, no new data requests. */
+function ilSearchMatches(projects,tasks,query){
+  const q=String(query||'').trim().toLowerCase();
+  if(!q)return {projects:[],tasks:[]};
+  const match=values=>values.some(v=>String(v||'').toLowerCase().includes(q));
+  return {projects:projects.filter(p=>match([p.naam,p.adres,p.qsRef])).slice(0,12),tasks:tasks.filter(({p,v})=>match([p.naam,v.taak,v.actie,v.adres,v.nota])).slice(0,16)};
+}
+function ilSearch(){
+  if(!isStaff())return;
+  modal('<h3 style="margin-top:0">Zoeken in InfraLink</h3><label for="ilquery">Project, adres of opdracht</label><input id="ilquery" type="search" autocomplete="off" placeholder="Typ om te zoeken"><div id="ilresults" class="il-results" aria-live="polite"></div><button class="btn sec big" style="margin-top:12px" onclick="closeModal()">Sluiten</button>');
+  const field=$('#ilquery'),out=$('#ilresults');
+  const update=()=>{
+    if(!isStaff())return;
+    if(!field.value.trim()){out.innerHTML='<div class="empty">Zoek in de beschikbare projecten en opdrachten.</div>';return}
+    const m=ilSearchMatches(S.projects,allTasks(),field.value);
+    out.innerHTML=(!m.projects.length&&!m.tasks.length)?'<div class="empty">Geen resultaten.</div>':
+      (m.projects.length?'<h2>Projecten</h2>'+m.projects.map(p=>'<button class="il-result" data-il-project="'+esc(p.id)+'"><b>'+esc(p.naam)+'</b><span>'+esc(p.adres||'Project')+'</span></button>').join(''):'')+
+      (m.tasks.length?'<h2>Opdrachten</h2>'+m.tasks.map(({p,v})=>'<button class="il-result" data-il-task="'+esc(v.id)+'"><b>'+esc(v.taak)+(v.actie?' · '+esc(v.actie):'')+'</b><span>'+esc(p.naam)+(v.adres?' · '+esc(v.adres):'')+'</span></button>').join(''):'');
+  };
+  out.onclick=e=>{if(!isStaff())return;const el=e.target.closest('button');if(!el)return;const pid=el.dataset.ilProject,tid=el.dataset.ilTask;if(pid&&proj(pid)){closeModal();openProject(pid)}else if(tid&&allTasks().some(x=>String(x.v.id)===tid)){closeModal();opsWorkDetail(tid)}};
+  field.oninput=update;update();field.focus();
+}
+
 /* ============ Betonploeg: voegvulling aanvragen ============ */
 let DRAFT=null;
 const VOEG=['Wegdek','Greppel','Zandcement','Asfalt (KWS)','Andere'];
@@ -621,8 +648,8 @@ const fmtDay=d=>new Date(d+'T12:00').toLocaleDateString('nl-BE',{weekday:'short'
 const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const taskBadges=v=>`${(v.zUren!=null||v.zPrijs!=null)&&(isBeheer()||(isZelf()&&isMijnGen(v)))?`<span class="badge rb-zelfstandige">Zelfstandige: ${zelfTxt(v)}</span> `:v.zUren!=null&&isWerf()?`<span class="badge rb-zelfstandige">Zelfstandige: ${String(v.zUren).replace('.',',')} u</span> `:''}${v.spoed?'<span class="badge r">🔥 Spoed</span> ':''}${v.uren?`<span class="badge n">⏱ ${v.uren} u</span> `:''}<span class="badge ${v.taak==='Signalisatie'?'ks':v.taak==='Boren'?'kb':v.taak==='Overige'?'ko':'kv'}">${esc(v.taak)}${(v.taak==='Signalisatie'||v.taak==='Overige')&&v.actie?' '+v.actie:''}</span>${v.materiaal&&MAT[v.materiaal]?` <span class="badge b">${MAT[v.materiaal]}</span>`:''}${v.taak==='Zagen'&&v.gemarkeerd!=null?` <span class="badge ${v.gemarkeerd?'g':'n'}">${v.gemarkeerd?'Gemarkeerd':'Niet gemarkeerd'}</span>`:''}${sigWacht(v)?' <span class="badge r">⏳ Wacht op werfsignalisatie</span>':''}${v.voeg?` <span class="badge b">${esc(v.voeg)}</span>`:''}${v.lengte?` <span class="badge b">${esc(v.lengte)} m</span>`:''}${v.gepland?' '+dayBadge(v):''}`;
 const dayDiff=d=>Math.round((new Date(d+'T12:00')-new Date(todayISO()+'T12:00'))/864e5);
-const dayCls=v=>{if(!v.gepland||v.gedaan)return '';const n=dayDiff(v.gepland);return n<=0?'d-rood':n<=2?'d-oranje':''};
-const dayBadge=v=>{const n=dayDiff(v.gepland),wens=v.kind==='vak'&&!v.genomen&&!v.gedaan,c=wens?'n':v.gedaan?'g':n<=0?'r':n<=2?'d-or':'g',dt=n===0&&!v.gedaan?'Vandaag':n===1&&!v.gedaan?'Morgen':fmtDay(v.gepland);return `<span class="badge ${c}">📅 ${wens?'Gewenst: '+dt.toLowerCase().replace(/^(ma|di|wo|do|vr|za|zo) /,'$1 ')+(n<0?' · te laat':'')+' · niet ingepland':dt+(n<0&&!v.gedaan?' · te laat':'')+(v.genomenNaam?' · '+esc(v.genomenNaam):'')}</span>`};
+const dayCls=v=>{if(!v.gepland||v.gedaan)return '';const n=dayDiff(v.gepland);return n<0?'d-rood':n<=2?'d-oranje':''};
+const dayBadge=v=>{const n=dayDiff(v.gepland),wens=v.kind==='vak'&&!v.genomen&&!v.gedaan,c=wens?'n':v.gedaan?'g':n<0?'r':n<=2?'d-or':'n',dt=n===0&&!v.gedaan?'Vandaag':n===1&&!v.gedaan?'Morgen':fmtDay(v.gepland);return `<span class="badge ${c}">📅 ${wens?'Gewenst: '+dt.toLowerCase().replace(/^(ma|di|wo|do|vr|za|zo) /,'$1 ')+(n<0?' · te laat':'')+' · niet ingepland':dt+(n<0&&!v.gedaan?' · te laat':'')+(v.genomenNaam?' · '+esc(v.genomenNaam):'')}</span>`};
 /* ---- Adressen (OpenStreetMap Nominatim): coördinaten <-> adres ---- */
 const GEO={cache:{},q:Promise.resolve(),tried:new Set()};
 const NOM='https://nominatim.openstreetmap.org';
@@ -871,7 +898,7 @@ function opsDashboard(){
   const tasks=S.projects.flatMap(projectWork),m=qsMetrics(S.projects,tasks,todayISO()),now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),1).getTime(),T=tarieven(),month=tasks.filter(v=>v.gedaan&&(v.klaarOp||v.eindOp||0)>=start),mins=month.reduce((a,v)=>a+(qsMinutes(v)??0),0),labor=month.reduce((a,v)=>a+(qsCosts(v,T,catOf(v)).labor??0),0);
   const weeks=Array.from({length:4},(_,j)=>{const a=now.getTime()-(28-j*7)*864e5,b=a+7*864e5;return {label:new Date(a).toLocaleDateString('nl-BE',{day:'numeric',month:'numeric'}),requested:tasks.filter(v=>(v.aangevraagd||v.tijd||0)>=a&&(v.aangevraagd||v.tijd||0)<b).length,done:tasks.filter(v=>v.gedaan&&(v.klaarOp||0)>=a&&(v.klaarOp||0)<b).length}});
   const mx=Math.max(1,...weeks.flatMap(w=>[w.requested,w.done])),breakdown=CATS.map(([k,label])=>({label,count:tasks.filter(v=>catOf(v)===k).length}));
-  return `<h2>Operationeel dashboard</h2><div class="qs-kpis">${[['Actieve projecten',m.projects],['Open opdrachten',m.open],['Uitvoeringsgraad',m.percent===null?'—':m.percent+'%'],['Niet toegewezen',m.unassigned],['Te laat',m.late],['Onderbroken',m.held],['Te controleren',m.review],['Deadline verstreken',m.deadline],['Uren afgerond deze maand',fmtDuur(mins)],...(isBeheer()?[['Arbeid afgerond deze maand',eur(labor)]]:[])].map(([l,v])=>`<div class="card"><span class="mut">${l}</span><b>${v}</b></div>`).join('')}</div><div class="card"><b>Activiteit afgelopen 28 dagen</b><div class="mut">Aangevraagd / momenteel uitgevoerd, op basis van beschikbare datums.</div>${weeks.map(w=>`<div class="qs-week"><span>${w.label}</span><div><div class="qs-bar"><i style="width:${w.requested/mx*100}%"></i></div><div class="qs-bar"><i class="qs-done" style="width:${w.done/mx*100}%"></i></div></div><b>${w.requested} / ${w.done}</b></div>`).join('')}</div><div class="card"><b>Verdeling werkzaamheden</b>${breakdown.map(x=>`<div class="row" style="margin-top:8px"><span class="col">${esc(x.label)}</span><b>${x.count}</b></div><div class="qs-bar"><i class="qs-done" style="width:${tasks.length?100*x.count/tasks.length:0}%"></i></div>`).join('')}</div>`;
+  return `<h2>Operationeel overzicht</h2><div class="qs-kpis">${[['Actieve projecten',m.projects],['Open opdrachten',m.open],['Uitvoeringsgraad',m.percent===null?'—':m.percent+'%'],['Niet toegewezen',m.unassigned],['Te laat',m.late],['Onderbroken',m.held],['Te controleren',m.review],['Deadline verstreken',m.deadline],['Uren afgerond deze maand',fmtDuur(mins)],...(isBeheer()?[['Arbeid afgerond deze maand',eur(labor)]]:[])].map(([l,v])=>`<div class="card il-kpi"><span class="mut">${l}</span><b>${v}</b></div>`).join('')}</div><div class="card"><b>Activiteit afgelopen 28 dagen</b><div class="mut">Aangevraagd / momenteel uitgevoerd, op basis van beschikbare datums.</div>${weeks.map(w=>`<div class="qs-week"><span>${w.label}</span><div><div class="qs-bar"><i style="width:${w.requested/mx*100}%"></i></div><div class="qs-bar"><i class="qs-done" style="width:${w.done/mx*100}%"></i></div></div><b>${w.requested} / ${w.done}</b></div>`).join('')}</div><div class="card"><b>Verdeling werkzaamheden</b>${breakdown.map(x=>`<div class="row" style="margin-top:8px"><span class="col">${esc(x.label)}</span><b>${x.count}</b></div><div class="qs-bar"><i class="qs-done" style="width:${tasks.length?100*x.count/tasks.length:0}%"></i></div>`).join('')}</div>`;
 }
 function opsCapacityFor(ids,day){return qsCapacity(RAW.items,ids,day)}
 function opsCapacityEdit(){
@@ -1166,7 +1193,7 @@ function vHome(){
   if(late.length)h+=`<div class="mut" style="margin:0 2px 6px;color:var(--rd);font-weight:700">Nog niet gedaan van vroeger</div>`+dayList(late,'hl',false);
   const open=day.filter(x=>!x.done),done=day.filter(x=>x.done);
   if(!day.length&&!late.length)h+=`<div class="empty" style="padding:18px 10px">Niets ingepland${d===t?' voor vandaag':''}.</div>`;
-  else{h+=dayList(open,'h'+d,false)+done.map(x=>planCard(x,null)).join('');
+  else{if(open.length){h+='<div class="il-next-label">Eerstvolgende geplande opdracht</div><div class="il-next">'+planCard(open[0],null)+'</div>';if(open.length>1)h+='<h2>Daarna</h2>'+dayList(open.slice(1),'h'+d,false)}if(done.length)h+='<h2>Afgewerkt</h2>'+done.map(x=>planCard(x,null)).join('');
     const stops=[...late,...open].map(x=>x.i).filter(i=>i.lat!=null);
     if(stops.length){const q=s=>s.adres||`${s.lat},${s.lng}`,last=stops[stops.length-1];h+=`<a class="btn big" style="margin-top:4px" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(q(last))}${stops.length>1?'&waypoints='+encodeURIComponent(stops.slice(0,-1).slice(0,9).map(q).join('|')):''}&travelmode=driving">🧭 Route in deze volgorde (${stops.length})</a>`}}
   if(hasPlan()&&!isUitv())h+=`<button class="btn sec big" style="margin-top:10px" onclick="planAdd()">＋ Zelf iets toevoegen</button>`;
@@ -1329,7 +1356,7 @@ function projList(){
 function setPF(f){V.pf=f;render()}
 function vProjects(){
   const PL=byUser(S.projects),n=PL.length,nk=PL.filter(p=>p.status==='klaar').length,f=V.pf||'open',u=puDef(),UO=userOpts();
-  return `${isUitv()?'':`<button class="btn big" onclick="newProject()">＋ Nieuw project</button>`}
+  return `${isWerf()?`<div class="stat il-project-kpis"><div><b>${n-nk}</b>Lopende projecten</div><div><b>${nk}</b>Afgewerkt</div><div><b>${PL.reduce((a,p)=>a+allV(p).filter(v=>v.taak&&!v.gedaan).length,0)}</b>Open opdrachten</div></div>`:''}${isUitv()?'':`<button class="btn big" onclick="newProject()">＋ Nieuw project</button>`}
   <input type="search" id="pq" placeholder="🔍 Zoek een project, straat of gemeente…" value="${esc(V.pq||'')}" style="margin-top:12px" oninput="V.pq=this.value;$('#plist').innerHTML=projList();fillNames()">
   <div class="row" style="margin-top:12px;align-items:center;gap:10px"><span class="mut" style="white-space:nowrap">Projecten van</span><select onchange="setPU(this.value)" style="flex:1;padding:10px 12px"><option value="mij" ${u==='mij'?'selected':''}>Mijzelf (${S.projects.filter(isMine).length})</option><option value="alle" ${u==='alle'?'selected':''}>Iedereen (${S.projects.length})</option>${UO.map(([k,o])=>`<option value="${esc(k)}" ${u===k?'selected':''}>${esc(o.n)} (${o.c})</option>`).join('')}</select></div>
   <div class="chips" style="margin-top:12px">${[['open','Lopend',n-nk],['klaar','Afgewerkt',nk],['alle','Alle',n],...(isStaff()?[['prullenbak','Prullenbak',S.trash.length]]:[])].map(([k,l,c])=>`<button class="chip ${f===k?'on':''}" onclick="setPF('${k}')">${l} (${c})</button>`).join('')}</div>
@@ -1615,7 +1642,7 @@ function brMeasure(id,zid,cid){const {v,z}=brCurrent({id,zid}),c=z?.cores?.find(
 function brReportRows(p,id=null){const orders=(p.boor||[]).filter(v=>!id||v.id===id);const rows=orders.flatMap(v=>(v.qsZones||[]).flatMap((z,i)=>(z.cores||[]).map(c=>({...c,zone:i+1,order:v.id,material:c.material,number:c.number}))));for(const c of p.cores||[]){if(id&&c.bron!==id)continue;rows.push({...c,order:c.bron||null,material:c.type,number:c.nr||null,legacy:true})}return rows.sort((a,b)=>(a.tijd||0)-(b.tijd||0)||String(a.id).localeCompare(String(b.id)))}
 function brReportButton(pid,id=null){return '<button class="btn sec sm" onclick="brReport('+vgArg(pid)+','+(id?vgArg(id):'null')+')">📄 Boorkernrapport PDF</button>'}
 let BR_REPORT_BUSY=false;
-async function brReport(pid,id=null){const p=proj(pid);if(!p||BR_REPORT_BUSY||!isStaff())return;if(!window.jspdf)return toast('PDF-bibliotheek niet geladen');const rows=brReportRows(p,id);if(!rows.length)return toast('Nog geen boorkernen geregistreerd');BR_REPORT_BUSY=true;try{const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'});const names={};try{const ids=[...new Set(rows.map(c=>c.door).filter(Boolean))];if(ids.length&&AUTH.user){const ps=await AUTH.user.profiles(ids);ids.forEach(k=>names[k]=ps[k]?.name||'')}}catch(e){}const cleanText=s=>String(s??'').replace(/[^\x20-\x7e\xa0-\xff\n]/g,'-');let missing=0;for(let i=0;i<rows.length;i++){const c=rows[i];if(i)doc.addPage();doc.setFillColor(18,23,20);doc.rect(0,0,210,25,'F');doc.setTextColor(181,240,58);doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text('INFRALINK | BOORKERNRAPPORT',15,15);doc.setTextColor(20,25,22);doc.setFontSize(16);doc.text(doc.splitTextToSize(cleanText(p.naam).slice(0,140),180),15,35);doc.setFontSize(11);doc.setFont('helvetica','normal');const lines=['Rapportkern '+String(i+1).padStart(3,'0')+' / '+rows.length,'Kernnummer: '+(c.number??'onbekend')+' | Opdracht: '+(c.order||'losse kern')+(c.zone?' | Werkzone '+c.zone:''),'Materiaal: '+(c.material||'onbekend'),'Datum: '+(c.tijd?fmt(c.tijd):'onbekend')+' | Uitvoerder: '+(c.doorNaam||names[c.door]||'onbekend'),'GPS: '+(vgLocation(c)?c.lat+', '+c.lng:'niet geregistreerd'),...((c.material==='Greppel'?brLayers(c.material):[c.material]).filter(Boolean).map(m=>m+': '+(c.thickness?.[m]!=null?c.thickness[m]+' cm':'niet gemeten'))),'Opmerking: '+(c.nota||'-')];let y=51;for(const line of lines){const wrapped=doc.splitTextToSize(cleanText(line).slice(0,350),180);doc.text(wrapped,15,y);y+=wrapped.length*5+2}if(y>205){doc.addPage();doc.setFont('helvetica','bold');doc.text('Boorkern '+String(i+1).padStart(3,'0')+' - foto’s',15,22);y=35}y=Math.max(113,y+3);for(const [k,label,x] of [['foto','Foto boorkern',15],['foto2','Foto boorlocatie',108]]){doc.setFont('helvetica','bold');doc.text(label,x,y);try{if(!c[k])throw Error('missing');const src=await fotoData(c[k]),pr=doc.getImageProperties(src),scale=Math.min(87/pr.width,Math.max(20,265-y)/pr.height);doc.addImage(src,pr.fileType||'JPEG',x,y+5,pr.width*scale,pr.height*scale)}catch(e){missing++;doc.setFont('helvetica','normal');doc.text('Foto niet beschikbaar',x,y+10)}}doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text('InfraLink | '+(i+1)+' / '+rows.length,15,285)}doc.save('boorkernrapport-'+String(p.naam||'project').replace(/[^a-z0-9_-]+/gi,'-')+(id?'-opdracht':'')+'.pdf');if(missing)toast('Rapport gemaakt; '+missing+' foto(s) niet beschikbaar')}catch(e){toast('Rapport maken mislukt')}finally{BR_REPORT_BUSY=false}}
+async function brReport(pid,id=null){const p=proj(pid);if(!p||BR_REPORT_BUSY||!isStaff())return;if(!window.jspdf)return toast('PDF-bibliotheek niet geladen');const rows=brReportRows(p,id);if(!rows.length)return toast('Nog geen boorkernen geregistreerd');BR_REPORT_BUSY=true;try{const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'});const names={};try{const ids=[...new Set(rows.map(c=>c.door).filter(Boolean))];if(ids.length&&AUTH.user){const ps=await AUTH.user.profiles(ids);ids.forEach(k=>names[k]=ps[k]?.name||'')}}catch(e){}const cleanText=s=>String(s??'').replace(/[^\x20-\x7e\xa0-\xff\n]/g,'-');let missing=0;for(let i=0;i<rows.length;i++){const c=rows[i];if(i)doc.addPage();doc.setFillColor(18,23,20);doc.rect(0,0,210,25,'F');doc.setTextColor(163,214,92);doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text('INFRALINK | BOORKERNRAPPORT',15,15);doc.setTextColor(20,25,22);doc.setFontSize(16);doc.text(doc.splitTextToSize(cleanText(p.naam).slice(0,140),180),15,35);doc.setFontSize(11);doc.setFont('helvetica','normal');const lines=['Rapportkern '+String(i+1).padStart(3,'0')+' / '+rows.length,'Kernnummer: '+(c.number??'onbekend')+' | Opdracht: '+(c.order||'losse kern')+(c.zone?' | Werkzone '+c.zone:''),'Materiaal: '+(c.material||'onbekend'),'Datum: '+(c.tijd?fmt(c.tijd):'onbekend')+' | Uitvoerder: '+(c.doorNaam||names[c.door]||'onbekend'),'GPS: '+(vgLocation(c)?c.lat+', '+c.lng:'niet geregistreerd'),...((c.material==='Greppel'?brLayers(c.material):[c.material]).filter(Boolean).map(m=>m+': '+(c.thickness?.[m]!=null?c.thickness[m]+' cm':'niet gemeten'))),'Opmerking: '+(c.nota||'-')];let y=51;for(const line of lines){const wrapped=doc.splitTextToSize(cleanText(line).slice(0,350),180);doc.text(wrapped,15,y);y+=wrapped.length*5+2}if(y>205){doc.addPage();doc.setFont('helvetica','bold');doc.text('Boorkern '+String(i+1).padStart(3,'0')+' - foto’s',15,22);y=35}y=Math.max(113,y+3);for(const [k,label,x] of [['foto','Foto boorkern',15],['foto2','Foto boorlocatie',108]]){doc.setFont('helvetica','bold');doc.text(label,x,y);try{if(!c[k])throw Error('missing');const src=await fotoData(c[k]),pr=doc.getImageProperties(src),scale=Math.min(87/pr.width,Math.max(20,265-y)/pr.height);doc.addImage(src,pr.fileType||'JPEG',x,y+5,pr.width*scale,pr.height*scale)}catch(e){missing++;doc.setFont('helvetica','normal');doc.text('Foto niet beschikbaar',x,y+10)}}doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text('InfraLink | '+(i+1)+' / '+rows.length,15,285)}doc.save('boorkernrapport-'+String(p.naam||'project').replace(/[^a-z0-9_-]+/gi,'-')+(id?'-opdracht':'')+'.pdf');if(missing)toast('Rapport gemaakt; '+missing+' foto(s) niet beschikbaar')}catch(e){toast('Rapport maken mislukt')}finally{BR_REPORT_BUSY=false}}
 
 
 /* QS 2.6 — ordered miscellaneous work zones. */
@@ -2191,7 +2218,8 @@ function routeHtml(r){
 }
 
 /* ============ Dashboard ============ */
-function vDash(){return (isStaff()?opsDashboard():'')+vDash0()+(isStaff()?logSection():'')}
+function vDash(){return (isStaff()?opsDashboard()+ilProjectProgress():'')+vDash0()+(isStaff()?logSection():'')}
+function ilProjectProgress(){const rows=S.projects.filter(p=>p.status!=='klaar').map(p=>{const t=allV(p).filter(v=>v.taak),d=t.filter(v=>v.gedaan).length;return {p,total:t.length,done:d}}).slice(0,8);return '<h2>Voortgang actieve projecten</h2><div class="card il-progress">'+(rows.length?rows.map(({p,total,done})=>`<button class="il-progress-row" data-project="${esc(p.id)}" onclick="openProject(this.dataset.project)"><span class="il-progress-title"><b>${esc(p.naam)}</b><span>${total?Math.round(done/total*100)+'%':'Geen opdrachten'}</span></span><span class="bar"><i style="width:${total?done/total*100:0}%"></i></span><span class="mut">${done} / ${total} opdrachten voltooid</span></button>`).join(''):'<div class="empty">Geen actieve projecten.</div>')+'</div>'}
 function logSection(){setTimeout(loadLog,0);return `<h2 style="margin-top:28px">📜 Logboek projecten</h2><div class="mut" style="margin:-6px 2px 8px">Elk aangemaakt en verwijderd project, met wie en wanneer.</div><div id="plog"><span class="mut">Laden…</span></div>`}
 async function loadLog(){
   const box=$('#plog');if(!box)return;
@@ -2249,11 +2277,11 @@ async function reportPdfGo(pid,sel){
   const names={};try{const ids=[...new Set(all.flatMap(i=>[i.door,i.klaarDoor]).concat([p.door]).filter(Boolean))];if(ids.length&&AUTH.user){const ps=await AUTH.user.profiles(ids);ids.forEach(i=>names[i]=(ps[i]&&ps[i].name)||'');all.forEach(i=>{if(i.door&&i.doorNaam&&!names[i.door])names[i.door]=i.doorNaam;if(i.klaarDoor&&i.klaarNaam&&!names[i.klaarDoor])names[i.klaarDoor]=i.klaarNaam})}}catch(e){}
   await Promise.all(all.flatMap(i=>[i.foto,i.foto2].filter(u=>u&&!String(u).startsWith('data:image/svg'))).map(u=>fotoData(u)));
   const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),W=210,M=15,CW=W-2*M,BOT=280;let y=0;
-  const INK=[20,24,22],MUT=[110,118,112],LINE=[222,226,220],ACC=[181,240,58],OKC=[31,140,80],OPC=[200,110,20];
+  const INK=[20,24,22],MUT=[110,118,112],LINE=[222,226,220],ACC=[163,214,92],OKC=[31,140,80],OPC=[200,110,20];
   const t=x=>String(x??'').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,'-').replace(/[^\x20-\x7E\xA0-\xFF]/g,'');
   const col=c=>doc.setTextColor(...c);
   const font=(sz,b)=>{doc.setFont('helvetica',b?'bold':'normal');doc.setFontSize(sz)};
-  const head=()=>{doc.setFillColor(11,11,12);doc.rect(0,0,W,18,'F');doc.setDrawColor(...ACC);doc.setLineWidth(1.2);doc.roundedRect(M,6.4,4.2,5.2,2,2,'S');doc.roundedRect(M+5,6.4,4.2,5.2,2,2,'S');doc.line(M+2.6,9,M+6.6,9);
+  const head=()=>{doc.setFillColor(21,29,40);doc.rect(0,0,W,18,'F');doc.setDrawColor(...ACC);doc.setLineWidth(1.2);doc.roundedRect(M,6.4,4.2,5.2,2,2,'S');doc.roundedRect(M+5,6.4,4.2,5.2,2,2,'S');doc.line(M+2.6,9,M+6.6,9);
     col(ACC);font(11,true);doc.text('INFRALINK',M+13,11.2);col([255,255,255]);font(9);doc.text(t('Werfrapport · '+p.naam).slice(0,70),W-M,11.2,{align:'right'});col(INK);y=28};
   const need=h=>{if(y+h>BOT){doc.addPage();head();return true}return false};
   const wrap=(s,w)=>String(s??'').split('\n').flatMap(l=>doc.splitTextToSize(t(l),w));
@@ -2335,7 +2363,7 @@ async function pshPdf(){if(!window.jspdf){toast('PDF-bibliotheek niet geladen. C
   const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),W=210,M=15,CW=W-2*M,BOT=282;let y=0;
   const t=x=>String(x??'').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,'-').replace(/[^\x20-\x7E\xA0-\xFF]/g,'');
   const font=(sz,b)=>{doc.setFont('helvetica',b?'bold':'normal');doc.setFontSize(sz)},col=c=>doc.setTextColor(...c);
-  const head=()=>{doc.setFillColor(11,11,12);doc.rect(0,0,W,18,'F');doc.setDrawColor(181,240,58);doc.setLineWidth(1.2);doc.roundedRect(M,6.4,4.2,5.2,2,2,'S');doc.roundedRect(M+5,6.4,4.2,5.2,2,2,'S');doc.line(M+2.6,9,M+6.6,9);col([181,240,58]);font(11,true);doc.text('INFRALINK',M+13,11.2);col([255,255,255]);font(9);doc.text(t('Planning · '+PSH.w.disp),W-M,11.2,{align:'right'});y=28};
+  const head=()=>{doc.setFillColor(21,29,40);doc.rect(0,0,W,18,'F');doc.setDrawColor(163,214,92);doc.setLineWidth(1.2);doc.roundedRect(M,6.4,4.2,5.2,2,2,'S');doc.roundedRect(M+5,6.4,4.2,5.2,2,2,'S');doc.line(M+2.6,9,M+6.6,9);col([163,214,92]);font(11,true);doc.text('INFRALINK',M+13,11.2);col([255,255,255]);font(9);doc.text(t('Planning · '+PSH.w.disp),W-M,11.2,{align:'right'});y=28};
   const need=h=>{if(y+h>BOT){doc.addPage();head()}};
   head();col([20,24,22]);font(18,true);doc.text(t('Planning '+PSH.w.disp),M,y+4);y+=10;font(10);col([110,118,112]);doc.text(t(pshTitle()+' · gemaakt '+new Date().toLocaleString('nl-BE')),M,y);y+=8;
   pshGroups().forEach(g=>{need(16);doc.setFillColor(238,250,210);doc.roundedRect(M,y,CW,8,2,2,'F');col([20,24,22]);font(11,true);doc.text(t(g.d?new Date(g.d+'T12:00').toLocaleDateString('nl-BE',{weekday:'long',day:'numeric',month:'long'}):'Zonder datum'),M+3,y+5.5);y+=12;
@@ -2417,7 +2445,7 @@ function computeAuth(){
   if(me&&me.status==='approved'){AUTH.state='ok';AUTH.role=me.role==='medewerker'?'werfleider':(me.role||'uitvoerder')}
   else{AUTH.state='none';AUTH.role=null}
   if(AUTH.state==='ok'){
-    if(!routed){routed=true;setTimeout(askTelNew,1500);V.tab=isWerf()?'projects':isBeheer()?'planning':'home';const h=location.hash.match(/^#project-(.+)$/);if(isLid()&&h){V.tab='project';V.pid=h[1];V.ptab='a'}}
+    if(!routed){routed=true;setTimeout(askTelNew,1500);V.tab=isWerf()?'projects':isBeheer()?'dash':'home';const h=location.hash.match(/^#project-(.+)$/);if(isLid()&&h){V.tab='project';V.pid=h[1];V.ptab='a'}}
     subscribeData();
   }else{subKey=null;unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];RAW.projects=[];RAW.items=[];RAW.archived=[];rebuild()}
 }
