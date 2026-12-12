@@ -22,7 +22,7 @@ begin
  if crew='{}'::jsonb then return;end if;
  if lead is null or crew ? lead or (select count(*) from jsonb_object_keys(crew))>30 then raise exception 'Kies één hoofduitvoerder en geldige mede-uitvoerders';end if;
  for person in select * from jsonb_each(crew) loop
-  if jsonb_typeof(person.value) is distinct from 'string' or not exists(select 1 from public.members m where m.id=person.key and m.data->>'status'='approved' and m.data->>'role' in ('uitvoerder','zelfstandige') and btrim(m.data->>'naam')=person.value#>>'{}') then raise exception 'Mede-uitvoerder niet beschikbaar';end if;
+  if jsonb_typeof(person.value) is distinct from 'string' or not exists(select 1 from public.members m where m.id=person.key and m.data->>'status'='approved' and m.data->>'role' in ('uitvoerder','zelfstandige') and btrim(m.data->>'naam')=(person.value#>>'{}')) then raise exception 'Mede-uitvoerder niet beschikbaar';end if;
  end loop;
 end;
 $validate$;
@@ -279,7 +279,7 @@ create or replace function public.il_crew_action(p_id text,p_action text,p_membe
 returns boolean language plpgsql security definer set search_path=public,pg_temp as $action$
 declare v jsonb; me text:=auth.uid()::text; person text; tm jsonb; all_times jsonb; stamp bigint; minutes numeric; nm text; next_data jsonb;
 begin
- if me is null or not public.is_member() or p_action not in ('start','stop','note') then raise exception 'Geen rechten of ongeldige actie';end if;
+ if me is null or not public.is_member() or p_action is null or p_action not in ('start','stop','note') then raise exception 'Geen rechten of ongeldige actie';end if;
  person:=coalesce(p_member,me);
  if person<>me and (p_action<>'stop' or not public.is_leiding()) then raise exception 'Alleen werfleiding kan een andere timer stoppen';end if;
  perform pg_advisory_xact_lock(hashtext('il-time:'||person));
@@ -316,13 +316,38 @@ begin
 end;
 $action$;
 
+-- Do not strand individual running timers by closing or trashing the project.
+create or replace function public.il_crew_project_guard() returns trigger language plpgsql security definer set search_path=public,pg_temp as $project_guard$
+begin
+ if (new.data->>'status' is distinct from old.data->>'status' and new.data->>'status' is distinct from 'open') or (new.data->>'verwijderd'='true' and old.data->>'verwijderd' is distinct from 'true') then
+  if exists(select 1 from public.items i where i.data->>'pid'=old.id and i.data->>'qsDeletedAt' is null and i.data->>'ilRetired' is distinct from 'true' and public.il_crew_active(i.data)) then raise exception 'Stop eerst de actieve timers van de mede-uitvoerders';end if;
+ end if;
+ return new;
+end;
+$project_guard$;
+drop trigger if exists il_crew_project_guard on public.projects;
+create trigger il_crew_project_guard before update on public.projects for each row execute function public.il_crew_project_guard();
+revoke all on function public.il_crew_project_guard() from public,anon,authenticated;
+
 -- Additional read permissions, confined to assigned orders and their attached records.
 create or replace function public.il_crew_read_order(p_id text) returns boolean language sql stable security definer set search_path=public,pg_temp as $read$
  select public.is_member() and exists(select 1 from public.items i join public.projects p on p.id=i.data->>'pid' where i.id=p_id and i.data->>'kind'='vak' and i.data->>'qsDeletedAt' is null and i.data->>'ilRetired' is distinct from 'true' and p.data->>'verwijderd' is distinct from 'true' and public.il_assigned_to(i.data,auth.uid()::text));
 $read$;
+create or replace function public.il_crew_read_related(p_id text) returns boolean language sql stable security definer set search_path=public,pg_temp as $related$
+ select public.is_member() and exists(
+  select 1 from public.items target join public.items mine on mine.data->>'pid'=target.data->>'pid'
+  join public.projects p on p.id=target.data->>'pid'
+  where target.id=p_id and target.data->>'kind'='vak' and mine.data->>'kind'='vak'
+   and target.data->>'qsDeletedAt' is null and mine.data->>'qsDeletedAt' is null and target.data->>'ilRetired' is distinct from 'true' and mine.data->>'ilRetired' is distinct from 'true'
+   and p.data->>'verwijderd' is distinct from 'true' and public.il_assigned_to(mine.data,auth.uid()::text)
+   and ((target.data->>'taak'='Signalisatie' and (target.id in (mine.data->>'ilPlaceId',mine.data->>'ilRemoveId') or coalesce(target.data->>'ilSignalFor',target.data->>'bron')=mine.id)) or (mine.data->>'taak'='Signalisatie' and (mine.id in (target.data->>'ilPlaceId',target.data->>'ilRemoveId') or coalesce(mine.data->>'ilSignalFor',mine.data->>'bron')=target.id)))
+ );
+$related$;
+revoke all on function public.il_crew_read_related(text) from public,anon,authenticated;
+grant execute on function public.il_crew_read_related(text) to authenticated;
 drop policy if exists il_crew_read on public.items;
 create policy il_crew_read on public.items for select to authenticated using (
- public.is_member() and ((data->>'kind'='vak' and public.il_crew_read_order(id)) or (data->>'kind' in ('core','sig') and public.il_crew_read_order(data->>'bron')))
+ public.is_member() and ((data->>'kind'='vak' and (public.il_crew_read_order(id) or public.il_crew_read_related(id))) or (data->>'kind' in ('core','sig') and public.il_crew_read_order(data->>'bron')))
 );
 -- Extend the current installed document and history checks without replacing other revisions.
 do $access$
