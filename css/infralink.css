@@ -105,3 +105,10 @@ a{color:#426B24}footer{color:#64748B}.lg .tag{color:#CBD5E1}.lg .sv{letter-spaci
 .il-action-tile strong{font-size:23px;font-variant-numeric:tabular-nums;line-height:1.1}.il-action-tile .il-action-zero{color:var(--mut);font-weight:550}.il-action-arrow{font-size:20px;color:var(--mut)}
 .il-action-plan{margin:16px 0}.il-action-list{padding:5px 16px}.il-action-row{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}.il-action-row:last-child{border:0}.il-action-row .col{overflow-wrap:anywhere}.il-action-buttons{justify-content:flex-end;max-width:45%}.il-action-clear{margin:8px 0;border:0}
 @media(max-width:759px){.il-action-grid{grid-template-columns:1fr;gap:7px}.il-action-tile{min-height:64px;padding:10px}.il-action-row{align-items:flex-start;flex-wrap:wrap}.il-action-buttons{max-width:none;justify-content:flex-start;width:100%}.il-action-row .col{flex-basis:100%}}
+
+/* InfraLink 3.2 — fleet */
+.il-fleet-tabs{overflow-x:auto;gap:4px}.il-fleet-tabs button{min-width:110px;white-space:nowrap;padding:8px}
+.il-fleet-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px;align-items:start}.il-fleet-grid .card{margin:0}
+.il-fleet-machine .row,.il-fleet-rental .row{align-items:flex-start}.il-fleet-machine .col,.il-fleet-rental .col{overflow-wrap:anywhere}
+.il-fleet-money{font-weight:650;margin-top:8px;font-variant-numeric:tabular-nums;color:var(--ink)}.il-fleet-calendar{margin-top:12px}.il-fleet-calendar table{min-width:820px}.il-fleet-calendar td{height:56px;min-width:95px}.il-fleet-calendar .badge{white-space:normal;overflow-wrap:anywhere}
+@media(max-width:759px){.il-fleet-tabs button{min-width:96px;font-size:12px}.il-fleet-grid{grid-template-columns:1fr}}
