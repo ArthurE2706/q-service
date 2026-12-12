@@ -357,6 +357,7 @@ input[type=text],input[type=password],input[type=search],input[type=date],textar
 <script src="js/il-orders.js"></script>
 <script src="js/il-planning.js"></script>
 <script src="js/il-work-sheets.js"></script>
+<script src="js/il-auth.js"></script>
 </head>
 <body>
 <div id="top">
@@ -597,7 +598,7 @@ let DESK0=null;window.addEventListener('resize',()=>{const d=isDesk();if(DESK0!=
 function render(){
   pdState();opsFinanceState();qsPlanState();ilFleetState();
   DESK0=isDesk();document.body.classList.toggle('desk',DESK0);
-  const login=AUTH.state!=='ok';
+  const login=AUTH.state!=='ok'||!!IL_RECOVERY_UID;
   document.body.classList.toggle('login',login);
   $('#top').style.display=login?'none':'';$('#pagehead').style.display=login?'none':'';
   if(login){$('#main').innerHTML=vLogin();fillNames();return}
@@ -2210,6 +2211,7 @@ async function checkConn(){
 function settings(){
   const s=S.settings,B=isStaff();
   modal(`<h3 style="margin-top:0">Instellingen</h3><div class="card" style="background:var(--or2)">👤 <b data-uid="${AUTH.id}">…</b><div style="margin-top:4px">${roleBadge(AUTH.role)}</div><div class="row" style="margin-top:6px"><span class="mut col">📞 ${myTel()?esc(myTel()):'Geen telefoonnummer'}</span><button class="btn sec sm" onclick="editTel()">Wijzig</button></div>${wantsNotif()?`<div class="row" style="margin-top:6px"><span class="mut col">🔔 Meldingen: ${notifOk()?'aan':'uit'}</span>${notifOk()?'':'<button class="btn sec sm" onclick="askNotif()">Aanzetten</button>'}</div>`:''}<div class="mut" id="conn" style="margin-top:6px">Verbinding testen…</div></div>
+  <button class="btn sec big" style="margin-bottom:10px" onclick="ilAccountOpen()">Persoonlijk account / wachtwoord</button>
   ${B?`<label>Reservestartpunt route (als je locatie niet beschikbaar is)</label><input type="text" id="sn" value="${esc(s.startNaam)}">
   <label>Startadres</label>${ilAddressMarkup('ilstart',s.startAdres||'')}
   <label>Startcoördinaten (worden uit het adres gezocht)</label><input type="text" id="sc" value="${s.startLat}, ${s.startLng}">
@@ -2255,7 +2257,7 @@ function computeAuth(){
   if(me&&me.status==='approved'){AUTH.state='ok';AUTH.role=me.role==='medewerker'?'werfleider':(me.role||'uitvoerder')}
   else{AUTH.state='none';AUTH.role=null}
   if(AUTH.state==='ok'){
-    if(!routed){routed=true;setTimeout(askTelNew,1500);V.tab=isWerf()?'projects':isBeheer()?'dash':'home';const h=location.hash.match(/^#project-(.+)$/);if(isLid()&&h){V.tab='project';V.pid=h[1];V.ptab='a'}}
+    if(!routed){routed=true;setTimeout(()=>{if(!IL_RECOVERY_UID&&ilAuthMode()!=='link')askTelNew()},1500);V.tab=isWerf()?'projects':isBeheer()?'dash':'home';const h=location.hash.match(/^#project-(.+)$/);if(isLid()&&h){V.tab='project';V.pid=h[1];V.ptab='a'}}
     subscribeData();
   }else{subKey=null;unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];RAW.projects=[];RAW.items=[];RAW.archived=[];rebuild()}
 }
@@ -2269,29 +2271,31 @@ function watchMembers(){
   },err=>{AUTH.state='offline';AUTH.msg=String((err&&err.message)||'');render()});
 }
 async function startSession(sess){
-  const uid=sess.user.id;if(sessionUid===uid)return;sessionUid=uid;
+  const uid=sess.user.id;if(sessionUid===uid){AUTH.email=sess.user.email||'';AUTH.anonymous=sess.user.is_anonymous!==false;return}
+  if(sessionUid&&sessionUid!==uid)resetSession(true);sessionUid=uid;AUTH.email=sess.user.email||'';AUTH.anonymous=sess.user.is_anonymous!==false;
   if(AUTH.close){try{AUTH.close()}catch(e){}}
   const api=QSDB.make(SB,uid);
   Object.assign(AUTH,{db:api.db,user:api.user,close:api.close,id:uid,owner:false,state:'loading',members:[]});
   render();
   watchMembers();
 }
-function resetSession(){
+function resetSession(switching=false){
+  closeModal();IL_ORDER=null;IL_CORE=null;IL_SIGNAL=null;ROSTER=null;rosterAt=0;PDOC={owner:null,rows:new Map(),busy:new Set()};QFIN={owner:null,state:'idle',rows:new Map()};if(!switching)IL_RECOVERY_UID=null;
   sessionUid=null;routed=false;lastMembers='';subKey=null;
   [...unsubs,unMembers].forEach(u=>{try{u&&u()}catch(e){}});unsubs=[];unMembers=null;
   if(AUTH.close){try{AUTH.close()}catch(e){}}
-  RAW.projects=[];RAW.items=[];RAW.archived=[];rebuild();
-  Object.assign(AUTH,{state:'anon',db:null,user:null,close:null,id:null,role:null,members:[],msg:''});render();
+  RAW.projects=[];RAW.items=[];RAW.archived=[];RAW.retired=[];rebuild();
+  Object.assign(AUTH,{state:'anon',db:null,user:null,close:null,id:null,role:null,members:[],msg:'',email:'',anonymous:null});if(!switching)render();
 }
 async function initAuth(){
   const C=window.QS_CONFIG||{};
   if(!window.supabase||!C.url||!C.anon){AUTH.state='offline';AUTH.msg='De koppeling met Supabase is nog niet ingesteld (js/config.js).';return render()}
   SB=supabase.createClient(C.url,C.anon,{auth:{persistSession:true,autoRefreshToken:true}});
-  SB.auth.onAuthStateChange((ev,sess)=>{if(sess&&sess.user)startSession(sess);else if(ev==='SIGNED_OUT')resetSession()});
+  SB.auth.onAuthStateChange((ev,sess)=>{if(ev==='PASSWORD_RECOVERY'&&sess?.user){IL_RECOVERY_UID=sess.user.id;closeModal()}if(sess&&sess.user){startSession(sess);if(ev==='PASSWORD_RECOVERY')render()}else if(ev==='SIGNED_OUT')resetSession()});
   const {data:{session}}=await SB.auth.getSession();
   if(session)startSession(session);else{AUTH.state='anon';render()}
 }
-const signOut=async()=>{IL_ORDER=null;IL_CORE=null;IL_SIGNAL=null;ROSTER=null;rosterAt=0;PDOC={owner:null,rows:new Map(),busy:new Set()};QFIN={owner:null,state:'idle',rows:new Map()};closeModal();if(!SB)return;try{await SB.rpc('sign_off')}catch(e){}SB.auth.signOut()};
+const signOut=async()=>{if(!SB)return;try{const {data,error}=await SB.auth.getUser();if(error)throw error;if(data.user?.is_anonymous===true){if(!await ask('Je gebruikt nog een tijdelijk account. Uitloggen kan je huidige gebruikers-ID onherstelbaar maken. Koppel eerst je persoonlijke account. Toch uitloggen?','Toch uitloggen'))return false;await SB.rpc('sign_off')}const out=await SB.auth.signOut({scope:'local'});if(out.error)throw out.error;return true}catch(e){toast('Uitloggen niet bevestigd: '+ilAuthError(e));return false}};
 let LROLE=null;
 const pickRole=r=>{LROLE=r;render();setTimeout(()=>{const i=$('#cn');if(i&&!i.value)i.focus();else{const c=$('#cc');c&&c.focus()}},50)};
 function codeForm(){
@@ -2314,6 +2318,7 @@ async function codeGo(){
   const btn=$('#cb');btn.disabled=true;
   try{
     let {data:{session}}=await SB.auth.getSession();
+    if(session?.user?.is_anonymous===false)return toast('Log eerst uit van je persoonlijke account.');
     if(!session){const {data,error}=await SB.auth.signInAnonymously();if(error)throw new Error('anon');session=data.session}
     const {data:res,error}=await SB.rpc('redeem_code',{c:code,n:naam});
     if(error)throw error;
@@ -2321,15 +2326,17 @@ async function codeGo(){
     if(!['beheerder','werfleider','uitvoerder','zelfstandige','medewerker'].includes(res)){toast('Onjuiste code');btn.disabled=false;$('#cc').value='';$('#cc').focus();return}
     S.settings.lastNaam=naam;if(tel)S.settings.lastTel=tel;save();if(tel)SB.rpc('set_my_tel',{t:normTel(tel)}).then(()=>{},()=>{});
     const got=res==='medewerker'?'werfleider':res;if(LROLE&&got!==LROLE)toast('Deze code hoort bij '+roleName(got)+'. Je bent ingelogd als '+roleName(got)+'.');LROLE=null;
-    sessionUid=null;await startSession(session);
+    IL_LOGIN_LEGACY=false;sessionUid=null;await startSession(session);
   }catch(e){toast(e&&e.message==='anon'?'Inloggen is nog niet ingeschakeld (Supabase: anonymous sign-ins).':'Inloggen mislukt. Controleer je verbinding.');const b=$('#cb');if(b)b.disabled=false}
 }
 function vLogin(){
   const logo=`<div class="lg"><div>${LOGO(120)}</div><div class="sv">INFRALINK</div><div class="tag">Werfopvolging voor boren, voegwerk en signalisatie</div></div>`;
   const st=AUTH.state;let b;
-  if(st==='loading')b='<div class="card" style="text-align:center"><span class="mut">Aanmelden…</span></div>';
+  if(IL_RECOVERY_UID)b=ilAuthPasswordMarkup(true);
+  else if(st==='loading')b='<div class="card" style="text-align:center"><span class="mut">Aanmelden…</span></div>';
   else if(st==='offline')b=`<div class="card"><b>Verbinden mislukt</b><p class="mut">${AUTH.msg?esc(AUTH.msg):'Controleer je internetverbinding en probeer opnieuw.'}</p><button class="btn big" onclick="location.reload()">Opnieuw proberen</button></div>`;
-  else b=codeForm();
+  else if(AUTH.id&&AUTH.anonymous===false)b=ilAuthUnapprovedMarkup();
+  else b=IL_LOGIN_LEGACY?'<button class="btn sec big" onclick="IL_LOGIN_LEGACY=false;LROLE=null;render()">Terug naar persoonlijk inloggen</button>'+codeForm():ilAuthLoginMarkup();
   return `<div style="max-width:440px;margin:0 auto">${logo}${b}</div>`;
 }
 function memberSet(id,patch){const m=AUTH.members.find(x=>x.id===id);if(!m)return;return AUTH.db.doc('members/'+id).update({...patch,beslist:Date.now(),door:AUTH.id}).catch(e=>{console.warn(e);toast('Opslaan mislukt'+(e&&e.message?': '+e.message:''))})}
