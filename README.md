@@ -1,5 +1,7 @@
 # InfraLink – werfopvolging
 
+Versie 3.3.1: [compact opdrachtformulier en signalisatie](docs/release-3.3.1.md).
+
 Versie 3.3: [Opdrachtbeheer & Planning Pro](docs/release-3.3.md). **Upgrade bestaande installatie:** [één SQL-migratie](supabase/infralink-3.3.sql) na volledige database- en Storage-back-up. Zie ook [Machinepark](docs/release-3.2.md), [actiecentrum](docs/release-3.1.md) en [interface](docs/release-3.0.md).
 
 Website voor InfraLink: de betonploeg vraagt een voegvulling aan met een foto (locatie automatisch), de uitvoerder

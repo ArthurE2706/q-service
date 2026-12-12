@@ -341,7 +341,8 @@ input[type=text],input[type=password],input[type=search],input[type=date],textar
 .qs-task-card .acts{gap:7px;flex-wrap:wrap}.qs-task-card .btn.sm{min-height:38px;border-radius:10px}.qs-task-card .badge{font-size:11px;font-weight:600}.qs-task-card .thumb{border-radius:10px}
 @media(max-width:480px){.qs-task-card.card{padding:12px}.qs-task-card .plan-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.qs-task-card .acts .btn{white-space:normal}}
 
-.sg-catalog{margin:12px 0;border:1px solid var(--line);border-radius:12px;padding:10px}.sg-catalog summary{font-weight:700;cursor:pointer;padding:6px}.sg-list{max-height:420px;overflow:auto;overscroll-behavior:contain}.sg-row{display:flex;align-items:center;gap:7px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}.sg-row[hidden]{display:none!important}.sg-row input{width:53px;padding:6px;text-align:center;flex:none}.sg-img{width:38px;height:40px;object-fit:contain;flex:none}.sg-arrow,.sg-detour,.sg-speed,.sg-code{width:38px;min-width:38px;min-height:32px;display:inline-flex;align-items:center;justify-content:center;font-weight:750;font-size:12px;text-align:center}.sg-arrow{background:#08619c;color:#fff;border-radius:50%;height:38px;font-size:27px}.sg-detour{background:#f8a52a;color:#111;font-size:25px;border:1px solid #222;border-radius:4px}.sg-speed{border:4px solid #d40020;border-radius:50%;height:38px;background:white;font-size:15px;color:#111}.sg-code{border:1px solid var(--line);border-radius:5px;color:var(--mut);overflow-wrap:anywhere}.sg-selected{padding:10px;background:#f7f8f6;border-radius:10px;margin:10px 0}.sg-selected .sg-row:last-child{border:0}</style>
+.sg-catalog{margin:12px 0;border:1px solid var(--line);border-radius:12px;padding:10px}.sg-catalog summary{font-weight:700;cursor:pointer;padding:6px}.sg-list{max-height:420px;overflow:auto;overscroll-behavior:contain}.sg-row{display:flex;align-items:center;gap:7px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}.sg-row[hidden]{display:none!important}.sg-row input{width:53px;padding:6px;text-align:center;flex:none}.sg-img{width:38px;height:40px;object-fit:contain;flex:none}.sg-arrow,.sg-detour,.sg-speed,.sg-code{width:38px;min-width:38px;min-height:32px;display:inline-flex;align-items:center;justify-content:center;font-weight:750;font-size:12px;text-align:center}.sg-arrow{background:#08619c;color:#fff;border-radius:50%;height:38px;font-size:27px}.sg-detour{background:#f8a52a;color:#111;font-size:25px;border:1px solid #222;border-radius:4px}.sg-speed{border:4px solid #d40020;border-radius:50%;height:38px;background:white;font-size:15px;color:#111}.sg-code{border:1px solid var(--line);border-radius:5px;color:var(--mut);overflow-wrap:anywhere}.sg-selected{padding:10px;background:#f7f8f6;border-radius:10px;margin:10px 0}.sg-selected .sg-row:last-child{border:0}.il-text-options{display:grid;gap:7px;margin:6px 0 12px}.il-text-option{display:block;width:100%;text-align:left;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card,#fff);color:var(--ink);font:inherit;font-weight:600;cursor:pointer}.il-text-option.on{background:#e8f3d9;color:#263c17;border-color:#82b34d}.il-hour-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:6px 0 12px}.il-hour-grid .chip{width:100%;text-align:center;min-height:40px}.il-order-section{margin:14px 0;padding-top:12px;border-top:1px solid var(--line)}
+</style>
 <link rel="stylesheet" href="css/infralink.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -433,7 +434,7 @@ function qsOrderDeleteProblem(v,items){
  if(v.startOp&&!v.eindOp)return 'Pauzeer eerst de actieve werktimer.';
  const active=qsOrderPartition(items).active,children=qsOrderChildren(v,items);
  if(children.some(x=>x.kind==='vak'&&x.taak&&qsOrderHistory(x)))return 'Een gekoppelde opdracht is al uitgevoerd.';
- if(active.some(x=>x.id!==v.id&&(x.ilPlaceId===v.id||x.ilSignalFor===v.id))||v.ilPlaceId||v.ilSignalFor)return 'Maak eerst de signalisatiekoppeling los in de opdrachtgegevens.';
+ if(active.some(x=>x.id!==v.id&&(x.ilPlaceId===v.id||x.ilRemoveId===v.id||x.ilSignalFor===v.id))||v.ilPlaceId||v.ilRemoveId||v.ilSignalFor)return 'Maak eerst de signalisatiekoppeling los in de opdrachtgegevens.';
  if(v.taak==='Signalisatie'&&v.gedaan&&active.some(x=>x.pid===v.pid&&x.id!==v.id&&!x.gedaan&&x.sigNodig))return 'Deze plaatsing kan nog nodig zijn voor andere werkzaamheden.';
  return '';
 }
@@ -1157,7 +1158,20 @@ async function neemGo(){
 const MAT={beton:'Beton',asfalt:'Asfalt',klinkers:'Klinkers/kasseien'};
 const SIGT=['Voegvullen','Zagen','Krimpzagen','Boren','Overige'];
 const sigGeplaatst=pid=>RAW.items.some(i=>i.pid===pid&&i.kind==='vak'&&i.taak==='Signalisatie'&&(i.actie||'plaatsen')==='plaatsen'&&i.gedaan);
-const sigWacht=v=>!!v&&!v.gedaan&&((v.ilPlaceId?!RAW.items.some(s=>s.id===v.ilPlaceId&&s.pid===v.pid&&s.taak==='Signalisatie'&&(s.actie||'plaatsen')==='plaatsen'&&s.gedaan):!!v.sigNodig&&SIGT.includes(v.taak)&&!sigGeplaatst(v.pid))||RAW.items.some(s=>s.pid===v.pid&&s.taak==='Signalisatie'&&(s.actie||'plaatsen')==='plaatsen'&&s.ilSignalFor===v.id&&!s.gedaan)||(v.taak==='Signalisatie'&&v.actie==='weghalen'&&!!(v.ilSignalFor||v.bron)&&!RAW.items.some(x=>x.id===(v.ilSignalFor||v.bron)&&x.pid===v.pid&&x.gedaan)));
+function ilSignalBlocked(v,items){
+ if(!v||v.gedaan)return false;
+ const same=x=>x.pid===v.pid&&!x.qsDeletedAt;
+ if(v.ilPlaceId&&!items.some(x=>same(x)&&x.id===v.ilPlaceId&&x.taak==='Signalisatie'&&(x.actie||'plaatsen')==='plaatsen'&&x.gedaan))return true;
+ if(v.ilRemoveId&&items.some(x=>same(x)&&x.id===v.ilRemoveId&&(x.gedaan||x.startOp)))return true;
+ if(!v.ilPlaceId&&v.sigNodig&&SIGT.includes(v.taak)&&!items.some(x=>same(x)&&x.kind==='vak'&&x.taak==='Signalisatie'&&(x.actie||'plaatsen')==='plaatsen'&&x.gedaan))return true;
+ if(items.some(x=>same(x)&&x.ilSignalFor===v.id&&x.taak==='Signalisatie'&&(x.actie||'plaatsen')==='plaatsen'&&!x.gedaan))return true;
+ if(v.taak==='Signalisatie'&&v.actie==='weghalen'){
+  if(items.some(x=>same(x)&&x.ilRemoveId===v.id&&!x.gedaan))return true;
+  if((v.ilSignalFor||v.bron)&&!items.some(x=>same(x)&&x.id===(v.ilSignalFor||v.bron)&&x.gedaan))return true;
+ }
+ return false
+}
+const sigWacht=v=>ilSignalBlocked(v,RAW.items);
 const kanWerken=v=>!v.qsConcept&&isMijnGen(v)&&!sigWacht(v)&&!opsPaused(v);
 function wachtToast(v){if(opsPaused(v)){toast('Opdracht onderbroken. Hervat eerst via Status aanpassen.');return true}if(sigWacht(v)){toast('Wacht op werfsignalisatie: eerst moet de signalisatie geplaatst zijn.');return true}return false}
 async function maakSigNodig(v){if(!v||!v.pid)return;if(RAW.items.some(i=>i.pid===v.pid&&i.kind==='vak'&&i.taak==='Signalisatie'&&i.actie!=='weghalen'))return;
@@ -2128,7 +2142,7 @@ async function initAuth(){
   const {data:{session}}=await SB.auth.getSession();
   if(session)startSession(session);else{AUTH.state='anon';render()}
 }
-const signOut=async()=>{IL_ORDER=null;IL_CORE=null;ROSTER=null;rosterAt=0;PDOC={owner:null,rows:new Map(),busy:new Set()};QFIN={owner:null,state:'idle',rows:new Map()};closeModal();if(!SB)return;try{await SB.rpc('sign_off')}catch(e){}SB.auth.signOut()};
+const signOut=async()=>{IL_ORDER=null;IL_CORE=null;IL_SIGNAL=null;ROSTER=null;rosterAt=0;PDOC={owner:null,rows:new Map(),busy:new Set()};QFIN={owner:null,state:'idle',rows:new Map()};closeModal();if(!SB)return;try{await SB.rpc('sign_off')}catch(e){}SB.auth.signOut()};
 let LROLE=null;
 const pickRole=r=>{LROLE=r;render();setTimeout(()=>{const i=$('#cn');if(i&&!i.value)i.focus();else{const c=$('#cc');c&&c.focus()}},50)};
 function codeForm(){
