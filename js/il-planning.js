@@ -71,3 +71,30 @@ function ilPlanMachineConflicts(items){
  for(const i of items){const machine=i.ilTransportMachineId||i.ilMachineId;if(i.gedaan||!machine||!i.gepland||!i.genomen)continue;const key=machine+'|'+i.gepland;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(i)}
  return [...groups.values()].filter(g=>g.some((i,n)=>g.slice(n+1).some(j=>!i.uur||!j.uur||ilPlanOverlap([j],i.uur,urenVan(i)))));
 }
+
+
+function ilPlanReviewData(items,drafts,fleet,rows=wbRows()){
+ const changed=new Set(drafts.map(d=>d.item_id)),active=items.filter(i=>!i.gedaan&&((i.kind==='vak'&&i.genomen&&i.gepland)||(i.kind==='plan'&&i.datum&&(i.voor||i.door)))),affected=active.filter(i=>changed.has(i.id)),people=new Set(),loads=new Map(),blocks=[],warnings=[];
+ for(const i of affected){
+  const day=i.gepland||i.datum,ids=i.kind==='vak'?[i.genomen,...ilCrewIds(i)]:[i.voor||i.door];
+  for(const id of ids.filter(Boolean)){people.add(id);loads.set(id+'|'+day,{id,day})}
+  const machine=i.kind==='vak'?ilMachineProblem(i,day,fleet):'';
+  if(machine)blocks.push(ilPlanTitle(i)+' · '+machine);
+  if(i.kind==='vak'&&i.qsDesiredDate&&day>i.qsDesiredDate)warnings.push(ilPlanTitle(i)+' · later dan gewenste uitvoeringsdatum');
+  if(i.kind==='vak'&&ilTransportOrder(i)&&ilCrewIds(i).length)blocks.push('Transport heeft maximaal één uitvoerder');
+ }
+ for(const {id,day} of loads.values()){
+  const person=rows.find(r=>r.ids.includes(id)),name=person?.naam||id,cap=opsCapacityFor([id],day);
+  const list=items.filter(i=>(i.kind==='vak'&&i.gepland===day&&ilAssignedTo(i,id))||(i.kind==='plan'&&i.datum===day&&(i.voor||i.door)===id));
+  const used=list.reduce((a,i)=>a+urenVan(i),0);
+  if(!person)blocks.push('Medewerker niet beschikbaar · '+name);
+  if(cap===0)blocks.push(name+' · afwezig op '+fmtDay(day));
+  else if(used>cap)warnings.push(name+' · '+hourText(used)+' / '+hourText(cap)+' u op '+fmtDay(day));
+  if(list.some(i=>changed.has(i.id)&&!i.gedaan&&i.uur&&ilPlanOverlap(list.filter(x=>x.id!==i.id),i.uur,urenVan(i))))warnings.push(name+' · tijdsoverlap op '+fmtDay(day));
+ }
+ for(const group of ilPlanMachineConflicts(active).filter(g=>g.some(i=>changed.has(i.id))))warnings.push('Mogelijke dubbele machineplanning · '+(group[0].qsMachine||group[0].ilTransportMachineLabel||group[0].ilMachineId||group[0].ilTransportMachineId)+' · '+fmtDay(group[0].gepland));
+ const chronology=ilSignalPlanningProblem(items,[...changed]);if(chronology)blocks.push(chronology);
+ return {blocks:[...new Set(blocks)],warnings:[...new Set(warnings)],people:people.size,hours:affected.reduce((a,i)=>a+ilPlanHours(i),0),added:affected.filter(i=>{const v=RAW.items.find(x=>x.id===i.id);return i.kind==='vak'?!v?.genomen||!v?.gepland:!v}).length,changed:drafts.length};
+}
+function ilPlanReport(){return ilPlanReviewData(qsPlanItems(),[...qsPlanRows().values()],ilFleetData())}
+function ilPlanReviewMarkup(r){return '<div class="il-plan-kpis"><div class="il-plan-kpi"><b>'+r.added+'</b><small>Nieuwe toewijzingen</small></div><div class="il-plan-kpi"><b>'+r.changed+'</b><small>Conceptwijzigingen</small></div><div class="il-plan-kpi"><b>'+r.people+'</b><small>Betrokken medewerkers</small></div><div class="il-plan-kpi"><b>'+hourText(r.hours)+'</b><small>Geplande manuren</small></div></div>'+r.blocks.map(x=>'<div class="il-plan-alert">Niet publiceren · '+esc(x)+'</div>').join('')+r.warnings.map(x=>'<div class="il-plan-alert warning">Waarschuwing · '+esc(x)+'</div>').join('')+(!r.blocks.length&&!r.warnings.length?'<p class="mut">Geen conflicten gevonden bij de gewijzigde opdrachten.</p>':'')}
