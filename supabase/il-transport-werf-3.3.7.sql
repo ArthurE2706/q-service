@@ -6,29 +6,58 @@ do $$ begin
 end $$;
 lock table public.qs_plan_drafts in share row exclusive mode;
 lock table public.items in share row exclusive mode;
-create temporary table il_removed_order_ids(id text primary key) on commit drop;
-insert into il_removed_order_ids select id from public.items where data->>'taak'='Overige' and data->>'kind'='vak';
-insert into il_removed_order_ids
- select s.id from public.items s where s.data->>'taak'='Signalisatie' and
- (exists(select 1 from il_removed_order_ids d where s.data->>'ilSignalFor'=d.id) or
- exists(select 1 from public.items o join il_removed_order_ids d on d.id=o.id where s.id in (o.data->>'ilPlaceId',o.data->>'ilRemoveId')))
- and not exists(select 1 from public.items o where not exists(select 1 from il_removed_order_ids d where d.id=o.id) and o.id<>s.id and (s.id in (o.data->>'ilPlaceId',o.data->>'ilRemoveId') or s.data->>'ilSignalFor'=o.id))
- on conflict do nothing;
-do $$ declare n integer;begin loop
- insert into il_removed_order_ids select i.id from public.items i join il_removed_order_ids d on i.data->>'bron'=d.id on conflict do nothing;
- get diagnostics n=row_count;exit when n=0;
-end loop;end $$;
-update public.items i set data=i.data-'ilSignalFor',updated_at=now() where i.data->>'ilSignalFor' in (select id from il_removed_order_ids) and i.id not in (select id from il_removed_order_ids);
-delete from public.qs_plan_drafts where item_id in (select id from il_removed_order_ids) or patch->>'taak'='Overige';
-delete from public.il_work_events where order_id in (select id from il_removed_order_ids);
-delete from public.il_notices where order_id in (select id from il_removed_order_ids);
-update public.il_notices n set order_ids=(select coalesce(jsonb_agg(x.val),'[]'::jsonb) from jsonb_array_elements_text(n.order_ids) x(val) where x.val not in (select id from il_removed_order_ids))
-where n.kind='daily' and exists(select 1 from jsonb_array_elements_text(n.order_ids) x(val) where x.val in (select id from il_removed_order_ids));
-delete from public.il_notices where kind='daily' and order_ids='[]'::jsonb;
--- qs_costs has ON DELETE CASCADE; storage objects are not deleted by SQL.
-delete from public.items where id in (select id from il_removed_order_ids);
-update public.items set data=jsonb_set(data,'{tarieven}',(data->'tarieven')-'overig'),updated_at=now()
-where id='cfg-tarieven' and jsonb_typeof(data->'tarieven')='object' and (data->'tarieven')?'overig';
+-- Keep the entire cleanup in one PL/pgSQL block: no session-local temporary table.
+do $il_cleanup$
+declare
+ removed_ids text[] := array[]::text[];
+ added_ids text[] := array[]::text[];
+begin
+ select coalesce(array_agg(id),array[]::text[]) into removed_ids
+ from public.items where data->>'taak'='Overige' and data->>'kind'='vak';
+
+ -- Delete exclusively linked signage, preserving signage shared with other work.
+ select coalesce(array_agg(s.id),array[]::text[]) into added_ids
+ from public.items s where s.data->>'taak'='Signalisatie'
+ and (s.data->>'ilSignalFor'=any(removed_ids) or exists(
+   select 1 from public.items o where o.id=any(removed_ids)
+   and s.id in (o.data->>'ilPlaceId',o.data->>'ilRemoveId')))
+ and not exists(
+   select 1 from public.items o where not(o.id=any(removed_ids)) and o.id<>s.id
+   and (s.id in (o.data->>'ilPlaceId',o.data->>'ilRemoveId') or s.data->>'ilSignalFor'=o.id));
+ removed_ids := removed_ids || added_ids;
+
+ -- Include dependent item rows (e.g. photos), recursively.
+ loop
+  select coalesce(array_agg(i.id),array[]::text[]) into added_ids
+  from public.items i where i.data->>'bron'=any(removed_ids) and not(i.id=any(removed_ids));
+  exit when cardinality(added_ids)=0;
+  removed_ids := removed_ids || added_ids;
+ end loop;
+
+ -- Shared signage stays; only remove its obsolete reference.
+ update public.items i set data=i.data-'ilSignalFor',updated_at=now()
+ where i.data->>'ilSignalFor'=any(removed_ids) and not(i.id=any(removed_ids));
+
+ delete from public.qs_plan_drafts where item_id=any(removed_ids) or patch->>'taak'='Overige';
+ delete from public.il_work_events where order_id=any(removed_ids);
+ delete from public.il_notices where order_id=any(removed_ids);
+ -- Discard daily notices only if they actually refer exclusively to deleted orders.
+ delete from public.il_notices n where n.kind='daily'
+ and exists(select 1 from jsonb_array_elements_text(n.order_ids) x(val) where x.val=any(removed_ids))
+ and not exists(select 1 from jsonb_array_elements_text(n.order_ids) x(val) where not(x.val=any(removed_ids)));
+ update public.il_notices n set order_ids=(
+  select coalesce(jsonb_agg(x.val order by x.ord),'[]'::jsonb)
+  from jsonb_array_elements_text(n.order_ids) with ordinality x(val,ord)
+  where not(x.val=any(removed_ids)))
+ where n.kind='daily' and exists(
+  select 1 from jsonb_array_elements_text(n.order_ids) x(val) where x.val=any(removed_ids));
+ -- qs_costs has ON DELETE CASCADE; storage objects are not deleted by SQL.
+ delete from public.items where id=any(removed_ids);
+ update public.items set data=jsonb_set(data,'{tarieven}',(data->'tarieven')-'overig'),updated_at=now()
+ where id='cfg-tarieven' and jsonb_typeof(data->'tarieven')='object' and (data->'tarieven')?'overig';
+ raise notice 'Aantal oude opdracht-/afhankelijke itemrijen geselecteerd voor verwijdering: %',cardinality(removed_ids);
+end;
+$il_cleanup$;
 create or replace function public.il_order_validate(p jsonb) returns void
 language plpgsql stable security definer set search_path=public,pg_temp as $$
 declare n numeric; t text:=p->>'taak';
