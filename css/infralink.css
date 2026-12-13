@@ -188,3 +188,24 @@ a{color:#426B24}footer{color:#64748B}.lg .tag{color:#CBD5E1}.lg .sv{letter-spaci
 
 /* Planning conflict detail */
 .il-plan-conflict-item{border:1px solid var(--line,#dce3e9);border-radius:10px;padding:11px 12px;margin:8px 0;line-height:1.45}.il-plan-conflict-item .mut{margin-top:5px}.il-plan-alternative{border-left:4px solid #82B34D;margin:12px 0}.il-plan-alternative h2{margin:8px 0;font-size:23px}
+
+/* InfraLink 3.3.21 — full-width machinepark, separate operational and rental states. */
+.il-fleet-overview{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.il-fleet-counters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.il-fleet-counter{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:8px 10px;border:1px solid var(--line,#d1d5db);border-radius:8px;background:transparent;color:inherit;text-align:left;font:inherit;font-size:12px}
+.il-fleet-counter b{font-size:17px;font-variant-numeric:tabular-nums}
+.il-fleet-counter.on{outline:2px solid currentColor;outline-offset:-2px}
+.il-fleet-counter.is-available b{color:#16803c}.il-fleet-counter.is-out b{color:#808894}.il-fleet-counter.is-maintenance b{color:#bd7916}
+.il-fleet-search{display:flex;gap:8px;align-items:center}.il-fleet-search input{flex:1;min-width:0;margin:0}.il-fleet-search select{width:auto;max-width:45%;margin:0}
+.il-fleet-group{margin:0 0 12px;width:100%;min-width:0}
+.il-fleet-group summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;padding:9px 10px;border:1px solid var(--line,#d1d5db);border-radius:7px;margin-bottom:5px}
+.il-fleet-group summary::-webkit-details-marker{display:none}.il-fleet-group summary:after{content:'›';margin-left:auto;font-size:18px;line-height:1}.il-fleet-group[open] summary:after{transform:rotate(90deg)}
+.il-fleet-group summary span{font-size:12px;opacity:.7}
+.il-fleet-list{display:flex;flex-direction:column;gap:5px}
+.il-fleet-machine-line{--fleet-state:#808894;display:flex;align-items:center;gap:8px;min-height:60px;width:100%;box-sizing:border-box;padding:5px 8px 5px 10px;border:1px solid var(--line,#d1d5db);border-left:4px solid var(--fleet-state);border-radius:8px}
+.il-fleet-machine-line.is-available{--fleet-state:#16803c}.il-fleet-machine-line.is-maintenance{--fleet-state:#bd7916}
+.il-fleet-machine-open{flex:1;min-width:0;text-align:left;display:flex;flex-direction:column;gap:2px;border:0;background:transparent;color:inherit;font:inherit;padding:5px 0;cursor:pointer;overflow-wrap:anywhere}
+.il-fleet-machine-open b{font-size:14px}.il-fleet-machine-open small{font-size:11px;opacity:.75}.il-fleet-machine-open .il-fleet-usage{opacity:1;font-weight:600}
+.il-fleet-machine-line .il-fleet-status-select,.il-fleet-status-label{flex:0 0 auto;width:auto;max-width:42%;min-height:36px;margin:0;padding:5px 7px;border:1px solid var(--fleet-state);border-radius:7px;font:inherit;font-size:12px;font-weight:600}
+.il-fleet-machine-arrow{border:0;background:transparent;color:inherit;opacity:.75;font-size:24px;padding:5px;cursor:pointer}
+@media(max-width:480px){.il-fleet-search{flex-wrap:wrap}.il-fleet-search input{flex:1 1 100%}.il-fleet-search select{max-width:100%;width:100%}.il-fleet-counter{flex-direction:column;align-items:flex-start;padding:7px}.il-fleet-machine-line{gap:4px;padding-left:7px}.il-fleet-machine-arrow{padding:3px}}
