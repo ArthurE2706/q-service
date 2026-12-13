@@ -404,3 +404,14 @@ button,.btn,.chip{max-width:100%}
 }
 @media(pointer:coarse){.il-plan-add,.il-fleet-request-option,.il-more-item,.il-inbox-open{min-height:44px}}
 @media(max-height:500px) and (orientation:landscape){.modal .box{max-height:calc(100dvh - 8px);padding-top:12px}.il-plan-pool{max-height:24dvh}}
+
+/* IL 3.3.29 logistics */
+.il-fleet-locations{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px;margin:12px 0}
+.il-fleet-locations>div{border:1px solid var(--line);border-radius:8px;padding:10px;overflow-wrap:anywhere;min-width:0}
+.il-fleet-locations small{display:block;color:var(--mut);margin-bottom:4px}
+.il-fleet-locations b{font-size:13px}
+.il-fleet-transport-choice{background:#F7FAF3;border-color:#A3D65C}
+.il-fleet-transport-choice [hidden]{display:none}
+.il-fleet-free{background:transparent;color:var(--mut);border:0;width:100%;min-height:44px;cursor:pointer}
+.il-fleet-free:not(:disabled):hover{background:#E9F3DA;color:#365314;border-radius:6px}
+.il-fleet-free:disabled{cursor:default}

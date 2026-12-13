@@ -1,6 +1,6 @@
 /* InfraLink 3.2 — machinepark. All writes and financial redaction are enforced by Supabase RPC. */
 let IL_FLEET={owner:null,status:'idle',data:null,err:'',busy:false};
-const IL_FLEET_STATUS={requested:'Aanvraag',reserved:'Gereserveerd',active:'In verhuur',returned:'Retour',cancelled:'Geannuleerd',available:'Beschikbaar',maintenance:'Onderhoud',out:'Buiten dienst',archived:'Gearchiveerd'};
+const IL_FLEET_STATUS={requested:'Oude aanvraag',reserved:'Ingepland',active:'Op de werf',returned:'Periode beëindigd',cancelled:'Geannuleerd',available:'Beschikbaar',maintenance:'Onderhoud',out:'Buiten dienst',archived:'Gearchiveerd'};
 const IL_FLEET_UNITS={day:'Per dag',week:'Per begonnen week (7 aangerekende dagen)',hour:'Per uur'};
 const ilFleetNewId=()=>crypto.randomUUID?crypto.randomUUID():uid()+uid();
 const ilFleetDateAdd=(d,n)=>{const a=new Date(d+'T12:00:00Z');a.setUTCDate(a.getUTCDate()+n);return a.toISOString().slice(0,10)};
@@ -106,15 +106,15 @@ function ilFleetMachineEdit(id){
  const m=d.machines.find(x=>x.id===id),key=m?.id||ilFleetNewId(),cats=d.categories.filter(c=>!c.archived);
  if(!cats.length)return toast('Maak eerst een categorie');
  const cat=cats.some(c=>c.id===m?.category_id)?m.category_id:cats.some(c=>c.id===V.ilFleetCategory)?V.ilFleetCategory:cats[0].id;
- const body=ilFleetInput('ilfmcode','Intern machinenummer',m?.code,'text','maxlength="50"')+'<label>Categorie</label><select id="ilfmcat">'+ilFleetOptions(cats,cat)+'</select><label>Machinetype</label><select id="ilfmtype"></select>'+ilFleetInput('ilfmbrand','Merk',m?.brand)+ilFleetInput('ilfmmodel','Model',m?.model)+ilFleetInput('ilfmserial','Serienummer',m?.serial)+ilFleetInput('ilfmdepot','Depot / basislocatie',m?.depot)+ilFleetText('ilfmnote','Notitie',m?.note)+'<label>Technische status</label><select id="ilfmstate">'+['available','maintenance','out','archived'].map(k=>'<option value="'+k+'" '+((m?.state||'available')===k?'selected':'')+'>'+(IL_FLEET_OPERATIONAL[k]||IL_FLEET_STATUS[k])+'</option>').join('')+'</select>'+ilFleetInput('ilfmday','Intern dagtarief (€ excl. btw)',m?.day_rate??0,'number','min="0" step="0.01"')+ilFleetInput('ilfmhour','Intern uurtarief (optioneel)',m?.hour_rate,'number','min="0" step="0.01"')+ilFleetInput('ilfmweek','Intern weektarief (optioneel)',m?.week_rate,'number','min="0" step="0.01"')+(m?.rate_pending?'<p class="mut">Tarief nog niet ingesteld. Vul een positief dagtarief in voordat verhuur bevestigd kan worden.</p>':'')+'<label class="row"><input type="checkbox" id="ilfmweekend" '+(m?.weekends!==false?'checked':'')+'> Weekenddagen aanrekenen</label>';
- ilFleetForm(m?'Machine aanpassen':'Machine toevoegen',body,'Opslaan',()=>ilFleetWrite('machine',{id:key,revision:m?.revision??null,code:ilFleetField('ilfmcode'),category_id:ilFleetField('ilfmcat'),machine_type:ilFleetField('ilfmtype'),brand:ilFleetField('ilfmbrand'),model:ilFleetField('ilfmmodel'),serial:ilFleetField('ilfmserial'),depot:ilFleetField('ilfmdepot'),note:ilFleetField('ilfmnote'),state:ilFleetField('ilfmstate'),day_rate:ilFleetNum('ilfmday'),hour_rate:ilFleetNum('ilfmhour'),week_rate:ilFleetNum('ilfmweek'),weekends:$('#ilfmweekend').checked},$('#ilfleetgo')));
+ const body=ilFleetInput('ilfmcode','Intern machinenummer',m?.code,'text','maxlength="50"')+'<label>Categorie</label><select id="ilfmcat">'+ilFleetOptions(cats,cat)+'</select><label>Machinetype</label><select id="ilfmtype"></select>'+ilFleetInput('ilfmbrand','Merk',m?.brand)+ilFleetInput('ilfmmodel','Model',m?.model)+ilFleetInput('ilfmserial','Serienummer',m?.serial)+ilFleetInput('ilfmdepot','Depot / basislocatie',m?.depot)+ilFleetText('ilfmnote','Notitie',m?.note)+'<label>Technische status</label><select id="ilfmstate">'+['available','maintenance','out','archived'].map(k=>'<option value="'+k+'" '+((m?.state||'available')===k?'selected':'')+'>'+(IL_FLEET_OPERATIONAL[k]||IL_FLEET_STATUS[k])+'</option>').join('')+'</select>';
+ ilFleetForm(m?'Machine aanpassen':'Machine toevoegen',body,'Opslaan',()=>ilFleetWrite('machine',{id:key,revision:m?.revision??null,code:ilFleetField('ilfmcode'),category_id:ilFleetField('ilfmcat'),machine_type:ilFleetField('ilfmtype'),brand:ilFleetField('ilfmbrand'),model:ilFleetField('ilfmmodel'),serial:ilFleetField('ilfmserial'),depot:ilFleetField('ilfmdepot'),note:ilFleetField('ilfmnote'),state:ilFleetField('ilfmstate'),day_rate:m?.day_rate??0,hour_rate:m?.hour_rate??null,week_rate:m?.week_rate??null,weekends:m?.weekends!==false},$('#ilfleetgo')));
  const fill=()=>{$('#ilfmtype').innerHTML=(cats.find(c=>c.id===ilFleetField('ilfmcat'))?.types||[]).map(t=>'<option '+(t===m?.machine_type?'selected':'')+'>'+esc(t)+'</option>').join('')};$('#ilfmcat').onchange=fill;fill();
 }
 function ilFleetSearchNormalize(value){
  return String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 }
 function ilFleetRequestMatches(m,category,query){
- const base=ilFleetSearchNormalize([m.code,m.machine_type,category,m.brand,m.model,m.depot,m.serial].join(' '));
+ const base=ilFleetSearchNormalize([m.code,m.machine_type,category,m.brand,m.model,m.depot,m.current_location,m.serial].join(' '));
  const type=ilFleetSearchNormalize([m.machine_type,category].join(' '));
  const aliases=[];
  if(/banden|bandenkraan|mobiele graafmachine|wielgraafmachine/.test(type))aliases.push('bandenkraan banden kraan mobiele kraan mobiele graafmachine wielkraan kraan graafmachine');
@@ -130,74 +130,96 @@ function ilFleetRequestResults(machines,categories,query){
   .sort((a,b)=>String(a.machine_type||'').localeCompare(String(b.machine_type||''),'nl')||String(a.brand||'').localeCompare(String(b.brand||''),'nl')||String(a.code||'').localeCompare(String(b.code||''),'nl',{numeric:true}));
 }
 function ilFleetRequestLabel(m){return [m.machine_type,[m.brand,m.model].filter(Boolean).join(' '),m.code].filter(Boolean).join(' · ')}
-function ilFleetRequest(pid='',machineId=''){
+function ilFleetDestination(r){return r?.destination||proj(r?.project_id)?.adres||''}
+function ilFleetPickupSuggestion(m,rows,start){
+ const prev=rows.filter(r=>r.machine_id===m?.id&&['active','reserved'].includes(r.status)&&r.end_date<start).sort((a,b)=>b.end_date.localeCompare(a.end_date))[0];
+ if(prev&&ilFleetDestination(prev))return {address:ilFleetDestination(prev),label:'Verwachte locatie na vorige werf (controleer)'};
+ if(m?.current_location)return {address:m.current_location,label:'Laatst geregistreerde locatie'};
+ return {address:m?.depot||'',label:'Vaste standplaats (werkelijke locatie onbekend)'};
+}
+function ilFleetLocationHtml(m,rows){
+ const next=rows.filter(r=>r.status==='reserved').sort((a,b)=>a.start_date.localeCompare(b.start_date))[0];
+ return '<div class="il-fleet-locations"><div><small>Vaste standplaats</small><b>'+esc(m.depot||'Niet ingesteld')+'</b></div><div><small>Laatst geregistreerde locatie</small><b>'+esc(m.current_location||'Onbekend')+'</b></div><div><small>Volgende bestemming</small><b>'+esc(next?[next.project_name,ilFleetDestination(next)].filter(Boolean).join(' · '):'Geen reservering')+'</b></div></div>';
+}
+function ilFleetTransportFields(prefix,from,to,date){
+ return ilFleetInput(prefix+'from','Ophaaladres',from)+ilFleetInput(prefix+'to','Afleveradres',to)+ilFleetInput(prefix+'date','Gewenste transportdatum',date,'date')+'<label for="'+prefix+'hours">Geschatte duur</label><select id="'+prefix+'hours">'+Array.from({length:8},(_,i)=>'<option value="'+(i+1)+'" '+(i===1?'selected':'')+'>'+(i+1)+' u</option>').join('')+'</select>';
+}
+function ilFleetRequest(pid='',machineId='',startDate=''){
  if(!isStaff())return;const d=ilFleetData();if(!d)return;
- const projects=S.projects.filter(p=>p.status!=='klaar'&&!p.verwijderd),machines=d.machines.filter(m=>m.state==='available');
+ if(!d.machines.every(m=>Object.hasOwn(m,'current_location')))return toast('Voer eerst de SQL-migratie 3.3.29 uit.');
+ const projects=S.projects.filter(p=>p.status==='open'&&!p.verwijderd),machines=d.machines.filter(m=>m.state==='available');
  if(!projects.length||!machines.length)return toast('Geen actief project of beschikbare machine');
- const key=ilFleetNewId(),today=todayISO(),initial=machines.find(m=>m.id===machineId);
- const body='<label>Project</label><select id="ilfrp">'+ilFleetOptions(projects,pid,p=>p.naam)+'</select><label for="ilfrsearch">Machine zoeken</label><input id="ilfrsearch" type="search" autocomplete="off" placeholder="Bv. bandenkraan, Komatsu, Bomag wals…" value="'+esc(initial?ilFleetRequestLabel(initial):'')+'"><input id="ilfrm" type="hidden" value="'+esc(initial?.id||'')+'"><div id="ilfrselected" class="il-fleet-request-selected" aria-live="polite"></div><div id="ilfrresults" class="il-fleet-request-results" aria-label="Zoekresultaten machines"></div>'+ilFleetInput('ilfra','Inname vanaf',today,'date','required')+ilFleetInput('ilfrb','Inname tot en met',today,'date','required')+'<label>Tariefvorm</label><select id="ilfru">'+Object.entries(IL_FLEET_UNITS).map(([k,l])=>'<option value="'+k+'">'+l+'</option>').join('')+'</select><div id="ilfrhourwrap" hidden>'+ilFleetInput('ilfrh','Geraamde gebruiksuren','','number','min="0.01" step="0.01"')+'</div>'+ilFleetText('ilfrnote','Opmerking / leveringslocatie')+'<div class="card" id="ilfrpreview"></div>';
- ilFleetForm('Materieel aanvragen',body,'Aanvraag indienen',()=>{
-  const a=ilFleetField('ilfra'),b=ilFleetField('ilfrb'),u=ilFleetField('ilfru');
-  if(!machines.some(m=>m.id===ilFleetField('ilfrm')))return toast('Kies eerst een machine uit de zoekresultaten');
-  if(!a||!b||a<todayISO()||b<a)return toast('Kies een geldige innameperiode');
-  if(ilFleetConflict(d.rentals,ilFleetField('ilfrm'),a,b,todayISO()))return toast('Machine niet beschikbaar in deze periode');
-  ilFleetWrite('request',{id:key,project_id:ilFleetField('ilfrp'),machine_id:ilFleetField('ilfrm'),start_date:a,end_date:b,unit:u,planned_hours:u==='hour'?ilFleetNum('ilfrh'):null,note:ilFleetField('ilfrnote')},$('#ilfleetgo'));
+ const key=ilFleetNewId(),today=todayISO(),initial=machines.find(m=>m.id===machineId),day=startDate&&startDate>=today?startDate:today;
+ const body='<label>Project</label><select id="ilfrp">'+ilFleetOptions(projects,pid,p=>p.naam)+'</select><label for="ilfrsearch">Machine zoeken</label><input id="ilfrsearch" type="search" autocomplete="off" placeholder="Bv. bandenkraan, Komatsu, Bomag wals…" value="'+esc(initial?ilFleetRequestLabel(initial):'')+'"><input id="ilfrm" type="hidden" value="'+esc(initial?.id||'')+'"><div id="ilfrselected" class="il-fleet-request-selected" aria-live="polite"></div><div id="ilfrresults" class="il-fleet-request-results" aria-label="Zoekresultaten machines"></div>'+ilFleetInput('ilfra','Nodig vanaf',day,'date','required')+ilFleetInput('ilfrb','Nodig tot en met',day,'date','required')+ilFleetText('ilfrnote','Opmerking')+'<div class="card il-fleet-transport-choice"><b>Moet de machine getransporteerd worden?</b><select id="ilfrmode"><option value="">Maak een keuze</option><option value="create">Ja · transportopdracht aanmaken</option><option value="already">Nee · machine staat al op de werf</option><option value="later">Nee · transport anders geregeld</option></select><div id="ilfrtransport" hidden>'+ilFleetTransportFields('ilfrt','','',day)+'<p class="mut" id="ilfrorigin"></p></div><div id="ilfrsite">'+ilFleetInput('ilfrdest','Werflocatie (geplande bestemming)','')+'</div></div><div class="card" id="ilfrpreview"></div>';
+ ilFleetForm('Machine inplannen',body,'Machine inplannen',()=>{
+  const a=ilFleetField('ilfra'),b=ilFleetField('ilfrb'),mode=ilFleetField('ilfrmode'),m=machines.find(m=>m.id===ilFleetField('ilfrm'));
+  if(!m||!mode||!a||!b||a<todayISO()||b<a||ilFleetConflict(d.rentals,m.id,a,b,todayISO()))return toast('Controleer machine, periode en transportkeuze');
+  const destination=ilFleetField(mode==='create'?'ilfrtto':'ilfrdest').trim(),td=ilFleetField('ilfrtdate');
+  if(!destination)return toast('Vul de werflocatie in');
+  if(mode==='create'&&(!ilFleetField('ilfrtfrom').trim()||!td||td<todayISO()||td>a))return toast('Vul beide transportadressen en een datum uiterlijk bij de start in');
+  ilFleetWrite('request',{id:key,project_id:ilFleetField('ilfrp'),machine_id:m.id,start_date:a,end_date:b,unit:'day',planned_hours:null,note:ilFleetField('ilfrnote'),destination,transport_mode:mode,pickup:ilFleetField('ilfrtfrom').trim(),transport_date:td,transport_hours:Number(ilFleetField('ilfrthours'))},$('#ilfleetgo'));
  });
- const preview=()=>{
-  const a=ilFleetField('ilfra'),b=ilFleetField('ilfrb'),u=ilFleetField('ilfru'),m=machines.find(x=>x.id===ilFleetField('ilfrm'));
-  $('#ilfrhourwrap').hidden=u!=='hour';
-  const conflict=ilFleetConflict(d.rentals,m?.id,a,b,todayISO()),days=ilFleetDays(a,b,true),supported=u==='day'||(isBeheer()?m?.[u+'_rate']!=null:u==='hour'?m?.hour_enabled:m?.week_enabled);
-  $('#ilfleetgo').disabled=!m||!a||!b||b<a||a<todayISO()||conflict||!supported||(u==='hour'&&!(ilFleetNum('ilfrh')>0));
-  let cost=null;if(isBeheer()&&m)cost=ilFleetCost(a,b,u,m[u+'_rate'],m.weekends,ilFleetNum('ilfrh'));
-  $('#ilfrpreview').innerHTML='<b>'+days+' kalenderdagen</b><div class="mut">'+(!m?'Selecteer eerst een machine.':!supported?'Tariefvorm niet ingesteld voor deze machine.':conflict?'Niet beschikbaar in deze periode.':'Voorlopig beschikbaar; server controleert opnieuw.')+'</div>'+(isBeheer()?'<div class="mut">Geraamde huur tegen huidig tarief: '+(cost===null?'—':eur(cost))+' · tarief vast bij bevestiging</div>':'');
- };
  const search=$('#ilfrsearch'),results=$('#ilfrresults'),selected=$('#ilfrselected'),field=$('#ilfrm');
+ const suggest=(force=false)=>{
+  const m=machines.find(x=>x.id===field.value),site=projects.find(x=>x.id===ilFleetField('ilfrp')),a=ilFleetField('ilfra'),origin=ilFleetPickupSuggestion(m,d.rentals,a);
+  if(force||!ilFleetField('ilfrtfrom'))$('#ilfrtfrom').value=origin.address;
+  if(force||!ilFleetField('ilfrtto'))$('#ilfrtto').value=site?.adres||'';
+  if(force||!ilFleetField('ilfrdest'))$('#ilfrdest').value=site?.adres||'';
+  if(force||!ilFleetField('ilfrtdate'))$('#ilfrtdate').value=a;
+  $('#ilfrorigin').textContent=origin.label;
+ };
+ const preview=()=>{
+  const a=ilFleetField('ilfra'),b=ilFleetField('ilfrb'),mode=ilFleetField('ilfrmode'),m=machines.find(x=>x.id===field.value),conflict=ilFleetConflict(d.rentals,m?.id,a,b,todayISO());
+  $('#ilfrtransport').hidden=mode!=='create';$('#ilfrsite').hidden=mode==='create';
+  $('#ilfleetgo').disabled=!m||!mode||!a||!b||b<a||a<todayISO()||conflict;
+  $('#ilfrpreview').innerHTML='<b>'+ilFleetDays(a,b,true)+' kalenderdagen</b><div class="mut">'+(!m?'Selecteer eerst een machine.':conflict?'Niet beschikbaar in deze periode.':'Beschikbaar volgens de huidige planning; de server controleert opnieuw.')+'</div>';
+ };
  const showResults=()=>{
-  const current=machines.find(m=>m.id===field.value);
-  selected.textContent=current?'Geselecteerd: '+ilFleetRequestLabel(current):'';
-  selected.hidden=!current;
-  results.hidden=!!current;
+  const current=machines.find(m=>m.id===field.value);selected.textContent=current?'Geselecteerd: '+ilFleetRequestLabel(current):'';selected.hidden=!current;results.hidden=!!current;
   if(current){results.innerHTML='';return}
-  const found=ilFleetRequestResults(machines,d.categories,search.value);
-  const a=ilFleetField('ilfra'),b=ilFleetField('ilfrb'),now=todayISO();
-  results.innerHTML=found.length?found.map(m=>{
-   const conflict=a&&b&&b>=a&&ilFleetConflict(d.rentals,m.id,a,b,now);
-   return '<button type="button" class="il-fleet-request-option" data-id="'+esc(m.id)+'"><span><b>'+esc(ilFleetRequestLabel(m))+'</b><small>'+esc(m.depot||'')+(conflict?' · Reeds gereserveerd / in verhuur':'')+'</small></span><span aria-hidden="true">›</span></button>';
-  }).join(''):'<p class="mut il-fleet-request-empty">Geen actieve machines gevonden. Pas je zoekterm aan.</p>';
+  const a=ilFleetField('ilfra'),b=ilFleetField('ilfrb'),found=ilFleetRequestResults(machines,d.categories,search.value);
+  results.innerHTML=found.length?found.map(m=>'<button type="button" class="il-fleet-request-option" data-id="'+esc(m.id)+'"><span><b>'+esc(ilFleetRequestLabel(m))+'</b><small>'+esc(m.current_location||m.depot||'Locatie onbekend')+(ilFleetConflict(d.rentals,m.id,a,b,todayISO())?' · Niet vrij':'')+'</small></span><span aria-hidden="true">›</span></button>').join(''):'<p class="mut">Geen actieve machines gevonden.</p>';
  };
  search.oninput=()=>{field.value='';showResults();preview()};
- results.onclick=e=>{
-  const button=e.target.closest('button[data-id]'),m=button&&machines.find(x=>x.id===button.dataset.id);
-  if(!m)return;
-  field.value=m.id;search.value=ilFleetRequestLabel(m);showResults();preview();
- };
- ['ilfra','ilfrb','ilfru','ilfrh'].forEach(id=>$('#'+id).oninput=()=>{showResults();preview()});
- showResults();preview();
+ results.onclick=e=>{const btn=e.target.closest('button[data-id]'),m=btn&&machines.find(x=>x.id===btn.dataset.id);if(!m)return;field.value=m.id;search.value=ilFleetRequestLabel(m);suggest(true);showResults();preview()};
+ $('#ilfrp').onchange=()=>{const site=projects.find(x=>x.id===ilFleetField('ilfrp'));$('#ilfrtto').value=$('#ilfrdest').value=site?.adres||'';preview()};
+ $('#ilfra').onchange=()=>{if(ilFleetField('ilfrb')<ilFleetField('ilfra'))$('#ilfrb').value=ilFleetField('ilfra');suggest(true);showResults();preview()};
+ $('#ilfrb').onchange=()=>{showResults();preview()};$('#ilfrmode').onchange=()=>{suggest();preview()};
+ suggest(true);showResults();preview();
 }
 function ilFleetConfirm(id){const r=ilFleetBooking(id);if(!isBeheer()||!r||r.status!=='requested')return;
- const m=ilFleetFind(r.machine_id),rate=m?.[r.unit+'_rate'],cost=ilFleetCost(r.start_date,r.end_date,r.unit,rate,m?.weekends,r.planned_hours);
- ilFleetForm('Reservering bevestigen','<p>'+esc(r.machine_label)+' · '+esc(r.project_name)+'</p><p>'+esc(r.start_date)+' t/m '+esc(r.end_date)+'</p><p>Vast te leggen tarief: '+(rate==null?'Niet ingesteld':eur(rate))+' · raming '+(cost==null?'—':eur(cost))+'</p><p class="mut">De server controleert de volledige periode op overlap.</p>','Bevestigen',()=>ilFleetWrite('approve',{id,revision:r.revision},$('#ilfleetgo')));
+ ilFleetForm('Oude aanvraag inplannen','<p>'+esc(r.machine_label)+' · '+esc(r.project_name)+'</p><p>'+esc(r.start_date)+' t/m '+esc(r.end_date)+'</p><p class="mut">De server controleert de volledige periode op overlap. Bestaande aanvragen kunnen éénmalig omgezet worden.</p>','Inplannen',()=>ilFleetWrite('approve',{id,revision:r.revision},$('#ilfleetgo')));
 }
 function ilFleetCancel(id){const r=ilFleetBooking(id);if(!r||!isStaff())return;ilFleetForm('Aanvraag / reservering annuleren','<p>'+esc(r.machine_label)+' · '+esc(r.project_name)+'</p>','Annuleren bevestigen',()=>ilFleetWrite('cancel',{id,revision:r.revision},$('#ilfleetgo')))}
-function ilFleetIssue(id){const r=ilFleetBooking(id);if(!r||!isStaff())return;ilFleetForm('Machine uitgeven','<p>'+esc(r.machine_label)+' · '+esc(r.project_name)+'</p><p>Werkelijke inname: '+esc(todayISO())+'</p><p class="mut">De server controleert reservering en eventuele vorige uitgifte.</p>','Uitgifte registreren',()=>ilFleetWrite('issue',{id,revision:r.revision},$('#ilfleetgo')))}
+function ilFleetIssue(id){const r=ilFleetBooking(id);if(!r||!isStaff())return;ilFleetForm('Aankomst op de werf registreren','<p>'+esc(r.machine_label)+' · '+esc(r.project_name)+'</p><p>Aankomst: '+esc(todayISO())+'</p><p class="mut">De server controleert reservering en eventuele vorige uitgifte.</p>','Op de werf registreren',()=>ilFleetWrite('issue',{id,revision:r.revision},$('#ilfleetgo')))}
 function ilFleetResize(id){
  const r=ilFleetBooking(id);if(!isBeheer()||!r)return;
- ilFleetForm('Innameperiode wijzigen',(r.status==='reserved'?ilFleetInput('ilfresizea','Inname vanaf',r.start_date,'date'):'<p>Werkelijke inname: '+esc(r.actual_start)+'</p>')+ilFleetInput('ilfresizeb','Inname tot en met',r.end_date,'date')+'<p class="mut">Het bevestigde tarief blijft ongewijzigd. Dubbele reserveringen worden geweigerd.</p>','Wijziging opslaan',()=>ilFleetWrite('resize',{id,revision:r.revision,start_date:r.status==='reserved'?ilFleetField('ilfresizea'):r.start_date,end_date:ilFleetField('ilfresizeb')},$('#ilfleetgo')));
+ ilFleetForm('Innameperiode wijzigen',(r.status==='reserved'?ilFleetInput('ilfresizea','Inname vanaf',r.start_date,'date'):'<p>Werkelijke inname: '+esc(r.actual_start)+'</p>')+ilFleetInput('ilfresizeb','Inname tot en met',r.end_date,'date')+'<p class="mut">Dubbele reserveringen worden geweigerd. Controleer ook de transportdatum.</p>','Wijziging opslaan',()=>ilFleetWrite('resize',{id,revision:r.revision,start_date:r.status==='reserved'?ilFleetField('ilfresizea'):r.start_date,end_date:ilFleetField('ilfresizeb')},$('#ilfleetgo')));
 }
 function ilFleetReturn(id){
- const r=ilFleetBooking(id);if(!r||!isStaff())return;
- ilFleetForm('Machine retour','<p>'+esc(r.machine_label)+' · '+esc(r.project_name)+'</p><p>Werkelijke retour: '+esc(todayISO())+'</p>'+(r.unit==='hour'?ilFleetInput('ilfactualh','Werkelijke gebruiksuren','','number','min="0" step="0.01"'):'')+ilFleetText('ilfreturnnote','Retournotitie / schade')+'<p class="mut">De definitieve kosten worden op de server berekend aan het vastgelegde tarief.</p>','Retour registreren',()=>ilFleetWrite('return',{id,revision:r.revision,actual_hours:r.unit==='hour'?ilFleetNum('ilfactualh'):null,return_note:ilFleetField('ilfreturnnote')},$('#ilfleetgo')));
+ const r=ilFleetBooking(id),d=ilFleetData();if(!r||!d||!isStaff())return;
+ const m=d.machines.find(x=>x.id===r.machine_id),next=d.rentals.filter(x=>x.machine_id===r.machine_id&&x.status==='reserved'&&x.end_date>=todayISO()).sort((a,b)=>a.start_date.localeCompare(b.start_date))[0];
+ const body='<p>'+esc(r.machine_label)+' · '+esc(r.project_name)+'</p><b>Waar gaat de machine hierna naartoe?</b><select id="ilfinishmode"><option value="stay">Blijft op de huidige werf</option><option value="depot">Transport terug naar depot</option>'+(next?'<option value="next">Volgende werf · '+esc(next.project_name)+'</option>':'')+'</select><div id="ilfinishtransport" hidden>'+ilFleetTransportFields('ilft',m?.current_location||ilFleetDestination(r),m?.depot||'',todayISO())+'</div><p class="mut" id="ilfinishinfo"></p>'+(r.unit==='hour'&&!r.billing_disabled?ilFleetInput('ilfactualh','Werkelijke gebruiksuren (bestaande registratie)','','number','min="0" step="0.01"'):'')+ilFleetText('ilfreturnnote','Opmerking / schade');
+ ilFleetForm('Gebruiksperiode beëindigen',body,'Periode beëindigen',()=>{
+  const mode=ilFleetField('ilfinishmode'),existing=mode==='next'&&next?.inbound_order_id&&RAW.items.some(i=>i.id===next.inbound_order_id&&!i.gedaan&&!i.qsDeletedAt);
+  if(mode!=='stay'&&!existing&&(!ilFleetField('ilftfrom').trim()||!ilFleetField('ilftto').trim()||!ilFleetField('ilftdate')||ilFleetField('ilftdate')<todayISO()))return toast('Vul de transportgegevens in');
+  ilFleetWrite('return',{id,revision:r.revision,actual_hours:r.unit==='hour'?ilFleetNum('ilfactualh'):null,return_note:ilFleetField('ilfreturnnote'),finish_mode:mode,next_id:next?.id||null,pickup:ilFleetField('ilftfrom').trim(),destination:ilFleetField('ilftto').trim(),transport_date:ilFleetField('ilftdate'),transport_hours:Number(ilFleetField('ilfthours'))},$('#ilfleetgo'));
+ });
+ const update=()=>{const mode=ilFleetField('ilfinishmode'),existing=mode==='next'&&next?.inbound_order_id&&RAW.items.some(i=>i.id===next.inbound_order_id&&!i.gedaan&&!i.qsDeletedAt);$('#ilfinishtransport').hidden=mode==='stay'||!!existing;$('#ilftto').value=mode==='next'?ilFleetDestination(next):m?.depot||'';$('#ilfinishinfo').textContent=existing?'De bestaande gekoppelde transportopdracht wordt hergebruikt.':mode==='stay'?'De geregistreerde locatie blijft ongewijzigd.':'De locatie verandert pas wanneer het transport afgewerkt is.'};
+ $('#ilfinishmode').onchange=update;update();
 }
+function ilFleetLinkedTransport(id){const item=RAW.items.find(x=>x.id===id);if(!item)return '<span class="mut">Transport niet beschikbaar</span>';return '<button class="btn sec sm" data-id="'+esc(id)+'" onclick="opsWorkDetail(this.dataset.id)">Transport · '+(item.gedaan?'afgewerkt':item.gepland?esc(item.gepland+(item.uur?' '+item.uur:'')):'te plannen')+'</button>'}
+
 function ilFleetRentalRow(r,showProject=true){
  const admin=isBeheer(),today=todayISO(),live=r.status==='active',over=live&&r.end_date<today;
- const estimated=admin?ilFleetCost(r.start_date,r.end_date,r.unit,r.rate,r.weekends,r.planned_hours):null;
+
  let buttons='';
- if(admin&&r.status==='requested')buttons+=ilFleetIdBtn('Bevestigen','ilFleetConfirm',r.id,'sm');
+ if(admin&&r.status==='requested')buttons+=ilFleetIdBtn('Inplannen','ilFleetConfirm',r.id,'sm');
  if(['requested','reserved'].includes(r.status)&&(admin||r.status==='requested'&&r.requested_by===AUTH.id))buttons+=ilFleetIdBtn('Annuleren','ilFleetCancel',r.id);
- if(r.status==='reserved')buttons+=ilFleetIdBtn('Uitgeven','ilFleetIssue',r.id,'sm');
+ if(r.status==='reserved')buttons+=ilFleetIdBtn('Op de werf','ilFleetIssue',r.id,'sm');
  if(admin&&['reserved','active'].includes(r.status))buttons+=ilFleetIdBtn('Periode wijzigen','ilFleetResize',r.id);
- if(live)buttons+=ilFleetIdBtn('Retour','ilFleetReturn',r.id,'sm');
- return '<div class="card il-fleet-rental"><div class="row"><div class="col"><b>'+esc(r.machine_label)+'</b>'+(showProject?'<div class="mut">'+esc(r.project_name)+'</div>':'')+'</div>'+ilFleetBadge(r.status)+'</div><div class="mut">Gepland: '+esc(r.start_date)+' t/m '+esc(r.end_date)+' · '+esc(IL_FLEET_UNITS[r.unit])+'</div>'+(r.actual_start?'<div class="mut">Werkelijk: '+esc(r.actual_start)+' t/m '+esc(r.actual_end||'nog in verhuur')+'</div>':'')+(over?'<p class="badge r">Innameperiode overschreden</p>':'')+(r.note?'<div class="mut">'+esc(r.note)+'</div>':'')+(r.return_note?'<div class="mut">Retour: '+esc(r.return_note)+'</div>':'')+(admin?'<div class="il-fleet-money">'+(r.status==='returned'?'Definitief: '+eur(Number(r.final_cost)):estimated!==null&&r.status!=='cancelled'?'Geraamd: '+eur(estimated):'Nog geen vastgelegd tarief')+'</div>':'')+(buttons?'<div class="acts" style="margin-top:10px">'+buttons+'</div>':'')+'</div>';
+ if(live)buttons+=ilFleetIdBtn('Periode beëindigen','ilFleetReturn',r.id,'sm');
+ return '<div class="card il-fleet-rental"><div class="row"><div class="col"><b>'+esc(r.machine_label)+'</b>'+(showProject?'<div class="mut">'+esc(r.project_name)+'</div>':'')+'</div>'+ilFleetBadge(r.status)+'</div><div class="mut">Gepland: '+esc(r.start_date)+' t/m '+esc(r.end_date)+(r.destination?' · '+esc(r.destination):'')+'</div>'+(r.actual_start?'<div class="mut">Werkelijk: '+esc(r.actual_start)+' t/m '+esc(r.actual_end||'op de werf')+'</div>':'')+(over?'<p class="badge r">Innameperiode overschreden</p>':'')+(r.note?'<div class="mut">'+esc(r.note)+'</div>':'')+(r.return_note?'<div class="mut">Retour: '+esc(r.return_note)+'</div>':'')+(r.inbound_order_id?ilFleetLinkedTransport(r.inbound_order_id):'')+(r.outbound_order_id?ilFleetLinkedTransport(r.outbound_order_id):'')+(buttons?'<div class="acts" style="margin-top:10px">'+buttons+'</div>':'')+'</div>';
 }
 function ilFleetMachineDetail(id){
  const m=ilFleetFind(id),d=ilFleetData();if(!m||!d||!isStaff())return;
@@ -207,7 +229,7 @@ function ilFleetRequestMachine(id){ilFleetRequest('',id)}
 function ilFleetMachineState(m,rows,today){if(m.state!=='available')return m.state;if(rows.some(r=>r.status==='active'))return 'active';if(rows.some(r=>r.status==='reserved'&&r.start_date<=today&&r.end_date>=today))return 'reserved';return 'available'}
 const IL_FLEET_OPERATIONAL={available:'Actief',out:'Niet actief',maintenance:'Onderhoud',archived:'Gearchiveerd'};
 function ilFleetOperationalLabel(state){return IL_FLEET_OPERATIONAL[state]||state}
-function ilFleetMachineMatches(m,query){return !query||[m.code,m.brand,m.model,m.machine_type,m.serial,m.depot].some(x=>String(x||'').toLowerCase().includes(query))}
+function ilFleetMachineMatches(m,query){return !query||[m.code,m.brand,m.model,m.machine_type,m.serial,m.depot,m.current_location].some(x=>String(x||'').toLowerCase().includes(query))}
 function ilFleetMachineFilter(m,filter){return filter==='archived'?m.state==='archived':m.state!=='archived'&&(filter==='all'||m.state===filter||filter==='attention'&&['maintenance','out'].includes(m.state))}
 function ilFleetStatusChange(el){
  const m=ilFleetFind(el.dataset.id),next=el.value;
@@ -219,12 +241,12 @@ function ilFleetStatusChange(el){
  return ilFleetWrite('machine_state',{id:m.id,revision:m.revision,state:next},el);
 }
 function ilFleetMachineCard(m,d){
- const rows=d.rentals.filter(r=>r.machine_id===m.id),state=ilFleetMachineState(m,rows,todayISO()),active=rows.find(r=>r.status==='active');
+ const rows=d.rentals.filter(r=>r.machine_id===m.id),state=ilFleetMachineState(m,rows,todayISO()),active=rows.find(r=>r.status==='active')||rows.filter(r=>r.status==='reserved').sort((a,b)=>a.start_date.localeCompare(b.start_date))[0];
  const name=[m.brand,m.model].filter(Boolean).join(' ').trim()||m.machine_type||m.code;
  const status=isBeheer()&&m.state!=='archived'
   ?'<select class="il-fleet-status-select" aria-label="Status '+esc(m.code)+'" data-id="'+esc(m.id)+'" onchange="ilFleetStatusChange(this)" '+(!navigator.onLine?'disabled':'')+'>'+['available','out','maintenance'].map(k=>'<option value="'+k+'" '+(m.state===k?'selected':'')+'>'+IL_FLEET_OPERATIONAL[k]+'</option>').join('')+'</select>'
   :'<span class="il-fleet-status-label">'+esc(ilFleetOperationalLabel(m.state))+'</span>';
- return '<div class="il-fleet-machine-line is-'+esc(m.state)+'"><button type="button" class="il-fleet-machine-open" data-id="'+esc(m.id)+'" onclick="ilFleetMachineDetail(this.dataset.id)"><b>'+esc(name)+'</b><small>'+esc([m.code,m.machine_type,m.depot].filter(Boolean).join(' · '))+'</small>'+(state==='active'||state==='reserved'?'<small class="il-fleet-usage">'+esc(IL_FLEET_STATUS[state]+(active?.project_name?' · '+active.project_name:''))+'</small>':'')+'</button>'+status+'<button type="button" class="il-fleet-machine-arrow" aria-label="Dossier '+esc(m.code)+'" data-id="'+esc(m.id)+'" onclick="ilFleetMachineDetail(this.dataset.id)">›</button></div>';
+ return '<div class="il-fleet-machine-line is-'+esc(m.state)+'"><button type="button" class="il-fleet-machine-open" data-id="'+esc(m.id)+'" onclick="ilFleetMachineDetail(this.dataset.id)"><b>'+esc(name)+'</b><small>'+esc([m.code,m.machine_type,m.current_location||'Locatie onbekend'].filter(Boolean).join(' · '))+'</small>'+(state==='active'||state==='reserved'||active?.status==='reserved'?'<small class="il-fleet-usage">'+esc(IL_FLEET_STATUS[active?.status||state]+(active?.project_name?' · '+active.project_name:''))+'</small>':'')+'</button>'+status+'<button type="button" class="il-fleet-machine-arrow" aria-label="Dossier '+esc(m.code)+'" data-id="'+esc(m.id)+'" onclick="ilFleetMachineDetail(this.dataset.id)">›</button></div>';
 }
 function ilFleetSearchChanged(el){
  V.ilFleetSearch=el.value;
@@ -274,17 +296,17 @@ function ilFleetCalendar(d,embedded=false){
   const label=[m.brand,m.model].filter(Boolean).join(' ');
   return '<tr class="il-fleet-cal-machine"><th scope="row" class="who il-fleet-cal-sticky"><button type="button" class="il-fleet-cal-name" data-id="'+esc(m.id)+'" onclick="ilFleetMachineDetail(this.dataset.id)"><b>'+esc(m.machine_type||g.name)+'</b><small>'+esc([m.code,label].filter(Boolean).join(' · '))+'</small>'+(m.state!=='available'?'<small class="il-fleet-cal-status is-'+esc(m.state)+'">'+esc(ilFleetOperationalLabel(m.state))+'</small>':'')+'</button></th>'+dates.map(day=>{
    const r=d.rentals.find(r=>r.machine_id===m.id&&['reserved','active'].includes(r.status)&&(r.actual_start||r.start_date)<=day&&(r.status==='active'&&r.end_date<today?true:r.end_date>=day));
-   return '<td>'+ (r?'<span class="badge '+(r.status==='active'?'b':'d-or')+'">'+esc(r.project_name)+'</span>':m.state!=='available'?'<span class="badge '+(m.state==='maintenance'?'d-or':'n')+'">'+esc(ilFleetOperationalLabel(m.state))+'</span>':'<span class="mut">Vrij</span>')+'</td>';
+   return '<td>'+ (r?'<span class="badge '+(r.status==='active'?'b':'d-or')+'">'+esc(r.project_name)+'</span>':m.state!=='available'?'<span class="badge '+(m.state==='maintenance'?'d-or':'n')+'">'+esc(ilFleetOperationalLabel(m.state))+'</span>':'<button class="il-fleet-free" type="button" data-id="'+esc(m.id)+'" data-day="'+esc(day)+'" '+(day<today?'disabled':'')+' onclick="ilFleetRequest(\'\',this.dataset.id,this.dataset.day)">Vrij</button>')+'</td>';
   }).join('')+'</tr>';
  }).join('')).join('');
- return '<div class="card">'+(embedded?'':'<div class="row">'+ilFleetBtn('‹','ilFleetWeek(-7)')+'<b class="col">'+esc(first)+' – '+esc(dates[6])+'</b>'+ilFleetBtn('›','ilFleetWeek(7)')+'</div>')+'<div class="mut">Gereserveerd en in verhuur · inname omvat ook niet-aangerekende weekenddagen.</div>'+filters+(count?'<div class="wb il-fleet-calendar" tabindex="0" role="region" aria-label="Materieelplanning"><table><thead><tr><th scope="col" class="il-fleet-cal-sticky">Machinetype / machine</th>'+dates.map(d=>'<th scope="col">'+esc(fmtDay(d))+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>':'<div class="empty">Geen machines voor deze filters.</div>')+'</div>';
+ return '<div class="card">'+(embedded?'':'<div class="row">'+ilFleetBtn('‹','ilFleetWeek(-7)')+'<b class="col">'+esc(first)+' – '+esc(dates[6])+'</b>'+ilFleetBtn('›','ilFleetWeek(7)')+'</div>')+'<div class="mut">Geplande en werkelijke gebruiksperiodes · tik op een vrije dag om materieel in te plannen.</div>'+filters+(count?'<div class="wb il-fleet-calendar" tabindex="0" role="region" aria-label="Materieelplanning"><table><thead><tr><th scope="col" class="il-fleet-cal-sticky">Machinetype / machine</th>'+dates.map(d=>'<th scope="col">'+esc(fmtDay(d))+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>':'<div class="empty">Geen machines voor deze filters.</div>')+'</div>';
 }
 function ilFleetAlerts(){
  if(!isStaff())return '';
  const d=ilFleetData();if(!d)return '<div class="card"><b>Materieel</b><div class="mut">Machinepark '+(ilFleetState().status==='error'?'niet beschikbaar':'laden…')+'</div>'+ilFleetBtn('Machinepark openen',"go('fleet')")+'</div>';
  const t=todayISO(),requests=d.rentals.filter(r=>r.status==='requested').length,returns=d.rentals.filter(r=>r.status==='active'&&r.end_date===t).length,late=d.rentals.filter(r=>r.status==='active'&&r.end_date<t).length,maintenance=d.machines.filter(m=>['maintenance','out'].includes(m.state)).length;
  const conflicts=d.rentals.filter(r=>r.status==='reserved'&&d.rentals.some(q=>q.machine_id===r.machine_id&&q.status==='active'&&q.end_date<t)).length;
- const cats=[['Aanvragen',requests,'requested'],['Vandaag retour',returns,'due'],['Te laat retour',late,'late'],['Reservering bedreigd door laattijdige retour',conflicts,'conflicts'],['Onderhoud / buiten dienst',maintenance,'maintenance']];
+ const cats=[['Aanvragen',requests,'requested'],['Vandaag einde periode',returns,'due'],['Periode overschreden',late,'late'],['Reservering bedreigd door laattijdige retour',conflicts,'conflicts'],['Onderhoud / buiten dienst',maintenance,'maintenance']];
  return '<div class="card"><div class="row"><b class="col">Materieel · aandacht vereist</b>'+ilFleetBtn('Machinepark',"go('fleet')")+'</div><div class="il-action-grid">'+cats.map(([l,n,k])=>'<button class="il-action-tile" data-key="'+k+'" onclick="ilFleetAlertOpen(this.dataset.key)"><span class="il-action-copy"><b>'+l+'</b></span><strong>'+n+'</strong><span>›</span></button>').join('')+'</div></div>';
 }
 function ilFleetAlertOpen(k){if(!isStaff())return;V.ilFleetView=k==='maintenance'?'machines':'rentals';V.ilFleetFilter=k==='maintenance'?'attention':k;V.ilFleetCategory='';go('fleet')}
@@ -292,18 +314,18 @@ function vFleet(){
  if(!isStaff())return '<div class="empty">Geen toegang.</div>';
  const d=ilFleetData();if(!d)return ilFleetUnavailable();
  const view=V.ilFleetView||'machines',today=todayISO(),all=d.machines.filter(m=>m.state!=='archived');
- const tabs=[['machines','Machinepark'],['rentals','Verhuur'],['calendar','Materieelplanning'],...(isBeheer()?[['categories','Categorieën']]:[])];
- let h='<div class="row" style="margin-bottom:12px"><div class="col"><b>Eigen materieel · interne verhuur</b><div class="mut">Beschikbaarheid en projectkoppeling</div></div>'+ilFleetBtn('Vernieuwen','ilFleetRefresh()')+'</div>'+(navigator.onLine?'':'<p class="mut">Offline: gegevens kunnen verouderd zijn.</p>')+'<div class="tabs il-fleet-tabs">'+tabs.map(([k,l])=>'<button class="'+(k===view?'on':'')+'" data-key="'+k+'" onclick="ilFleetSetView(this.dataset.key)">'+l+'</button>').join('')+'</div>';
+ const tabs=[['machines','Machinepark'],['rentals','Ingepland'],['calendar','Materieelplanning'],...(isBeheer()?[['categories','Categorieën']]:[])];
+ let h='<div class="row" style="margin-bottom:12px"><div class="col"><b>Eigen materieel · planning en logistiek</b><div class="mut">Beschikbaarheid en projectkoppeling</div></div>'+ilFleetBtn('Vernieuwen','ilFleetRefresh()')+'</div>'+(navigator.onLine?'':'<p class="mut">Offline: gegevens kunnen verouderd zijn.</p>')+'<div class="tabs il-fleet-tabs">'+tabs.map(([k,l])=>'<button class="'+(k===view?'on':'')+'" data-key="'+k+'" onclick="ilFleetSetView(this.dataset.key)">'+l+'</button>').join('')+'</div>';
  if(view==='categories'&&isBeheer())return h+ilFleetBtn('+ Categorie',"ilFleetCategoryEdit('')",'big')+d.categories.map(c=>'<div class="card"><div class="row"><div class="col"><b>'+esc(c.name)+'</b> '+(c.archived?ilFleetBadge('archived'):'')+'<div class="mut">'+esc(c.types.join(' · '))+'</div></div>'+ilFleetIdBtn('Wijzigen','ilFleetCategoryEdit',c.id)+'</div></div>').join('');
  if(view==='detail'){
   const m=d.machines.find(m=>m.id===V.ilFleetMachine);if(!m)return h+'<div class="empty">Machine niet gevonden</div>';
   const rows=d.rentals.filter(r=>r.machine_id===m.id);
-  return h+ilFleetBtn('Terug naar machinepark',"ilFleetSetView('machines')")+'<div class="card"><h3>'+esc(ilFleetMachineLabel(m))+'</h3><div class="mut">'+esc(m.machine_type)+' · '+esc(m.serial||'Geen serienummer')+'</div><p style="white-space:pre-wrap">'+esc(m.note||'')+'</p><p><b>'+esc(ilFleetOperationalLabel(m.state))+'</b> · '+esc(m.depot||'Geen depot')+'</p>'+ilFleetBadge(ilFleetMachineState(m,rows,today))+(isBeheer()?'<p>'+(m.rate_pending?'Dagtarief nog niet ingesteld':'Dagtarief '+eur(Number(m.day_rate)))+' · '+(m.weekends?'Inclusief weekend':'Exclusief weekend')+'</p>'+ilFleetIdBtn('Machine aanpassen','ilFleetMachineEdit',m.id):'')+(m.state==='available'?ilFleetIdBtn('Aanvragen','ilFleetRequestMachine',m.id,'sm'):'')+'</div><h2>Verhuurhistoriek</h2>'+ (rows.map(r=>ilFleetRentalRow(r)).join('')||'<div class="empty">Nog geen verhuur</div>');
+  return h+ilFleetBtn('Terug naar machinepark',"ilFleetSetView('machines')")+'<div class="card"><h3>'+esc(ilFleetMachineLabel(m))+'</h3><div class="mut">'+esc(m.machine_type)+' · '+esc(m.serial||'Geen serienummer')+'</div><p style="white-space:pre-wrap">'+esc(m.note||'')+'</p><p><b>'+esc(ilFleetOperationalLabel(m.state))+'</b> · '+esc(m.depot||'Geen depot')+'</p>'+ilFleetBadge(ilFleetMachineState(m,rows,today))+ilFleetLocationHtml(m,rows)+(isBeheer()?ilFleetIdBtn('Machine aanpassen','ilFleetMachineEdit',m.id):'')+(m.state==='available'?ilFleetIdBtn('Inplannen','ilFleetRequestMachine',m.id,'sm'):'')+'</div><h2>Gebruikshistoriek</h2>'+ (rows.map(r=>ilFleetRentalRow(r)).join('')||'<div class="empty">Nog geen gebruiksperiode</div>');
  }
  if(view==='calendar')return h+ilFleetCalendar(d);
  if(view==='rentals'){
   const f=['all','requested','reserved','active','due','late','returned','cancelled','conflicts'].includes(V.ilFleetFilter)?V.ilFleetFilter:'all',rows=d.rentals.filter(r=>f==='all'||r.status===f||f==='due'&&r.status==='active'&&r.end_date===today||f==='late'&&r.status==='active'&&r.end_date<today||f==='conflicts'&&r.status==='reserved'&&d.rentals.some(q=>q.machine_id===r.machine_id&&q.status==='active'&&q.end_date<today));
-  return h+ilFleetBtn('+ Materieel aanvragen','ilFleetRequest()','big')+'<div class="chips">'+[['all','Alle'],['requested','Aanvragen'],['reserved','Gereserveerd'],['active','In verhuur'],['due','Vandaag retour'],['late','Te laat retour'],['conflicts','Conflict door laattijdige retour'],['returned','Retour'],['cancelled','Geannuleerd']].map(([k,l])=>'<button class="chip '+(k===f?'on':'')+'" data-key="'+k+'" onclick="V.ilFleetFilter=this.dataset.key;render()">'+l+'</button>').join('')+'</div>'+(rows.map(r=>ilFleetRentalRow(r)).join('')||'<div class="empty">Geen verhuur in deze categorie.</div>');
+  return h+ilFleetBtn('+ Materieel inplannen','ilFleetRequest()','big')+'<div class="chips">'+[['all','Alle'],['requested','Oude aanvragen'],['reserved','Ingepland'],['active','Op de werf'],['due','Vandaag einde periode'],['late','Periode overschreden'],['conflicts','Conflict door laattijdige retour'],['returned','Retour'],['cancelled','Geannuleerd']].map(([k,l])=>'<button class="chip '+(k===f?'on':'')+'" data-key="'+k+'" onclick="V.ilFleetFilter=this.dataset.key;render()">'+l+'</button>').join('')+'</div>'+(rows.map(r=>ilFleetRentalRow(r)).join('')||'<div class="empty">Geen gebruiksperiodes in deze categorie.</div>');
  }
  const counts={available:0,out:0,maintenance:0};all.forEach(m=>{counts[m.state]=(counts[m.state]||0)+1});
  const filter=['all','available','out','maintenance','attention','archived'].includes(V.ilFleetFilter)?V.ilFleetFilter:'all',cat=V.ilFleetCategory||'';
@@ -316,8 +338,8 @@ function vFleet(){
 }
 function ilFleetProject(p){
  if(!isStaff())return '';const d=ilFleetData();if(!d)return ilFleetUnavailable();
- const rows=d.rentals.filter(r=>r.project_id===p.id),s=isBeheer()?ilFleetRentalSummary(rows,todayISO()):null;
- return '<div class="row" style="margin:12px 0"><h2 class="col" style="margin:0">Materieel op de werf</h2>'+(p.status!=='klaar'?'<button class="btn sm" data-id="'+esc(p.id)+'" onclick="ilFleetRequest(this.dataset.id)">+ Aanvragen</button>':'')+'</div>'+(s?'<div class="card"><div class="qs-meta"><div><span>Geraamd (open bevestigde verhuur)</span><b>'+eur(s.planned)+'</b></div><div><span>Opgebouwd (actief, uurtarief uitgezonderd)</span><b>'+eur(s.accrued)+'</b></div><div><span>Definitief toegerekend</span><b>'+eur(s.final)+'</b></div></div><div class="mut">Niet optellen: opgebouwd kan deel zijn van de raming. Uurtarieven worden pas definitief bij retour.</div></div>':'')+(rows.map(r=>ilFleetRentalRow(r,false)).join('')||'<div class="empty">Nog geen materieel gekoppeld.</div>');
+ const rows=d.rentals.filter(r=>r.project_id===p.id);
+ return '<div class="row" style="margin:12px 0"><h2 class="col" style="margin:0">Materieel op de werf</h2>'+(p.status!=='klaar'?'<button class="btn sm" data-id="'+esc(p.id)+'" onclick="ilFleetRequest(this.dataset.id)">+ Inplannen</button>':'')+'</div>'+(rows.map(r=>ilFleetRentalRow(r,false)).join('')||'<div class="empty">Nog geen materieel gekoppeld.</div>');
 }
 function ilFleetPeriod(r,per,today){
  if(r.status!=='returned'||!r.actual_end)return false;if(per==='alles')return true;
@@ -326,17 +348,5 @@ function ilFleetPeriod(r,per,today){
 function ilFleetCostRows(d){
  const visible=new Set(S.projects.map(p=>p.id));return d.rentals.filter(r=>visible.has(r.project_id)&&(!V.cprj||r.project_id===V.cprj)&&ilFleetPeriod(r,V.cper||'maand',todayISO()));
 }
-function ilFleetCalcCard(labor,tasks){
- if(!isBeheer())return '';const d=ilFleetData();if(!d)return ilFleetUnavailable();
- const rows=ilFleetCostRows(d),total=rows.reduce((s,r)=>s+Number(r.final_cost||0),0),fin=opsFinanceState(),extra=fin.state==='ready'?opsFinanceRows(tasks).reduce((s,x)=>s+x.c.extra,0):null;
- const grouped=new Map();rows.forEach(r=>grouped.set(r.project_id,(grouped.get(r.project_id)||0)+Number(r.final_cost||0)));
- const known=labor+(extra??0)+total;
- const manual=fin.state==='ready'&&opsFinanceRows(tasks).some(x=>Number(x.input.machine)>0&&grouped.has(x.p.id));
- return '<div class="card"><div class="row"><b class="col">Interne machineverhuur</b>'+ilFleetBtn('CSV exporteren','ilFleetCsv()')+'</div><p class="mut">Definitieve huurkosten op retourdatum, volgens dezelfde periode- en projectfilters. Open verhuur staat in het materieeldossier. Excl. btw; geen externe bedrijfsomzet.</p><div class="qs-meta"><div><span>Definitieve interne huur</span><b>'+eur(total)+'</b></div><div><span>Arbeid + interne huur'+(extra===null?' (overige kosten niet geladen)':' + geregistreerde overige kosten')+'</span><b>'+eur(known)+'</b></div></div>'+[...grouped].map(([id,v])=>'<div class="row"><span class="col">'+esc(proj(id)?.naam||id)+'</span><b>'+eur(v)+'</b></div>').join('')+(manual?'<p class="mut" style="color:var(--rd)">Controleer oudere manuele machinekosten: boek dezelfde interne huur niet opnieuw. Bestaande bedragen zijn niet automatisch aangepast.</p>':'')+'<p class="mut">Totaal betreft bekende kosten, geen volledig projectresultaat.</p></div>';
-}
-function ilFleetCsv(){
- if(!isBeheer())return;const d=ilFleetData();if(!d)return;
- const safe=v=>{const s=String(v??'');return '"'+(/^[\s]*[=+\-@]/.test(s)?"'":'')+s.replace(/"/g,'""')+'"'};
- const rows=[['Project','Machine','Inname','Retour','Tariefvorm','Vast tarief','Definitieve interne huur'],...ilFleetCostRows(d).map(r=>[r.project_name,r.machine_label,r.actual_start,r.actual_end,r.unit,r.rate,r.final_cost])];
- const url=URL.createObjectURL(new Blob(['\ufeff'+rows.map(row=>row.map(safe).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='infralink-interne-verhuur-'+todayISO()+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
-}
+function ilFleetCalcCard(){return ''} // Retained historical rates; financial UI temporarily disabled.
+function ilFleetCsv(){return toast('Interne materieeltarieven zijn voorlopig uitgeschakeld.');}
