@@ -250,3 +250,13 @@ a{color:#426B24}footer{color:#64748B}.lg .tag{color:#CBD5E1}.lg .sv{letter-spaci
 .il-dash-modal-list{max-height:54vh;overflow:auto;margin:8px 0}.il-dash-modal-list small{display:block;color:var(--mut);margin-top:3px}
 @media(max-width:700px){.il-dash-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.il-dash-kpi{padding:12px}.il-dash-header h2{font-size:20px}}
 @media(max-width:420px){.il-dash-fleet{grid-template-columns:1fr}.il-dash-fleet button{border-right:0;border-bottom:1px solid var(--line);padding:9px 0}.il-dash-panel.card{padding:12px}.il-dash{gap:10px}}
+
+/* InfraLink 3.3.24 — dedicated action lists */
+.il-action-focus{max-width:1050px;margin:0 auto}
+.il-action-focus-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:16px 0 12px}
+.il-action-focus-head h2{margin:0 0 4px;font-size:21px;color:var(--ink)}.il-action-focus-head p{margin:0}.il-action-focus-head>strong{font-size:24px;font-variant-numeric:tabular-nums}
+.il-action-focus .il-action-grid{margin:10px 0}.il-action-focus .il-action-tile{min-height:60px;padding:10px 12px}.il-action-focus .il-action-tile strong{font-size:19px}
+.il-action-order-open{display:block;min-width:0;text-align:left;background:transparent;border:0;color:inherit;font:inherit;cursor:pointer;padding:0;overflow-wrap:anywhere}
+.il-action-group{padding:0 0 8px;border-bottom:1px solid var(--line)}.il-action-group:last-child{border-bottom:0}
+.il-action-group>.il-action-row{border:0}.il-action-related{margin:0 0 8px 8px;border-left:2px solid var(--line);padding-left:12px}
+.il-action-related-row{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;font-size:12px}
