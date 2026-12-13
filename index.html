@@ -1005,11 +1005,58 @@ function opsFinanceCsv(){
   const rows=[['Project','Opdracht','Datum','Minuten','Tarief','Tariefbron','Arbeid','Materiaal','Machine','Transport','Overig','Omzet','Geregistreerde kosten','Volledig resultaat'],...data.map(({p,v,c,input})=>[safe(p.naam),safe(v.taak),fmtD(v.klaarOp||v.eindOp||v.tijd),qsMinutes(v)??'',dec(c.rate),v.qsTarief!=null?'Vast':'Actueel',dec(c.labor),...['materiaal','machine','transport','overig','omzet'].map(k=>dec(qsNumber(input[k]))),dec(c.known),dec(c.result)])];
   const csv='\ufeff'+rows.map(row=>row.map(x=>`"${String(x??'').replace(/"/g,'""')}"`).join(';')).join('\r\n'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='uitgebreide-nacalculatie-'+todayISO()+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
 }
+/* IL-3.3.23 dashboard model */
+function ilDashDay(value){
+ if(!value)return '';
+ const date=new Date(value);if(!Number.isFinite(date.getTime()))return '';
+ return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Brussels',year:'numeric',month:'2-digit',day:'2-digit'}).format(date);
+}
+function ilDashModel(projects,tasks,today){
+ const visible=new Map(projects.filter(p=>!p.verwijderd).map(p=>[p.id,p]));
+ const active=[...visible.values()].filter(p=>p.status!=='klaar'),activeIds=new Set(active.map(p=>p.id)),seen=new Set();
+ const unique=tasks.filter(({p,v})=>{if(!visible.has(p.id)||!v.id||!v.taak||v.qsDeletedAt||seen.has(v.id))return false;seen.add(v.id);return true});
+ return {active,open:unique.filter(({p,v})=>activeIds.has(p.id)&&!v.gedaan),planned:unique.filter(({v})=>v.genomen&&v.gepland===today),done:unique.filter(({v})=>v.gedaan&&ilDashDay(v.klaarOp||v.eindOp)===today)};
+}
+function ilDashFleetModel(machines){
+ const counts={available:0,out:0,maintenance:0};
+ for(const m of machines)if(Object.hasOwn(counts,m.state))counts[m.state]++;
+ return counts;
+}
+function ilDashAttention(data,management){
+ const items=[['overdue','Niet afgemelde opdrachten','urgent'],['urgent','Dringende opdrachten','urgent'],['replan','Herplanning gevraagd',''],['blocked','Geblokkeerde opdrachten',''],['deadlines','Projectdeadlines verstreken','urgent'],['planning','Nog in te plannen',''],['review','Uitvoering te controleren',''],...(management?[['capacity','Overbelaste capaciteit','']]:[])];
+ return items.filter(([key])=>data[key]?.length).map(([key,label,tone])=>({key,label,tone,count:data[key].length}));
+}
+/* IL-3.3.23 dashboard UI */
+function ilDashReady(){return Object.values(IL_ACTION_DATA).every(x=>x==='ready')}
+function ilDashCurrent(){return ilDashModel(S.projects,allTasks(),ilDashDay(Date.now()))}
+function ilDashProjects(filter='open'){V.pf=filter;V.ilDashDetail=null;go('projects')}
+function ilDashFleetOpen(state){V.ilFleetView='machines';V.ilFleetCategory='';V.ilFleetFilter=state;V.ilFleetSearch='';V.ilFleetMachine=null;go('fleet')}
+function ilDashTaskList(key){
+ if(!isStaff()||!ilDashReady()||!['open','planned','done'].includes(key))return;
+ V.ilDashTaskKey=key;V.ilDashPage=0;ilDashRenderTasks();
+}
+function ilDashRenderTasks(delta=0){
+ if(!isStaff()||!ilDashReady())return;
+ const key=V.ilDashTaskKey,rows=ilDashCurrent()[key];if(!Array.isArray(rows))return;
+ const sorted=[...rows].sort((a,b)=>String(a.v.uur||'99:99').localeCompare(String(b.v.uur||'99:99'))||String(a.p.naam||'').localeCompare(String(b.p.naam||''),'nl'));
+ const pages=Math.max(1,Math.ceil(sorted.length/20)),page=Math.min(pages-1,Math.max(0,(V.ilDashPage||0)+delta));V.ilDashPage=page;
+ const title=({open:'Open opdrachten',planned:'Vandaag ingepland',done:'Vandaag afgewerkt'})[key];
+ modal('<h3>'+title+'</h3><div class="mut">'+sorted.length+' opdrachten</div><div class="il-dash-modal-list">'+(sorted.slice(page*20,page*20+20).map(({p,v})=>'<button type="button" class="il-dash-row" data-id="'+esc(v.id)+'" onclick="closeModal();opsWorkDetail(this.dataset.id)"><span><b>'+esc(ilGeneralOrder(v)?ilOrderTitle(v):v.taak)+'</b><small>'+esc([p.naam,v.uur,v.genomenNaam].filter(Boolean).join(' · '))+'</small></span><span class="il-dash-row-tail">›</span></button>').join('')||'<p class="mut">Geen opdrachten.</p>')+'</div>'+(pages>1?'<div class="row"><button class="btn sec sm" onclick="ilDashRenderTasks(-1)" '+(page===0?'disabled':'')+'>Vorige</button><span class="col mut">'+(page+1)+' / '+pages+'</span><button class="btn sec sm" onclick="ilDashRenderTasks(1)" '+(page===pages-1?'disabled':'')+'>Volgende</button></div>':'')+'<button class="btn sec big" onclick="closeModal()">Sluiten</button>');
+}
+function ilDashDetail(view){V.ilDashDetail=view;render();scrollTo(0,0)}
 function opsDashboard(){
-  const tasks=S.projects.flatMap(projectWork),m=qsMetrics(S.projects,tasks,todayISO()),now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),1).getTime(),T=tarieven(),month=tasks.filter(v=>v.gedaan&&(v.klaarOp||v.eindOp||0)>=start),mins=month.reduce((a,v)=>a+(qsMinutes(v)??0),0),labor=month.reduce((a,v)=>a+(qsCosts(v,T,catOf(v)).labor??0),0);
-  const weeks=Array.from({length:4},(_,j)=>{const a=now.getTime()-(28-j*7)*864e5,b=a+7*864e5;return {label:new Date(a).toLocaleDateString('nl-BE',{day:'numeric',month:'numeric'}),requested:tasks.filter(v=>(v.aangevraagd||v.tijd||0)>=a&&(v.aangevraagd||v.tijd||0)<b).length,done:tasks.filter(v=>v.gedaan&&(v.klaarOp||0)>=a&&(v.klaarOp||0)<b).length}});
-  const mx=Math.max(1,...weeks.flatMap(w=>[w.requested,w.done])),breakdown=CATS.map(([k,label])=>({label,count:tasks.filter(v=>catOf(v)===k).length}));
-  return `<h2>Operationeel overzicht</h2><div class="qs-kpis">${[['Actieve projecten',m.projects],['Open opdrachten',m.open],['Uitvoeringsgraad',m.percent===null?'—':m.percent+'%'],['Niet toegewezen',m.unassigned],['Te laat',m.late],['Onderbroken',m.held],['Te controleren',m.review],['Deadline verstreken',m.deadline],['Uren afgerond deze maand',fmtDuur(mins)],...(isBeheer()?[['Arbeid afgerond deze maand',eur(labor)]]:[])].map(([l,v])=>`<div class="card il-kpi"><span class="mut">${l}</span><b>${v}</b></div>`).join('')}</div><div class="card"><b>Activiteit afgelopen 28 dagen</b><div class="mut">Aangevraagd / momenteel uitgevoerd, op basis van beschikbare datums.</div>${weeks.map(w=>`<div class="qs-week"><span>${w.label}</span><div><div class="qs-bar"><i style="width:${w.requested/mx*100}%"></i></div><div class="qs-bar"><i class="qs-done" style="width:${w.done/mx*100}%"></i></div></div><b>${w.requested} / ${w.done}</b></div>`).join('')}</div><div class="card"><b>Verdeling werkzaamheden</b>${breakdown.map(x=>`<div class="row" style="margin-top:8px"><span class="col">${esc(x.label)}</span><b>${x.count}</b></div><div class="qs-bar"><i class="qs-done" style="width:${tasks.length?100*x.count/tasks.length:0}%"></i></div>`).join('')}</div>`;
+ const ready=ilDashReady(),m=ready?ilDashCurrent():null,d=ilActionData(),fleet=ilFleetData(),counts=fleet?ilDashFleetModel(fleet.machines):null;
+ const figures=[['Actieve projecten',m?.active.length,"ilDashProjects()"],['Open opdrachten',m?.open.length,"ilDashTaskList('open')"],['Vandaag ingepland',m?.planned.length,"ilDashTaskList('planned')"],['Vandaag afgewerkt',m?.done.length,"ilDashTaskList('done')"]];
+ const attention=d?ilDashAttention(d,isBeheer()):[],shown=attention.slice(0,4);
+ const date=new Intl.DateTimeFormat('nl-BE',{timeZone:'Europe/Brussels',weekday:'long',day:'numeric',month:'long'}).format(new Date());
+ return '<div class="il-dash"><header class="il-dash-header"><div><h2>Operationeel overzicht</h2><p class="mut">'+esc(date)+'</p></div></header>'+
+ '<div class="il-dash-kpis">'+figures.map(([label,n,call])=>'<button type="button" class="il-dash-kpi" onclick="'+call+'" '+(n==null?'disabled':'')+'><span>'+label+'</span><strong>'+(n??'—')+'</strong></button>').join('')+'</div>'+
+ (ready?(navigator.onLine?'':'<p class="mut">Offline · gegevens kunnen verouderd zijn.</p>'):'<p class="mut">'+(Object.values(IL_ACTION_DATA).includes('error')?'Projecten of opdrachten niet volledig geladen. Vernieuw de app.':'Projecten en opdrachten worden geladen…')+'</p>')+
+ '<section class="card il-dash-panel"><div class="il-dash-section-head"><h3>Aandacht vereist</h3><button type="button" class="btn sec sm" onclick="go(\'action\')">Actiecentrum</button></div>'+
+ (!d?'<p class="mut">Aandachtspunten nog niet beschikbaar.</p>':shown.length?shown.map(x=>'<button type="button" class="il-dash-row '+x.tone+'" data-key="'+x.key+'" onclick="ilActionOpen(this.dataset.key)"><span>'+x.label+'</span><span class="il-dash-row-tail"><strong>'+x.count+'</strong> ›</span></button>').join('')+(attention.length>shown.length?'<p class="mut il-dash-note">Meer aandachtspunten in het actiecentrum.</p>':''):'<p class="mut il-dash-note">Geen openstaande aandachtspunten.</p>')+'</section>'+
+ '<section class="card il-dash-panel"><div class="il-dash-section-head"><h3>Machinepark</h3><button type="button" class="btn sec sm" onclick="ilDashFleetOpen(\'all\')">Openen</button></div>'+
+ (counts?'<div class="il-dash-fleet">'+[['available','Actief'],['out','Niet actief'],['maintenance','Onderhoud']].map(([key,label])=>'<button type="button" data-key="'+key+'" onclick="ilDashFleetOpen(this.dataset.key)"><span class="il-dash-dot is-'+key+'"></span><span>'+label+'</span><b>'+counts[key]+'</b></button>').join('')+'</div>':'<p class="mut">'+(ilFleetState().status==='error'?'Machinepark niet beschikbaar.':'Machinepark wordt geladen…')+'</p>')+'</section>'+
+ '<section class="il-dash-links"><button type="button" class="il-dash-row" onclick="ilDashDetail(\'history\')"><span>Projecthistoriek</span><span class="il-dash-row-tail">›</span></button><button type="button" class="il-dash-row" onclick="ilDashDetail(\'log\')"><span>Logboek projecten</span><span class="il-dash-row-tail">›</span></button></section></div>';
 }
 function opsCapacityFor(ids,day){return qsCapacity(RAW.items,ids,day)}
 function opsCapacityEdit(){
@@ -2035,7 +2082,13 @@ function routeHtml(r){
 }
 
 /* ============ Dashboard ============ */
-function vDash(){return (isStaff()?ilActionPreview()+ilFleetAlerts()+opsDashboard()+ilProjectProgress():'')+vDash0()+(isStaff()?logSection():'')}
+function vDash(){
+ if(!isStaff())return vDash0();
+ const back='<button type="button" class="btn sec sm" onclick="ilDashDetail(null)">‹ Terug naar overzicht</button>';
+ if(V.ilDashDetail==='history')return back+vDash0();
+ if(V.ilDashDetail==='log')return back+logSection();
+ return opsDashboard();
+}
 function ilProjectProgress(){const rows=S.projects.filter(p=>p.status!=='klaar').map(p=>{const t=allV(p).filter(v=>v.taak),d=t.filter(v=>v.gedaan).length;return {p,total:t.length,done:d}}).slice(0,8);return '<h2>Voortgang actieve projecten</h2><div class="card il-progress">'+(rows.length?rows.map(({p,total,done})=>`<button class="il-progress-row" data-project="${esc(p.id)}" onclick="openProject(this.dataset.project)"><span class="il-progress-title"><b>${esc(p.naam)}</b><span>${total?Math.round(done/total*100)+'%':'Geen opdrachten'}</span></span><span class="bar"><i style="width:${total?done/total*100:0}%"></i></span><span class="mut">${done} / ${total} opdrachten voltooid</span></button>`).join(''):'<div class="empty">Geen actieve projecten.</div>')+'</div>'}
 function logSection(){setTimeout(loadLog,0);return `<h2 style="margin-top:28px">📜 Logboek projecten</h2><div class="mut" style="margin:-6px 2px 8px">Elk aangemaakt en verwijderd project, met wie en wanneer.</div><div id="plog"><span class="mut">Laden…</span></div>`}
 async function loadLog(){
