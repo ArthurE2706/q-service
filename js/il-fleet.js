@@ -206,12 +206,36 @@ function ilFleetSetView(view){V.ilFleetView=view;V.ilFleetMachine=null;V.ilFleet
 function ilFleetOpenCalendar(){if(!isStaff())return;V.ilFleetView='calendar';V.ilFleetCategory='';V.ilFleetFilter='all';go('fleet')}
 function ilFleetSetCategory(id){V.ilFleetCategory=id;V.ilFleetView='machines';V.ilFleetFilter='all';render()}
 function ilFleetWeek(delta){V.ilFleetWeek=ilFleetDateAdd(V.ilFleetWeek||todayISO(),delta);render()}
+function ilFleetCalendarGroups(d,category='',type=''){
+ const groups=new Map();
+ for(const m of d.machines){
+  if(m.state==='archived'||(category&&m.category_id!==category)||(type&&m.machine_type!==type))continue;
+  const key=m.category_id||'';
+  if(!groups.has(key))groups.set(key,{id:key,name:d.categories.find(c=>c.id===key)?.name||'Overige',machines:[]});
+  groups.get(key).machines.push(m);
+ }
+ return [...groups.values()].sort((a,b)=>a.name.localeCompare(b.name,'nl')).map(g=>({...g,machines:g.machines.sort((a,b)=>String(a.machine_type||'').localeCompare(String(b.machine_type||''),'nl')||String(a.code||'').localeCompare(String(b.code||''),'nl',{numeric:true}))}));
+}
+function ilFleetCalendarSetFilter(kind,value){
+ if(kind==='category'){V.ilFleetCalendarCategory=value;V.ilFleetCalendarType=''}
+ if(kind==='type')V.ilFleetCalendarType=value;
+ render();
+}
 function ilFleetCalendar(d){
- const first=V.ilFleetWeek||todayISO(),dates=Array.from({length:7},(_,i)=>ilFleetDateAdd(first,i)),machines=d.machines.filter(m=>m.state!=='archived'&&(!V.ilFleetCategory||m.category_id===V.ilFleetCategory));
- return '<div class="card"><div class="row">'+ilFleetBtn('‹','ilFleetWeek(-7)')+'<b class="col">'+esc(first)+' – '+esc(dates[6])+'</b>'+ilFleetBtn('›','ilFleetWeek(7)')+'</div><div class="mut">Gereserveerd en in verhuur · inname omvat ook niet-aangerekende weekenddagen.</div><div class="wb il-fleet-calendar"><table><thead><tr><th>Machine</th>'+dates.map(d=>'<th>'+esc(fmtDay(d))+'</th>').join('')+'</tr></thead><tbody>'+machines.map(m=>'<tr><td class="who">'+esc(m.code)+'<div class="mut">'+esc(m.model)+'</div></td>'+dates.map(day=>{
-  const r=d.rentals.find(r=>r.machine_id===m.id&&['reserved','active'].includes(r.status)&&(r.actual_start||r.start_date)<=day&&(r.status==='active'&&r.end_date<todayISO()?true:r.end_date>=day));
-  return '<td>'+ (r?'<span class="badge '+(r.status==='active'?'b':'d-or')+'">'+esc(r.project_name)+'</span>':m.state!=='available'?ilFleetBadge(m.state):'<span class="mut">Vrij</span>')+'</td>';
- }).join('')+'</tr>').join('')+'</tbody></table></div></div>';
+ const first=V.ilFleetWeek||todayISO(),dates=Array.from({length:7},(_,i)=>ilFleetDateAdd(first,i)),today=todayISO();
+ const machines=d.machines.filter(m=>m.state!=='archived'),categories=d.categories.filter(c=>machines.some(m=>m.category_id===c.id));
+ const wanted=V.ilFleetCalendarCategory??V.ilFleetCategory??'',cat=categories.some(c=>c.id===wanted)?wanted:'';
+ const types=[...new Set(machines.filter(m=>!cat||m.category_id===cat).map(m=>m.machine_type).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'nl'));
+ const type=types.includes(V.ilFleetCalendarType)?V.ilFleetCalendarType:'',groups=ilFleetCalendarGroups(d,cat,type),count=groups.reduce((n,g)=>n+g.machines.length,0);
+ const filters='<div class="il-fleet-calendar-filters"><label>Categorie<select aria-label="Categorie materieelplanning" onchange="ilFleetCalendarSetFilter(\'category\',this.value)"><option value="">Alle categorieën</option>'+ilFleetOptions(categories,cat)+'</select></label><label>Machinetype<select aria-label="Machinetype materieelplanning" onchange="ilFleetCalendarSetFilter(\'type\',this.value)"><option value="">Alle machinetypes</option>'+types.map(t=>'<option value="'+esc(t)+'" '+(t===type?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label><span class="mut">'+count+' machines</span></div>';
+ const body=groups.map(g=>'<tr class="il-fleet-cal-category"><th scope="rowgroup" class="il-fleet-cal-sticky">'+esc(g.name)+' <small>('+g.machines.length+')</small></th><td colspan="'+dates.length+'"></td></tr>'+g.machines.map(m=>{
+  const label=[m.brand,m.model].filter(Boolean).join(' ');
+  return '<tr class="il-fleet-cal-machine"><th scope="row" class="who il-fleet-cal-sticky"><button type="button" class="il-fleet-cal-name" data-id="'+esc(m.id)+'" onclick="ilFleetMachineDetail(this.dataset.id)"><b>'+esc(m.machine_type||g.name)+'</b><small>'+esc([m.code,label].filter(Boolean).join(' · '))+'</small>'+(m.state!=='available'?'<small class="il-fleet-cal-status is-'+esc(m.state)+'">'+esc(ilFleetOperationalLabel(m.state))+'</small>':'')+'</button></th>'+dates.map(day=>{
+   const r=d.rentals.find(r=>r.machine_id===m.id&&['reserved','active'].includes(r.status)&&(r.actual_start||r.start_date)<=day&&(r.status==='active'&&r.end_date<today?true:r.end_date>=day));
+   return '<td>'+ (r?'<span class="badge '+(r.status==='active'?'b':'d-or')+'">'+esc(r.project_name)+'</span>':m.state!=='available'?'<span class="badge '+(m.state==='maintenance'?'d-or':'n')+'">'+esc(ilFleetOperationalLabel(m.state))+'</span>':'<span class="mut">Vrij</span>')+'</td>';
+  }).join('')+'</tr>';
+ }).join('')).join('');
+ return '<div class="card"><div class="row">'+ilFleetBtn('‹','ilFleetWeek(-7)')+'<b class="col">'+esc(first)+' – '+esc(dates[6])+'</b>'+ilFleetBtn('›','ilFleetWeek(7)')+'</div><div class="mut">Gereserveerd en in verhuur · inname omvat ook niet-aangerekende weekenddagen.</div>'+filters+(count?'<div class="wb il-fleet-calendar"><table><thead><tr><th scope="col" class="il-fleet-cal-sticky">Machinetype / machine</th>'+dates.map(d=>'<th scope="col">'+esc(fmtDay(d))+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>':'<div class="empty">Geen machines voor deze filters.</div>')+'</div>';
 }
 function ilFleetAlerts(){
  if(!isStaff())return '';

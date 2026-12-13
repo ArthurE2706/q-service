@@ -15,3 +15,29 @@ test('operational state is separate from rental state and filters',()=>{
  assert.equal(filter({...m,state:'out'},'attention'),true);assert.equal(filter({...m,state:'archived'},'all'),false);
  assert.equal(match(m,'ophasselt'),true);assert.equal(match(m,'ternat'),false);
 });
+
+test('material calendar groups by category, filters by actual type and excludes archived',()=>{
+ const groups=new Function(src+';return ilFleetCalendarGroups')();
+ const d={categories:[{id:'g',name:'Graafmachines'},{id:'w',name:'Wielladers'}],machines:[
+  {code:'W001',category_id:'w',machine_type:'Wiellader',state:'out'},
+  {code:'RKR010',category_id:'g',machine_type:'Rupsgraafmachine',state:'maintenance'},
+  {code:'RKR002',category_id:'g',machine_type:'Rupsgraafmachine',state:'available'},
+  {code:'BKR001',category_id:'g',machine_type:'Mobiele graafmachine',state:'available'},
+  {code:'W002',category_id:'w',machine_type:'Wiellader',state:'archived'}]};
+ assert.deepEqual(groups(d).map(g=>g.name),['Graafmachines','Wielladers']);
+ assert.deepEqual(groups(d,'g','Rupsgraafmachine')[0].machines.map(m=>m.code),['RKR002','RKR010']);
+ assert.deepEqual(groups(d,'','Wiellader')[0].machines.map(m=>m.code),['W001']);
+ assert.deepEqual(groups(d,'w','Rupsgraafmachine'),[]);
+});
+test('calendar displays type, code, brand/model, status and existing reservation',()=>{
+ const V={ilFleetWeek:'2026-12-14'},esc=x=>String(x??''),todayISO=()=> '2026-12-13',fmtDay=x=>x;
+ const calendar=new Function('V','esc','todayISO','fmtDay',src+';return ilFleetCalendar')(V,esc,todayISO,fmtDay);
+ const d={categories:[{id:'g',name:'Graafmachines'}],machines:[
+ {id:'m',code:'RKR001',category_id:'g',machine_type:'Rupsgraafmachine',brand:'Komatsu',model:'PC210',state:'available'},
+ {id:'n',code:'RKR002',category_id:'g',machine_type:'Rupsgraafmachine',state:'out'},
+ {id:'o',code:'RKR003',category_id:'g',machine_type:'Rupsgraafmachine',state:'maintenance'}],
+ rentals:[{machine_id:'m',status:'reserved',start_date:'2026-12-14',end_date:'2026-12-15',project_name:'Werf Gent'}]};
+ const html=calendar(d);
+ for(const expected of ['Graafmachines','Rupsgraafmachine','RKR001 · Komatsu PC210','Werf Gent','Niet actief','Onderhoud','il-fleet-cal-sticky','Vrij','Alle machinetypes'])assert.ok(html.includes(expected),expected);
+ V.ilFleetCalendarType='Rupsgraafmachine';assert.ok(calendar(d).includes('3 machines'));
+});
