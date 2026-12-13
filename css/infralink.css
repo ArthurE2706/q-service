@@ -313,3 +313,94 @@ a{color:#426B24}footer{color:#64748B}.lg .tag{color:#CBD5E1}.lg .sv{letter-spaci
 .lg .il-brand-tag{font-size:20px;font-weight:650;letter-spacing:0;color:#E2E8F0;margin:16px 0 8px}
 .il-brand-intro{font-size:13px;line-height:1.55;color:#CBD5E1;max-width:390px;margin:0 auto 18px;padding:0 12px}
 body.login .lg{margin-top:4vh}body.login .il-account{box-shadow:0 12px 32px #0002}
+
+
+/* InfraLink 3.3.28 — responsive screen refinement, no data or role changes */
+:root{--il-page-pad:clamp(12px,2.1vw,30px)}
+main,.pagehead{min-width:0;padding-left:var(--il-page-pad);padding-right:var(--il-page-pad)}
+main>*:not(script),.card,.card>.row,.card .col,.il-plan-layout>*{min-width:0;max-width:100%}
+.card,.il-project-card,.il-work-card,.il-account-person,.il-inbox-copy,.il-work-heading,.il-exec-address{overflow-wrap:anywhere}
+.card img:not(.thumb):not(.sg-img),.modal .box img:not(.thumb):not(.sg-img){max-width:100%;height:auto}
+input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]),select,textarea{min-width:0;max-width:100%;font-size:16px}
+select option{background:#fff;color:var(--ink)}
+button,.btn,.chip{max-width:100%}
+.btn,.chip{white-space:normal;line-height:1.25}
+.tabs{min-width:0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
+.tabs button{flex:1 0 auto;padding:9px 10px;white-space:normal;min-width:0}
+.wb,.il-time-scroll,.il-fleet-calendar{max-width:100%;min-width:0;overflow:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.wb table{max-width:none}
+.modal .box{max-height:calc(100dvh - 24px - env(safe-area-inset-top,0px));overscroll-behavior:contain;min-width:0;overflow-wrap:anywhere}
+.modal:not(.lb) .box{scroll-padding-bottom:30px}
+#nav .il-nav-more{display:none}
+.il-more-list{display:grid;gap:8px;margin:12px 0}
+.il-more-list .il-more-item{display:flex;justify-content:flex-start;text-align:left;width:100%;min-height:48px}
+.il-more-item b{flex:1;min-width:0}
+.il-plan-focusbar{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:6px 0 10px}
+.il-plan-layout.is-focus{grid-template-columns:minmax(0,1fr)}
+.il-plan-layout.is-focus .il-plan-table,.il-plan-layout.is-focus .il-time-card{width:100%}
+.il-plan-pool:not([open]){max-height:none;overflow:visible}
+.il-plan-pool summary{min-height:40px;padding:8px 0;overflow-wrap:anywhere}
+.il-plan-table.il-week-table .cell{min-width:166px}
+.il-week-load{height:52px;min-height:52px;overflow:hidden}
+.il-week-load small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.il-week-block:focus-visible{outline-offset:-2px;z-index:4}
+.il-plan-table .who{min-width:108px;max-width:148px;white-space:normal;overflow-wrap:anywhere}
+.il-plan-bottom{bottom:env(safe-area-inset-bottom,0px)}
+.il-plan-bottom .row{flex-wrap:wrap}
+.il-plan-bottom .row>.btn{min-width:min(100%,150px)}
+.il-project-card-heading,.il-fleet-machine-line .col,.il-dash-row>span,.il-exec-header,.il-action-copy{min-width:0;overflow-wrap:anywhere}
+.il-fleet-calendar-filters select{max-width:100%;min-width:0}
+@media(min-width:1200px){
+ body.desk:not(.login) main,body.desk:not(.login) .pagehead{width:100%;padding-left:clamp(18px,2vw,32px);padding-right:clamp(18px,2vw,32px)}
+ body.desk[data-screen="planning"] main,body.desk[data-screen="planning"] .pagehead,body.desk[data-screen="fleet"] main,body.desk[data-screen="fleet"] .pagehead{max-width:none}
+ body.desk #nav button span.il-nav-label{white-space:normal;text-align:left;overflow-wrap:anywhere}
+ body.desk #nav button{min-width:0}
+}
+@media(min-width:1200px) and (max-width:1440px){:root{--il-sidebar:206px}body.desk .hwrap{padding:16px 10px}body.desk #nav button{padding:9px 10px;gap:8px}}
+@media(min-width:760px) and (max-width:1199px){
+ .hwrap{flex-wrap:wrap;gap:6px 12px;padding:8px var(--il-page-pad)}
+ .brand{margin-right:auto}.hright{order:2}
+ #nav{order:3;flex:0 0 100%;width:100%;min-width:0;margin:0;padding:2px 0 4px;gap:4px;overflow-x:auto;scrollbar-width:thin}
+ #nav button{flex:0 0 auto;min-height:44px;padding:8px 10px}
+ .pagehead{padding-top:16px}main{padding-top:12px}
+ body[data-screen="planning"] main,body[data-screen="fleet"] main{max-width:none}
+ .il-plan-layout{grid-template-columns:minmax(0,1fr)}
+ .il-plan-pool{max-height:32dvh}
+ .il-plan-toolbar.card,.il-plan-calendar-controls.card{padding:12px}
+}
+@media(max-width:759px){
+ #nav{display:flex;gap:3px;overflow-x:visible;padding-left:max(5px,env(safe-area-inset-left));padding-right:max(5px,env(safe-area-inset-right))}
+ #nav button{flex:1 1 0;min-width:0;padding:6px 3px;white-space:normal;min-height:56px}
+ #nav button.il-nav-secondary{display:none}
+ #nav button.il-nav-more{display:flex}
+ #nav button span.il-nav-label{font-size:10px;line-height:1.15;text-align:center;overflow-wrap:anywhere}
+ #nav button.on .cnt,#nav .cnt{left:auto;right:3px;top:2px;max-width:40px;overflow:hidden}
+ .pagehead{padding-top:14px;gap:8px}.pagehead h1{font-size:23px}
+ main{padding-top:10px;padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+ .hwrap{padding-left:var(--il-page-pad);padding-right:var(--il-page-pad)}.hbtn{min-height:44px}
+ .modal .box{padding:16px 14px calc(16px + env(safe-area-inset-bottom));max-height:calc(100dvh - env(safe-area-inset-top,0px) - 12px)}
+ .modal .box .row,.il-worksheet .row,.il-exec-sheet .row,.il-project-intro,.il-work-heading{flex-wrap:wrap}
+ .modal .box .row>.col,.il-worksheet .row>.col,.il-exec-sheet .row>.col{min-width:min(100%,110px)}
+ .btn,.btn.sm,.chip,.tabs button{min-height:44px}
+ .il-plan-layout{grid-template-columns:minmax(0,1fr)}
+ .il-plan-pool{max-height:30dvh}
+ .il-plan-bottom{bottom:calc(70px + env(safe-area-inset-bottom,0px))}
+ .il-plan-focusbar{flex-wrap:wrap}.il-plan-focusbar .mut{font-size:12px}
+ .il-plan-table.il-week-table .cell{min-width:156px}
+ .il-plan-table .who{min-width:94px;max-width:116px;padding:6px}
+ .il-fleet-machine-line{flex-wrap:wrap;gap:6px}
+ .il-fleet-machine-line .il-fleet-status-select,.il-fleet-status-label{min-height:44px;max-width:100%}
+ .il-fleet-calendar-filters{grid-template-columns:minmax(0,1fr)}
+ .il-project-intro .il-project-new{max-width:100%;min-height:44px}
+ .il-inbox-head,.il-action-focus-head{flex-wrap:wrap}
+ .il-exec-address{flex-wrap:wrap}.il-exec-address>.col{flex-basis:100%}
+ .il-work-pairs{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:380px){
+ .il-work-pairs,.il-project-filter,.il-plan-calendar-controls .il-plan-filters{grid-template-columns:minmax(0,1fr)}
+ .il-dash-kpi{padding:10px}.il-project-metrics{gap:5px}.il-project-metric{padding:8px}
+ .il-project-metric strong{font-size:20px}.il-project-metric span{font-size:10px}
+ .il-inbox-entry{flex-wrap:wrap}.il-inbox-seen{margin-left:auto}
+}
+@media(pointer:coarse){.il-plan-add,.il-fleet-request-option,.il-more-item,.il-inbox-open{min-height:44px}}
+@media(max-height:500px) and (orientation:landscape){.modal .box{max-height:calc(100dvh - 8px);padding-top:12px}.il-plan-pool{max-height:24dvh}}

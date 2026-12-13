@@ -263,7 +263,7 @@ function ilFleetCalendarSetFilter(kind,value){
  if(kind==='type')V.ilFleetCalendarType=value;
  render();
 }
-function ilFleetCalendar(d){
+function ilFleetCalendar(d,embedded=false){
  const first=V.ilFleetWeek||todayISO(),dates=Array.from({length:7},(_,i)=>ilFleetDateAdd(first,i)),today=todayISO();
  const machines=d.machines.filter(m=>m.state!=='archived'),categories=d.categories.filter(c=>machines.some(m=>m.category_id===c.id));
  const wanted=V.ilFleetCalendarCategory??V.ilFleetCategory??'',cat=categories.some(c=>c.id===wanted)?wanted:'';
@@ -277,7 +277,7 @@ function ilFleetCalendar(d){
    return '<td>'+ (r?'<span class="badge '+(r.status==='active'?'b':'d-or')+'">'+esc(r.project_name)+'</span>':m.state!=='available'?'<span class="badge '+(m.state==='maintenance'?'d-or':'n')+'">'+esc(ilFleetOperationalLabel(m.state))+'</span>':'<span class="mut">Vrij</span>')+'</td>';
   }).join('')+'</tr>';
  }).join('')).join('');
- return '<div class="card"><div class="row">'+ilFleetBtn('‹','ilFleetWeek(-7)')+'<b class="col">'+esc(first)+' – '+esc(dates[6])+'</b>'+ilFleetBtn('›','ilFleetWeek(7)')+'</div><div class="mut">Gereserveerd en in verhuur · inname omvat ook niet-aangerekende weekenddagen.</div>'+filters+(count?'<div class="wb il-fleet-calendar"><table><thead><tr><th scope="col" class="il-fleet-cal-sticky">Machinetype / machine</th>'+dates.map(d=>'<th scope="col">'+esc(fmtDay(d))+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>':'<div class="empty">Geen machines voor deze filters.</div>')+'</div>';
+ return '<div class="card">'+(embedded?'':'<div class="row">'+ilFleetBtn('‹','ilFleetWeek(-7)')+'<b class="col">'+esc(first)+' – '+esc(dates[6])+'</b>'+ilFleetBtn('›','ilFleetWeek(7)')+'</div>')+'<div class="mut">Gereserveerd en in verhuur · inname omvat ook niet-aangerekende weekenddagen.</div>'+filters+(count?'<div class="wb il-fleet-calendar" tabindex="0" role="region" aria-label="Materieelplanning"><table><thead><tr><th scope="col" class="il-fleet-cal-sticky">Machinetype / machine</th>'+dates.map(d=>'<th scope="col">'+esc(fmtDay(d))+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>':'<div class="empty">Geen machines voor deze filters.</div>')+'</div>';
 }
 function ilFleetAlerts(){
  if(!isStaff())return '';

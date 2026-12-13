@@ -344,7 +344,7 @@ input[type=text],input[type=password],input[type=search],input[type=date],textar
 .sg-catalog{margin:12px 0;border:1px solid var(--line);border-radius:12px;padding:10px}.sg-catalog summary{font-weight:700;cursor:pointer;padding:6px}.sg-list{max-height:420px;overflow:auto;overscroll-behavior:contain}.sg-row{display:flex;align-items:center;gap:7px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}.sg-row[hidden]{display:none!important}.sg-row input{width:53px;padding:6px;text-align:center;flex:none}.sg-img{width:38px;height:40px;object-fit:contain;flex:none}.sg-arrow,.sg-detour,.sg-speed,.sg-code{width:38px;min-width:38px;min-height:32px;display:inline-flex;align-items:center;justify-content:center;font-weight:750;font-size:12px;text-align:center}.sg-arrow{background:#08619c;color:#fff;border-radius:50%;height:38px;font-size:27px}.sg-detour{background:#f8a52a;color:#111;font-size:25px;border:1px solid #222;border-radius:4px}.sg-speed{border:4px solid #d40020;border-radius:50%;height:38px;background:white;font-size:15px;color:#111}.sg-code{border:1px solid var(--line);border-radius:5px;color:var(--mut);overflow-wrap:anywhere}.sg-selected{padding:10px;background:#f7f8f6;border-radius:10px;margin:10px 0}.sg-selected .sg-row:last-child{border:0}.il-text-options{display:grid;gap:7px;margin:6px 0 12px}.il-text-option{display:block;width:100%;text-align:left;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card,#fff);color:var(--ink);font:inherit;font-weight:600;cursor:pointer}.il-text-option.on{background:#e8f3d9;color:#263c17;border-color:#82b34d}.il-hour-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:6px 0 12px}.il-hour-grid .chip{width:100%;text-align:center;min-height:40px}.il-order-section{margin:14px 0;padding-top:12px;border-top:1px solid var(--line)}
 .il-address-search{display:flex;align-items:center;gap:8px}.il-address-search input{flex:1;min-width:0}.il-address-search button{flex:none}.il-address-results{display:grid;gap:6px;margin:6px 0}.il-address-results small{display:block;font-weight:400;white-space:normal}.il-address-results button{white-space:normal;overflow-wrap:anywhere}
 </style>
-<link rel="stylesheet" href="css/infralink.css">
+<link rel="stylesheet" href="css/infralink.css?v=3.3.28">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.svg">
 <meta name="apple-mobile-web-app-title" content="InfraLink">
@@ -585,7 +585,7 @@ function subscribeData(){
 
 /* ============ Navigatie ============ */
 let V={tab:'todo',pid:null,ptab:'a',selT:{},route:null,back:false};
-function go(tab,pid=null,actionKey=null){if(tab==='action')V.ilAction=actionKey;if(tab==='project'&&(V.tab!=='project'||V.pid!==pid)){V.psection='tasks';V.ptab='all'}V.tab=tab;V.pid=pid;if(pid)V.ptab=V.ptab||'a';render();scrollTo(0,0)}
+function go(tab,pid=null,actionKey=null){IL_SCROLL_SCREEN='';if(tab==='action')V.ilAction=actionKey;if(tab==='project'&&(V.tab!=='project'||V.pid!==pid)){V.psection='tasks';V.ptab='all'}V.tab=tab;V.pid=pid;if(pid)V.ptab=V.ptab||'a';render();scrollTo(0,0)}
 $('#back').onclick=()=>go('projects');
 $('#gear').onclick=()=>settings();
 $('#ilsearch').onclick=()=>ilSearch();
@@ -616,13 +616,38 @@ function ilNavigation(role,hasPlanning,counts={}){
  return order.map(k=>[k,...entries[k],counts[k]||0]);
 }
 /* IL-3.3.27 role navigation end */
+
+/* IL responsive navigation: all permissions still come from ilNavigation. */
+function ilCompactNav(nav,role){
+ const primary=role==='beheerder'?['dash','inbox','planning','projects']:role==='werfleider'?['projects','inbox','todo','action']:nav.slice(0,4).map(x=>x[0]);
+ return {main:nav.filter(x=>primary.includes(x[0])),more:nav.filter(x=>!primary.includes(x[0]))};
+}
+let IL_NAV_MORE=[];
+function ilMoreMenu(){
+ if(AUTH.state!=='ok'||!IL_NAV_MORE.length)return;
+ const allowed=new Set(ilNavigation(AUTH.role,hasPlan()).map(x=>x[0]));
+ modal('<h3>Meer functies</h3><div class="il-more-list">'+IL_NAV_MORE.filter(([k])=>allowed.has(k)).map(([k,i,l,n])=>'<button class="btn sec il-more-item" data-tab="'+esc(k)+'" onclick="closeModal();go(this.dataset.tab)"><span>'+i+'</span><b>'+esc(l)+'</b>'+(n?'<span class="badge">'+n+'</span>':'')+'<span aria-hidden="true">›</span></button>').join('')+'</div><button class="btn sec big" onclick="closeModal()">Sluiten</button>');
+}
+function ilBoardScrollKey(){
+ return V.tab==='planning'?JSON.stringify([V.tab,V.ilPlanMode||'week',V.ilPlanDate||todayISO(),V.ilPlanPerson||'',!!V.ilPlanFocus]):V.tab==='fleet'?'fleet:'+String(V.ilFleetView||'machines')+':'+String(V.ilFleetWeek||''):'';
+}
+let IL_SCROLL_SCREEN='';
+function ilCaptureBoardScroll(){
+ const key=ilBoardScrollKey(),main=$('#main'),same=key&&key===IL_SCROLL_SCREEN;IL_SCROLL_SCREEN=key;
+ return same?[...main.querySelectorAll('.il-plan-table,.il-time-scroll,.il-fleet-calendar')].map(e=>[e.scrollLeft,e.scrollTop]):[];
+}
+function ilRestoreBoardScroll(positions){
+ [...$('#main').querySelectorAll('.il-plan-table,.il-time-scroll,.il-fleet-calendar')].forEach((e,i)=>{if(positions[i]){e.scrollLeft=positions[i][0];e.scrollTop=positions[i][1]}});
+}
+
 function render(){
   pdState();opsFinanceState();qsPlanState();ilFleetState();
   DESK0=isDesk();document.body.classList.toggle('desk',DESK0);
   const login=AUTH.state!=='ok'||!!IL_RECOVERY_UID||!!IL_INVITE_TOKEN;
   document.body.classList.toggle('login',login);
+  document.body.dataset.screen=login?'login':V.tab;
   $('#top').style.display=login?'none':'';$('#pagehead').style.display=login?'none':'';
-  if(login){$('#main').innerHTML=vLogin();fillNames();return}
+  if(login){IL_NAV_MORE=[];IL_SCROLL_SCREEN='';$('#main').innerHTML=vLogin();fillNames();return}
   const B=isBeheer(),W=isWerf(),ST=B||W;
   $('#ilsearch').hidden=!ST;
   $('#gear').textContent='⚙︎ Instellingen';$('#gear').setAttribute('aria-label','Instellingen');
@@ -631,15 +656,18 @@ function render(){
   const NAV=ilNavigation(AUTH.role,PL,{todo:openTasks().length,planning:due,home:due,beheer:B?pendingN():0,inbox:ilNoticeCount()});
   const okTabs=NAV.map(x=>x[0]);if(!U0)okTabs.push('project');
   if(!okTabs.includes(V.tab))V.tab=NAV[0][0];
-  $('#nav').innerHTML=NAV.map(([k,i,l,c])=>{const active=V.tab===k||(V.tab==='project'&&k==='projects');return `<button class="${active?'on':''}" ${active?'aria-current="page"':''} onclick="go('${k}')"><span>${i}</span><span class="il-nav-label">${l}</span>${c?`<i class="cnt">${c}</i>`:''}</button>`}).join('');
+  document.body.dataset.screen=V.tab;
+  const compact=ilCompactNav(NAV,AUTH.role),moreKeys=new Set(compact.more.map(x=>x[0]));IL_NAV_MORE=compact.more;
+  $('#nav').innerHTML=NAV.map(([k,i,l,c])=>{const active=V.tab===k||(V.tab==='project'&&k==='projects');return `<button class="${active?'on ':''}${moreKeys.has(k)?'il-nav-secondary':''}" ${active?'aria-current="page"':''} onclick="go('${k}')"><span>${i}</span><span class="il-nav-label">${l}</span>${c?`<i class="cnt">${c}</i>`:''}</button>`}).join('')+(compact.more.length?`<button class="il-nav-more ${moreKeys.has(V.tab)?'on':''}" aria-label="Meer functies" onclick="ilMoreMenu()"><span aria-hidden="true">⋯</span><span class="il-nav-label">Meer</span>${compact.more.some(x=>x[3])?'<i class="cnt">!</i>':''}</button>`:'');
   $('#back').style.display=V.tab==='project'?'':'none';
-  {const nv=$('#nav');if(!nv.dataset.w){nv.dataset.w=1;nv.addEventListener('wheel',e=>{if(nv.scrollWidth>nv.clientWidth&&Math.abs(e.deltaY)>Math.abs(e.deltaX)){nv.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false})}const on=nv.querySelector('button.on');if(on&&nv.scrollWidth>nv.clientWidth){const l=on.offsetLeft-nv.offsetLeft,r=l+on.offsetWidth;if(l<nv.scrollLeft||r>nv.scrollLeft+nv.clientWidth)nv.scrollLeft=Math.max(0,l-40)}}
+  {const nv=$('#nav');if(!nv.dataset.w){nv.dataset.w=1;nv.addEventListener('wheel',e=>{if(nv.scrollWidth>nv.clientWidth&&Math.abs(e.deltaY)>Math.abs(e.deltaX)){nv.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false})}const on=[...nv.querySelectorAll('button.on')].find(b=>b.offsetWidth>0);if(on&&nv.scrollWidth>nv.clientWidth){const l=on.offsetLeft-nv.offsetLeft,r=l+on.offsetWidth;if(l<nv.scrollLeft||r>nv.scrollLeft+nv.clientWidth)nv.scrollLeft=Math.max(0,l-40)}}
   const p=V.tab==='project'?proj(V.pid):null;
   $('#title').textContent=p?p.naam:(TITLES[V.tab]||'');
   {let hl=$('#hello');if(!hl){hl=document.createElement('div');hl.id='hello';hl.className='hello';$('#pagehead').insertBefore(hl,$('#title'))}const hr=new Date().getHours(),nm=(myName()||'').split(' ')[0];hl.innerHTML=p?'':`${hr<12?'Goedemorgen':hr<18?'Goedemiddag':'Goedenavond'}${nm?', <b>'+esc(nm)+'</b>':''}${AUTH.role?' '+roleBadge(AUTH.role):''}`;hl.style.display=p?'none':''}
   document.body.classList.toggle('offl',!navigator.onLine);
+  const boardScroll=ilCaptureBoardScroll();
   $('#main').innerHTML=tipCard()+({inbox:vInbox,fleet:vFleet,action:vAction,calc:vCalc,klaar:vKlaar,home:vHome,planning:vPlanning,todo:vTodo,projects:vProjects,project:vProject,route:vRoute,dash:vDash,beheer:vBeheer,aanvraag:vAanvraag})[V.tab]();
-  fillNames();fillMissingAdres();
+  ilRestoreBoardScroll(boardScroll);fillNames();fillMissingAdres();
 }
 
 /* InfraLink 3.0: local search of existing role-visible records, no new data requests. */
