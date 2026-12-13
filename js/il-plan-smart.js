@@ -47,7 +47,7 @@ function ilPlanTaskMenu(id){const i=qsPlanItem(id);if(!i)return;if(i.kind==='pla
  modal('<h3>'+esc(ilPlanTitle(i))+'</h3><div class="mut">'+esc(proj(i.pid)?.naam||'')+'</div><p>'+esc(i.adres||'Geen adres')+'</p>'+ilPlanDue(i,i.gepland)+'<p>'+esc(ilPlanTimeLabel(i)||'Zonder startuur')+' · '+hourText(ilPlanDuration(i)/60)+' u</p><button class="btn big" onclick="opsWorkDetail('+ilArg(id)+')">Opdracht bekijken</button>'+(ilPlanCanMove(i)?'<button class="btn sec big" onclick="wbOpen('+ilArg(id)+')">Planning aanpassen</button>'+(i.genomen?'<button class="btn sec big" onclick="ilPlanUnassign('+ilArg(id)+')">Uit planning halen</button>':''):'')+'<button class="btn sec big" onclick="closeModal()">Sluiten</button>');
 }
 async function ilPlanUnassign(id){if(!isBeheer()||!ilPlanCanMove(qsPlanItem(id)))return;if(!await ask('Deze opdracht opnieuw bij In te plannen zetten?','Uit planning halen'))return;try{await qsStage(id,clearAssignment());closeModal();toast('Opdracht terug bij In te plannen')}catch(e){planError(e)}}
-function ilPlanDurationInput(v){return '<label>Geplande duur</label><select onchange="ASG.duration=Number(this.value)">'+Array.from({length:48},(_,k)=>(k+1)*15).map(n=>'<option value="'+n+'" '+(n===ASG.duration?'selected':'')+'>'+hourText(n/60)+' u</option>').join('')+'</select><div class="mut">Geschatte werkduur van de werfleider blijft behouden.</div>'}
+function ilPlanDurationInput(v){return '<label>Geplande duur</label><select onchange="ASG.duration=Number(this.value);ilPlanUpdateEnd()">'+Array.from({length:48},(_,k)=>(k+1)*15).map(n=>'<option value="'+n+'" '+(n===ASG.duration?'selected':'')+'>'+hourText(n/60)+' u</option>').join('')+'</select><div class="mut">Geschatte werkduur van de werfleider blijft behouden.</div>'}
 function ilPlanWorkerDay(items,day){if(!items.length)return '';const s=ilPlanDayStats(items),first=s.first,road=s.legs.filter(l=>l.minutes!==null&&l.minutes>0),unknown=s.unknown;
  return '<section class="card il-day-start"><div class="mut">Jouw werkdag · '+esc(fmtDay(day))+'</div><h3>'+(first?'Start om '+esc(first.uur):'Startuur nog niet vastgelegd')+'</h3><div class="mut">'+items.length+' opdrachten · '+hourText(s.work/60)+' u gepland werk'+(s.travel?' · '+esc(ilPlanTravelText(s)):'')+'</div>'+(s.untimed?'<div class="mut">'+s.untimed+' opdracht(en) zonder startuur</div>':'')+(s.finish!==null?'<div>Laatste gepland einde: '+ilPlanClock(s.finish)+'</div>':'')+road.map(l=>'<div class="il-worker-leg"><span>Rit naar '+esc(l.to.adres||ilPlanTitle(l.to))+'</span><b>'+l.minutes+' min'+(l.source==='estimate'?' (raming)':'')+'</b></div>').join('')+(unknown?'<div class="mut">Niet alle rijtijden konden worden berekend.</div>':'')+'</section>';
 }
@@ -101,6 +101,20 @@ async function ilPlanAccept(n){
  const fresh=ilPlanSuggest(qsPlanItems(),[r],[p.day],ilFleetData(),false).find(x=>JSON.stringify(x.items)===JSON.stringify(p.items));if(!fresh)return toast('Voorstel gewijzigd. Vernieuw eerst.');
  const owner=AUTH.id;if(!await ask(p.items.length+' opdrachten inplannen bij '+p.name+' op '+fmtDay(p.day)+'? Deze worden nog niet verstuurd.','Inplannen'))return;if(AUTH.id!==owner||!isBeheer())return;
  let nDone=0;
- for(const x of p.items){try{const i=qsPlanItem(x.id);if(!i||i.genomen||i.gepland||!ilPlanAssistantEligible(i,p.day,ilFleetData()))throw Error('Opdracht gewijzigd');await qsStage(x.id,{genomen:r.ids[0],genomenNaam:r.naam,genomenOp:Date.now(),gepland:p.day,uur:x.h,ilPlanDuration:x.duration,toegewezenDoor:AUTH.id,toegewezenNaam:myName(),volg:null,ingeschreven:null,inschrGezien:null});nDone++}catch(e){break}}
+ for(const x of p.items){try{const i=qsPlanItem(x.id);if(!i||i.genomen||i.gepland||!ilPlanAssistantEligible(i,p.day,ilFleetData()))throw Error('Opdracht gewijzigd');await qsStage(x.id,{genomen:r.ids[0],genomenNaam:r.naam,genomenOp:Date.now(),gepland:p.day,uur:x.h,ilPlanDuration:x.duration,toegewezenDoor:AUTH.id,toegewezenNaam:myName(),volg:1000+nDone,ingeschreven:null,inschrGezien:null});nDone++}catch(e){break}}
  closeModal();toast(nDone+' van '+p.items.length+' opdrachten ingepland. Controleer de kalender. Nog niet verstuurd.');
+}
+
+function ilPlanUpdateEnd(){const e=document.getElementById('il-plan-end');if(e&&ASG)e.textContent=ASG.h&&ilPlanMinutes(ASG.h)!==null?'Gepland einde: '+ilPlanClock(ilPlanMinutes(ASG.h)+ASG.duration):''}
+async function ilPlanCheckAssignment(st,g,team,day){
+ const warnings=[],ids=st.ids,add=ids.map(id=>({...qsPlanItem(id),...(ids.length===1?{uur:st.h||null,ilPlanDuration:st.duration}:{uur:null})}));
+ for(const r of [g,...team]){
+  const cap=opsCapacityFor(r.ids,day);if(!cap){toast(r.naam+' is afwezig');return false}
+  const all=[...dagItems(r.ids,r.naam,day,ids),...add],s=ilPlanDayStats(all);
+  if(s.total>cap*60)warnings.push(r.naam+': '+hourText(s.total/60)+' / '+cap+' u inclusief rijtijd');
+  if(s.unknown)warnings.push(r.naam+': '+s.unknown+' rit(ten) onbekend');
+  if(s.legs.some(l=>l.conflict))warnings.push(r.naam+': onvoldoende tijd voor verplaatsing');
+  if(add.some(i=>i.uur&&ilPlanOverlap(all.filter(x=>x.id!==i.id),i.uur,urenVan(i))))warnings.push(r.naam+': tijdsoverlap');
+ }
+ return !warnings.length||await ask([...new Set(warnings)].join('\n')+'\nToch inplannen?','Inplannen');
 }
