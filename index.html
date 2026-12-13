@@ -362,6 +362,8 @@ input[type=text],input[type=password],input[type=search],input[type=date],textar
 <script src="js/config.js"></script>
 <script src="js/qsdb.js"></script>
 <script src="js/il-fleet.js"></script>
+<link rel="stylesheet" href="css/il-nacalculatie.css">
+<script src="js/il-nacalculatie.js"></script>
 <script src="js/il-orders.js"></script>
 <script src="js/il-planning.js"></script>
 <script src="js/il-plan-smart.js"></script>
@@ -597,7 +599,7 @@ const doneP=()=>S.projects.filter(p=>p.status==='klaar');
 
 const SAW=`<svg width="1.25em" height="1.25em" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" stroke="currentColor" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="round" style="vertical-align:-0.18em" aria-hidden="true"><path d="M20.00 12.00 L22.48 12.71 L19.28 15.31 L19.21 15.47 L21.13 17.18 L17.13 18.14 L16.99 18.25 L17.98 20.63 L13.95 19.76 L13.78 19.80 L13.64 22.37 L10.40 19.84 L10.22 19.80 L8.98 22.06 L7.15 18.36 L7.01 18.25 L4.92 19.75 L4.87 15.63 L4.79 15.47 L2.25 15.91 L4.00 12.18 L4.00 12.00 L1.52 11.29 L4.72 8.69 L4.79 8.53 L2.87 6.82 L6.87 5.86 L7.01 5.75 L6.02 3.37 L10.05 4.24 L10.22 4.20 L10.36 1.63 L13.60 4.16 L13.78 4.20 L15.02 1.94 L16.85 5.64 L16.99 5.75 L19.08 4.25 L19.13 8.37 L19.21 8.53 L21.75 8.09 L20.00 11.82Z"/><circle cx="12" cy="12" r="2.2"/></svg>`;
 const LOGO=w=>`<svg width="${w}" height="${w}" viewBox="0 0 100 100" fill="none" stroke="#A3D65C" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M45 30H35a20 20 0 0 0 0 40h10M55 30h10a20 20 0 0 1 0 40H55M35 50h30"/></svg>`;
-const TITLES={inbox:'Inbox',fleet:'Machinepark',action:'Actiecentrum',calc:'Calculatie',klaar:'Afgewerkt',home:'Mijn opdrachten',planning:'Planning',todo:'Opdrachten',projects:'Projecten',route:'Routeplanner',dash:'Dashboard',beheer:'Beheer',aanvraag:'Voegvulling aanvragen'};
+const TITLES={inbox:'Inbox',fleet:'Machinepark',action:'Actiecentrum',calc:'Nacalculatie',klaar:'Afgewerkt',home:'Mijn opdrachten',planning:'Planning',todo:'Opdrachten',projects:'Projecten',route:'Routeplanner',dash:'Dashboard',beheer:'Beheer',aanvraag:'Voegvulling aanvragen'};
 const TIPS={beheerder:'Je ziet alles. Onder Beheer wijzig je de inlogcodes en de rollen, onder Instellingen het startadres. Verwijderde projecten blijven in de prullenbak.',werfleider:'Je ziet alles en maakt projecten en aanvragen aan. Onder Aanvragen vraag je voegvulling of signalisatie aan. Codes en instellingen zijn enkel voor management. Kosten en calculatie ziet enkel management.',uitvoerder:'Onder Mijn opdrachten zie je je gepubliceerde planning. Onder Afgewerkt vind je je afgewerkte opdrachten per project: daar kan je nog notities en foto’s toevoegen.',zelfstandige:'Onder Mijn opdrachten zie je je eigen planning. Bij het afronden vul je je gewerkte uren en je prijs in. Onder Afgewerkt kan je die nog aanpassen en notities en foto’s toevoegen.'};
 function tipCard(){const d=S.settings.tipsDone||{};if(!AUTH.role||d[AUTH.role]||V.tab==='project')return '';return `<div class="card" style="background:var(--or2)"><div class="row"><div class="col"><b>👋 Even uitleg</b><div class="mut" style="color:var(--ink)">${TIPS[AUTH.role]||''}</div></div><button class="btn sec sm" onclick="S.settings.tipsDone={...(S.settings.tipsDone||{}),['${AUTH.role}']:1};save();render()">Begrepen</button></div></div>`}
 addEventListener('online',()=>render());addEventListener('offline',()=>render());
@@ -607,7 +609,7 @@ const isDesk=()=>window.matchMedia('(min-width:1200px)').matches;
 let DESK0=null;window.addEventListener('resize',()=>{const d=isDesk();if(DESK0!==null&&d!==DESK0){DESK0=d;render()}});
 /* IL-3.3.27 role navigation */
 function ilNavigation(role,hasPlanning,counts={}){
- const entries={dash:['📊','Dashboard'],inbox:['✉','Inbox'],planning:['📅','Planning'],action:['🔔','Actiecentrum'],projects:['📁','Projecten'],todo:['✅','Opdrachten'],fleet:['⚙','Machinepark'],route:['🧭','Route'],calc:['🧮','Calculatie'],beheer:['🔑','Beheer'],home:['📅','Mijn opdrachten'],klaar:['✅','Afgewerkt']};
+ const entries={dash:['📊','Dashboard'],inbox:['✉','Inbox'],planning:['📅','Planning'],action:['🔔','Actiecentrum'],projects:['📁','Projecten'],todo:['✅','Opdrachten'],fleet:['⚙','Machinepark'],route:['🧭','Route'],calc:['🧮','Nacalculatie'],beheer:['🔑','Beheer'],home:['📅','Mijn opdrachten'],klaar:['✅','Afgewerkt']};
  const execution=['uitvoerder','zelfstandige'].includes(role);
  let order=role==='beheerder'?['dash','inbox','planning','action','projects','todo','fleet','route','calc','beheer']:
  role==='werfleider'?['projects','inbox','todo','action','planning','fleet','dash','route']:
@@ -1209,30 +1211,8 @@ function calcList(){const per=V.cper||'maand',pr=V.cprj||'',now=new Date(),m0=ne
   return S.projects.flatMap(p=>allV(p).filter(v=>v.taak&&(v.startOp||v.duurMan!=null||v.duur!=null||v.gedaan||opsHasCosts(v))).map(v=>({p,v}))).filter(({p,v})=>{if(pr&&p.id!==pr)return false;const t=v.eindOp||v.klaarOp||v.startOp||v.tijd||0;
     if(per==='maand')return t>=m0;if(per==='vorige')return t>=pm0&&t<m0;return true}).sort((a,b)=>(b.v.eindOp||b.v.klaarOp||b.v.startOp||0)-(a.v.eindOp||a.v.klaarOp||a.v.startOp||0))}
 function projKost(p){const T=tarieven();let m=0,e=0,n=0,z=0;allV(p).filter(v=>v.taak&&v.gedaan).forEach(v=>{const d=duurMin(v);if(d==null){z++;return}m+=d;n++;e+=d/60*(qsRate(v,T,catOf(v))??0)});return {m,e,n,z}}
-function kostCard(p){const k=projKost(p);if(!k.n&&!k.z)return '';return `<div class="card" style="margin-bottom:12px;display:flex;align-items:center;gap:10px"><div class="col"><div class="mut">Kostprijs gewerkte uren</div><b style="font-size:22px">${eur(k.e)}</b> <span class="mut">· ${fmtDuur(k.m)}${k.z?` · ${k.z} zonder tijd`:''}</span></div><button class="btn sec sm" onclick="V.cprj='${p.id}';V.cper='alles';go('calc')">🧮 Details</button></div>`}
-function vCalc(){
-  const T=tarieven(),L=calcList(),bezig=L.filter(x=>x.v.startOp&&!x.v.eindOp&&!x.v.gedaan),klaar=L.filter(x=>x.v.gedaan||!x.v.startOp||x.v.eindOp);
-  const tot={};CATS.forEach(([k])=>tot[k]={m:0,n:0,e:0});let geenTijd=0;
-  klaar.forEach(({v})=>{const m=duurMin(v);if(m==null){geenTijd++;return}const c=catOf(v);tot[c].m+=m;tot[c].n++;tot[c].e+=m/60*(qsRate(v,T,c)??0)});
-  const sumM=CATS.reduce((a,[k])=>a+tot[k].m,0),sumE=CATS.reduce((a,[k])=>a+tot[k].e,0);
-  let h=`<div class="card"><b>Uurtarieven</b><div class="mut" style="margin:2px 0 8px">Per uur, excl. btw. Nieuwe afgeronde opdrachten bewaren het ingestelde tarief; oudere opdrachten zonder vast tarief gebruiken het actuele tarief. Signalisatie wordt gerekend als losse man.</div>
-  ${CATS.map(([k,l])=>`<div class="row" style="margin-top:6px;align-items:center"><span class="col">${l}</span><span class="mut">€</span><input type="text" inputmode="decimal" id="tr-${k}" value="${T[k]!=null?String(T[k]).replace('.',','):''}" placeholder="0,00" style="width:110px;text-align:right"><span class="mut">/u</span></div>`).join('')}
-  <button class="btn sec big" style="margin-top:10px" onclick="saveTarieven()">Tarieven opslaan</button></div>`;
-  h+=`<div class="chips">${[['maand','Deze maand'],['vorige','Vorige maand'],['alles','Alles']].map(([k,l])=>`<button class="chip ${(V.cper||'maand')===k?'on':''}" onclick="V.cper='${k}';render()">${l}</button>`).join('')}</div>
-  <select onchange="V.cprj=this.value;render()" style="margin-bottom:12px"><option value="">Alle projecten</option>${S.projects.map(p=>`<option value="${p.id}" ${V.cprj===p.id?'selected':''}>${esc(p.naam)}</option>`).join('')}</select>`;
-  h+=`<div class="stat"><div><b>${fmtDuur(sumM)}</b>gewerkt</div><div><b style="font-size:22px">${eur(sumE)}</b>totaal</div><div><b>${klaar.length-geenTijd}</b>opdrachten</div></div>`;
-  h+=`<div class="card">${CATS.map(([k,l])=>`<div class="row" style="margin:4px 0"><span class="col">${l} <span class="mut">(${tot[k].n})</span></span><span style="width:70px;text-align:right">${fmtDuur(tot[k].m)}</span><b style="width:100px;text-align:right">${eur(tot[k].e)}</b></div>`).join('')}${geenTijd?`<div class="mut" style="margin-top:6px">${geenTijd} gedane opdracht${geenTijd>1?'en':''} zonder tijd: vul de tijd in met ✎.</div>`:''}</div>`;
-  const PK=S.projects.filter(p=>!V.cprj||p.id===V.cprj).map(p=>{let m=0,e=0;klaar.filter(x=>x.p.id===p.id).forEach(({v})=>{const d=duurMin(v)||0;m+=d;e+=d/60*(qsRate(v,T,catOf(v))??0)});return {p,m,e}}).filter(x=>x.m>0).sort((a,b)=>b.e-a.e);
-  if(PK.length)h+=`<h2>Kostprijs per project</h2><div class="card">${PK.map(({p,m,e})=>`<div class="row" style="margin:6px 0;align-items:center"><a href="#" class="col" style="color:inherit;font-weight:600" onclick="event.preventDefault();go('project','${p.id}')">${esc(p.naam)}</a><span class="mut" style="width:70px;text-align:right">${fmtDuur(m)}</span><b style="width:110px;text-align:right">${eur(e)}</b></div>`).join('')}</div>`;
-  h+=opsFinancialCard(klaar)+ilFleetCalcCard(sumE,klaar);
-  if(bezig.length)h+=`<h2>Nu bezig</h2>`+bezig.map(({p,v})=>`<div class="card"><b>${esc(p.naam)}</b> ${taskBadges(v)}<div class="mut">⏱ Sinds ${hm(v.startOp)} · ${fmtDuur(Math.round((Date.now()-v.startOp)/60000))}${v.startNaam?' · '+esc(v.startNaam):''}</div>${kanWerken(v)?`<button class="btn ok sm" style="margin-top:8px" onclick="doneVak('${p.id}','${v.id}')">⏹ Werk gedaan</button>`:''}</div>`).join('');
-  const G={};klaar.forEach(x=>(G[x.p.id]=G[x.p.id]||{p:x.p,l:[]}).l.push(x));
-  h+=`<div class="row" style="margin-top:18px"><h2 class="col" style="margin:0">Per project</h2>${klaar.length?`<button class="btn sec sm" onclick="calcCsv()">⬇ Excel (CSV)</button>`:''}</div>`;
-  h+=Object.values(G).map(({p,l})=>{const pm=l.reduce((a,{v})=>a+(duurMin(v)||0),0),pe=l.reduce((a,{v})=>a+(duurMin(v)||0)/60*(qsRate(v,T,catOf(v))??0),0);
-    return `<div class="card"><div class="row"><b class="col">${esc(p.naam)}</b><span class="mut">${fmtDuur(pm)}</span><b style="margin-left:10px">${eur(pe)}</b></div>`+l.map(({v})=>{const m=duurMin(v),c=catOf(v);
-      return `<div class="row" style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line);align-items:center"><div class="col"><span class="badge ${c==='boren'?'kb':c==='signa'?'ks':'kv'}">${esc(ilGeneralOrder(v)?ilOrderTitle(v):v.taak+(v.actie?' '+v.actie:''))}</span><div class="mut">${fmtD(v.eindOp||v.klaarOp||v.startOp||v.tijd)}${v.startOp?' · '+hm(v.startOp)+'–'+hm(v.eindOp):''}${v.duurMan!=null?' · aangepast':''}${v.startNaam||v.klaarNaam?' · '+esc(v.startNaam||v.klaarNaam):''}</div></div><div style="text-align:right"><b>${fmtDuur(m)}</b><div class="mut">${m==null?'':eur(m/60*(qsRate(v,T,c)??0))}</div></div><button class="btn sec sm" style="margin-left:8px" onclick="calcEdit('${v.id}')" aria-label="Tijd aanpassen">✎</button></div>`}).join('')+`</div>`}).join('')||'<div class="empty">Nog geen gewerkte uren in deze periode.<br>Gebruik ▶ Start en ✔ Werk gedaan bij een opdracht.</div>';
-  return h;
-}
+function kostCard(p){return isBeheer()?'<div class="card"><b>Nacalculatie</b><button class="btn sec sm" style="margin-left:10px" onclick="V.cprj='+ilArg(p.id)+';V.cper=\'alles\';V.ncTab=\'projects\';go(\'calc\')">Open financieel overzicht</button></div>':''}
+function vCalc(){return ncView()}
 function calcEdit(id){const v=RAW.items.find(x=>x.id===id);if(!isStaff()||!v)return;const m=duurMin(v);
   modal(`<h3 style="margin-top:0">Gewerkte tijd</h3><div class="mut">${esc(v.taak||'')}${v.startOp?' · gemeten '+hm(v.startOp)+'–'+hm(v.eindOp):''}</div>
   <div class="row" style="margin-top:10px"><div class="col"><label>Uren</label><input type="text" inputmode="numeric" id="ceh" value="${m==null?'':Math.floor(m/60)}"></div><div class="col"><label>Minuten</label><input type="text" inputmode="numeric" id="cem" value="${m==null?'':Math.round(m%60)}"></div></div>
