@@ -293,3 +293,18 @@ a{color:#426B24}footer{color:#64748B}.lg .tag{color:#CBD5E1}.lg .sv{letter-spaci
 .il-plan-calendar-controls .il-plan-filters input,.il-plan-calendar-controls .il-plan-filters select{min-width:0;width:100%;margin:0}
 @media(max-width:1050px){.il-plan-calendar-controls .il-plan-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:500px){.il-plan-calendar-controls.card{padding:10px}.il-plan-datebar{gap:8px}.il-plan-date-field{flex:1}.il-plan-date-field input{width:100%;min-width:0}.il-plan-period{flex:1 1 100%;min-width:0}.il-plan-calendar-controls .il-plan-filters{grid-template-columns:1fr 1fr}.il-plan-calendar-controls .il-plan-filters input[type=search]{grid-column:1/-1}}
+
+/* Week planning: visible hourly blocks and time-proportional assignments */
+.il-plan-table.il-week-table .cell{min-width:180px;padding:5px;vertical-align:top}
+.il-week-load{min-height:44px;font-size:11px;font-weight:600;line-height:1.3;padding:3px 2px}
+.il-week-load small{display:block;color:var(--mut);font-weight:400;font-size:10px}
+.il-week-grid{display:grid;grid-template-columns:37px minmax(0,1fr);border:1px solid var(--line);border-radius:5px;overflow:hidden;position:relative;background:var(--card)}
+.il-week-hours{display:flex;flex-direction:column;background:#F8FAFC;border-right:1px solid var(--line)}
+.il-week-slot{flex:1 1 0;min-height:0;display:flex;align-items:flex-start;justify-content:center;padding:3px 0;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--mut);font-size:10px;font-variant-numeric:tabular-nums;cursor:pointer}
+.il-week-slot:hover{background:#E9F3DA;color:var(--ink)}
+.il-week-track{position:relative;min-width:0;background:repeating-linear-gradient(to bottom,transparent 0,transparent 33px,#E2E8F0 33px,#E2E8F0 34px);cursor:crosshair}
+.il-week-track .il-week-block{position:absolute;box-sizing:border-box;min-height:0;max-height:100%;margin:0;padding:3px 4px;overflow:hidden;border-left-width:3px;border-radius:4px;line-height:1.15;z-index:2;cursor:pointer}
+.il-week-block b,.il-week-block small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px}.il-week-block b:first-child{font-size:10px;font-weight:750}.il-week-block b:nth-child(2){font-size:11px}
+.il-week-ride{position:absolute;right:0;width:18%;box-sizing:border-box;background:#E2E8F0;color:#475569;font-size:9px;overflow:hidden;writing-mode:vertical-rl;pointer-events:none;border-radius:3px}.il-week-ride.conflict{background:#FEE2E2;color:#991B1B}
+.il-week-unknown{margin-top:5px}.il-week-unknown>small{font-size:11px;color:var(--mut)}
+.il-time-inner{min-width:1040px}.il-time-axis span{font-size:11px;font-weight:600}.il-time-track{background-color:#fff}
