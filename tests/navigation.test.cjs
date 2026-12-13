@@ -27,3 +27,5 @@ test('inbox symbol resolves to an actual SVG in the shared icon converter',()=>{
   assert.equal(f.M[matches[0][1]],'inbox');assert.ok(f.svg('inbox').includes('<rect'));assert.ok(f.svg('inbox').includes('<path'));
  }
 });
+
+test('executors and contractors see Mijn opdrachten as their first tab',()=>{for(const r of ['uitvoerder','zelfstandige'])assert.equal(nav(r,false)[0][2],'Mijn opdrachten');assert.ok(h.includes("home:'Mijn opdrachten'"))});
