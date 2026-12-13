@@ -308,3 +308,8 @@ a{color:#426B24}footer{color:#64748B}.lg .tag{color:#CBD5E1}.lg .sv{letter-spaci
 .il-week-ride{position:absolute;right:0;width:18%;box-sizing:border-box;background:#E2E8F0;color:#475569;font-size:9px;overflow:hidden;writing-mode:vertical-rl;pointer-events:none;border-radius:3px}.il-week-ride.conflict{background:#FEE2E2;color:#991B1B}
 .il-week-unknown{margin-top:5px}.il-week-unknown>small{font-size:11px;color:var(--mut)}
 .il-time-inner{min-width:1040px}.il-time-axis span{font-size:11px;font-weight:600}.il-time-track{background-color:#fff}
+
+/* InfraLink product identity */
+.lg .il-brand-tag{font-size:20px;font-weight:650;letter-spacing:0;color:#E2E8F0;margin:16px 0 8px}
+.il-brand-intro{font-size:13px;line-height:1.55;color:#CBD5E1;max-width:390px;margin:0 auto 18px;padding:0 12px}
+body.login .lg{margin-top:4vh}body.login .il-account{box-shadow:0 12px 32px #0002}

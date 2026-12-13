@@ -2,7 +2,7 @@
 <html lang="nl">
 <head>
 <meta charset="utf-8">
-<title>InfraLink – Werfopvolging</title>
+<title>InfraLink | Projectbeheer &amp; planning</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#151D28">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -348,7 +348,15 @@ input[type=text],input[type=password],input[type=search],input[type=date],textar
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.svg">
 <meta name="apple-mobile-web-app-title" content="InfraLink">
-<meta name="description" content="InfraLink werfopvolging: voegvullingen aanvragen met foto en locatie, opdrachten en routes voor de uitvoerder.">
+<meta name="description" content="InfraLink is het digitale platform voor projectbeheer, personeelsplanning, opdrachtbeheer en materieelbeheer in de infrastructuursector.">
+<meta name="application-name" content="InfraLink">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="InfraLink">
+<meta property="og:title" content="InfraLink | Projectbeheer &amp; planning">
+<meta property="og:description" content="InfraLink is het digitale platform voor projectbeheer, personeelsplanning, opdrachtbeheer en materieelbeheer in de infrastructuursector.">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="InfraLink | Projectbeheer &amp; planning">
+<meta name="twitter:description" content="InfraLink is het digitale platform voor projectbeheer, personeelsplanning, opdrachtbeheer en materieelbeheer in de infrastructuursector.">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="js/config.js"></script>
@@ -371,7 +379,7 @@ input[type=text],input[type=password],input[type=search],input[type=date],textar
 </div>
 <div class="pagehead" id="pagehead"><button class="hbtn light" id="back" style="display:none">‹ Terug</button><h1 id="title"></h1></div>
 <main id="main"></main>
-<footer>© InfraLink · Werfopvolging · 3.2</footer>
+<footer>© InfraLink · Projectbeheer &amp; planning</footer>
 <input type="file" id="cam" accept="image/*" capture="environment" hidden>
 <input type="file" id="pick" accept="image/*" multiple hidden>
 <input type="file" id="planf" accept="image/*,application/pdf" hidden>
@@ -523,7 +531,7 @@ let SWR=null;try{if('serviceWorker' in navigator)navigator.serviceWorker.registe
 const wantsNotif=()=>isUitv()||isStaff();
 const notifOk=()=>'Notification' in window&&Notification.permission==='granted';
 async function askNotif(){if(!('Notification' in window)){toast('Dit toestel ondersteunt geen meldingen. Op iPhone: zet de app eerst op je beginscherm.');return}const r=await Notification.requestPermission();S.settings.notifAsked=1;save();toast(r==='granted'?'Meldingen staan aan':'Meldingen niet toegestaan. Je kan dit wijzigen in de instellingen van je browser.');render()}
-function notify(title,body){if(!notifOk())return;try{const o={body,icon:'icon.svg',badge:'icon.svg',tag:'qs-'+Date.now()};if(SWR&&SWR.showNotification)SWR.showNotification(title,o);else new Notification(title,o)}catch(e){}}
+function notify(title,body){if(!notifOk())return;try{const o={body,icon:'icon.svg',badge:'icon.svg',tag:'infralink-'+Date.now()};if(SWR&&SWR.showNotification)SWR.showNotification(title,o);else new Notification(title,o)}catch(e){}}
 function notifCard(){if(!AUTH.role||!wantsNotif()||!('Notification' in window)||Notification.permission!=='default'||S.settings.notifAsked||(V.tab!=='todo'&&V.tab!=='home'))return '';return `<div class="card" style="background:var(--or2)"><div class="row"><div class="col"><b>🔔 Meldingen aanzetten?</b><div class="mut">${isUitv()?'Krijg een melding als er een opdracht voor jou wordt ingepland.':'Krijg een melding bij nieuwe opdrachten en inschrijvingen.'}</div></div></div><div class="row" style="margin-top:10px"><button class="btn col" onclick="askNotif()">Aanzetten</button><button class="btn sec col" onclick="S.settings.notifAsked=1;save();render()">Later</button></div></div>`}
 let SEEN=null;
 let MINE=null;
@@ -973,7 +981,7 @@ function opsFinanceState(){
   return QFIN;
 }
 function opsFinanceMessage(){
-  return `<div class="mut">Uitgebreide kosten gebruiken een afzonderlijke afgeschermde tabel. Laat eerst <a href="https://github.com/ArthurE2706/q-service/blob/main/supabase/qs-finance.sql" target="_blank" rel="noopener">supabase/qs-finance.sql</a> uitvoeren door de Supabase-beheerder, indien nog niet gebeurd. Bij een verbindingsfout: probeer opnieuw.</div>`;
+  return `<div class="mut">Uitgebreide kosten gebruiken een afzonderlijke afgeschermde tabel. Laat eerst de InfraLink-migratie voor calculatie (qs-finance.sql) uitvoeren door de Supabase-beheerder, indien nog niet gebeurd. Bij een verbindingsfout: probeer opnieuw.</div>`;
 }
 async function opsFinanceRefresh(){
   const st=opsFinanceState();if(!st.owner||st.state==='loading')return;st.state='loading';if(V.tab==='calc')render();
@@ -2266,7 +2274,7 @@ function pdfOut(blob,fn,titel){PDFOUT={blob,fn};const f=new File([blob],fn,{type
 async function pdfShare(){const o=PDFOUT;if(!o)return;try{await navigator.share({files:[new File([o.blob],o.fn,{type:'application/pdf'})],title:o.fn});closeModal()}catch(e){if(e&&e.name!=='AbortError')toast('Delen lukt niet, gebruik Downloaden')}}
 function pdfDown(){const o=PDFOUT;if(!o)return;const a=document.createElement('a');a.href=URL.createObjectURL(o.blob);a.download=o.fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);toast('PDF bewaard')}
 /* ============ WhatsApp ============ */
-function appLink(){try{return location.href.split('#')[0]}catch(e){return ''}}
+function appLink(){return ilPublicAppUrl()}
 async function waShare(id,afterFinish){
   const p=proj(id);if(!p)return;const ctel=p.doorTel||await telOf(p.door),cn=p.doorNaam||'de aanmaker';const txt=`Project "${p.naam}" ${p.status==='klaar'?'is klaar ('+fmtD(p.klaarOp||Date.now())+').':'is nog in uitvoering.'}\nBekijk het in de InfraLink-app: ${appLink()}#project-${p.id}`;
   const num=ctel||(S.settings.wa||'').replace(/[^\d]/g,'');
@@ -2406,7 +2414,7 @@ async function codeGo(){
   }catch(e){toast(e&&e.message==='anon'?'Inloggen is nog niet ingeschakeld (Supabase: anonymous sign-ins).':'Inloggen mislukt. Controleer je verbinding.');const b=$('#cb');if(b)b.disabled=false}
 }
 function vLogin(){
-  const logo=`<div class="lg"><div>${LOGO(120)}</div><div class="sv">INFRALINK</div><div class="tag">Werfopvolging voor boren, voegwerk en signalisatie</div></div>`;
+  const logo=`<div class="lg"><div>${LOGO(120)}</div><div class="sv">INFRALINK</div><div class="tag il-brand-tag">Projecten. Planning. Uitvoering.</div><p class="il-brand-intro">Eén platform voor projectbeheer, slimme personeelsplanning en materieelbeheer in de infrastructuursector.</p></div>`;
   const st=AUTH.state;let b;
   if(IL_RECOVERY_UID)b=ilAuthPasswordMarkup(true);
   else if(st==='loading')b='<div class="card" style="text-align:center"><span class="mut">Aanmelden…</span></div>';

@@ -1,3 +1,23 @@
-{ "name": "InfraLink", "short_name": "InfraLink", "start_url": "/", "display": "standalone",
-  "background_color": "#151D28", "theme_color": "#151D28",
-  "icons": [ { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" } ] }
+{
+  "name": "InfraLink",
+  "short_name": "InfraLink",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#151D28",
+  "theme_color": "#151D28",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "description": "InfraLink is het digitale platform voor projectbeheer, personeelsplanning, opdrachtbeheer en materieelbeheer in de infrastructuursector.",
+  "lang": "nl-BE",
+  "categories": [
+    "business",
+    "productivity"
+  ],
+  "scope": "/"
+}

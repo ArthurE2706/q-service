@@ -1,6 +1,16 @@
 /* InfraLink 3.3.14 — opt-in conversion of the current identity. */
 let IL_RECOVERY_UID=null,IL_LOGIN_LEGACY=false,IL_AUTH_BUSY=false,IL_AUTH_INFO='';
-function ilAuthRedirect(mode){return location.origin+location.pathname+'?il-auth='+mode}
+// Set publicAppUrl only after the new HTTPS domain and Supabase redirect allowlist are configured.
+function ilPublicAppUrl(){
+ const current=new URL(location.pathname,location.origin);
+ try{
+  const configured=window.QS_CONFIG?.publicAppUrl;
+  if(configured){const u=new URL(configured);if(u.protocol==='https:'&&!u.username&&!u.password&&!u.search&&!u.hash)return u.href}
+ }catch(e){}
+ return current.href;
+}
+// Auth callbacks stay on the origin on which signup/recovery started (session compatibility).
+function ilAuthRedirect(mode){const u=new URL(location.pathname,location.origin);u.searchParams.set('il-auth',mode);return u.href}
 function ilAuthMode(){return new URLSearchParams(location.search).get('il-auth')}
 function ilAuthClearRedirect(){if(!ilAuthMode())return;const u=new URL(location.href);u.searchParams.delete('il-auth');history.replaceState(null,'',u.pathname+u.search+u.hash)}
 function ilAuthVerified(u){return !!(u&&u.is_anonymous===false&&u.email&&u.email_confirmed_at)}
@@ -8,7 +18,7 @@ function ilAuthEmail(s){return String(s||'').trim().toLowerCase()}
 function ilAuthError(e){return String(e?.message||'Controleer de verbinding.').slice(0,220)}
 function ilAuthPasswordValid(a,b){return typeof a==='string'&&a.length>=12&&a===b}
 function ilAuthLoginMarkup(){
- return '<div class="card il-account"><h2>Inloggen</h2><p class="mut">Gebruik je persoonlijke account.</p>'+(IL_AUTH_INFO?'<p role="status" class="mut">'+esc(IL_AUTH_INFO)+'</p>':'')+'<form onsubmit="event.preventDefault();ilAuthLogin()"><label for="il-email">E-mailadres</label><input id="il-email" type="email" autocomplete="username" required><label for="il-pw">Wachtwoord</label><input id="il-pw" type="password" autocomplete="current-password" required><button type="submit" class="btn big" id="il-auth-login">Inloggen</button></form><button type="button" class="btn sec big" onclick="ilAuthForgot()">Wachtwoord vergeten?</button><div class="mut">Nog geen account? Vraag management om een persoonlijke uitnodigingslink.</div></div>';
+ return '<div class="card il-account"><h2>Inloggen bij InfraLink</h2><p class="mut">Log in met je persoonlijke account voor toegang tot je projecten, planning en opdrachten.</p>'+(IL_AUTH_INFO?'<p role="status" class="mut">'+esc(IL_AUTH_INFO)+'</p>':'')+'<form onsubmit="event.preventDefault();ilAuthLogin()"><label for="il-email">E-mailadres</label><input id="il-email" type="email" autocomplete="username" required><label for="il-pw">Wachtwoord</label><input id="il-pw" type="password" autocomplete="current-password" required><button type="submit" class="btn big" id="il-auth-login">Inloggen</button></form><button type="button" class="btn sec big" onclick="ilAuthForgot()">Wachtwoord vergeten?</button><div class="mut">Nog geen account? Vraag management om een persoonlijke uitnodigingslink.</div></div>';
 }
 async function ilAuthLogin(){
  if(IL_AUTH_BUSY||!SB)return;const email=ilAuthEmail($('#il-email')?.value),password=$('#il-pw')?.value,btn=$('#il-auth-login');
@@ -19,11 +29,11 @@ async function ilAuthLogin(){
 }
 function ilAuthForgot(){
  const email=ilAuthEmail($('#il-email')?.value);
- modal('<div class="il-account"><h3>Wachtwoord vergeten?</h3><p class="mut">Vraag een herstellink aan voor je persoonlijke account.</p><form onsubmit="event.preventDefault();ilAuthSendReset()"><label for="il-reset-email">E-mailadres</label><input id="il-reset-email" type="email" autocomplete="email" required value="'+esc(email)+'"><button class="btn big" id="il-reset-send">Herstellink versturen</button></form><button class="btn sec big" onclick="closeModal()">Terug</button></div>');
+ modal('<div class="il-account"><h3>Wachtwoord vergeten?</h3><p class="mut">Ontvang een veilige herstellink voor je persoonlijke InfraLink-account.</p><form onsubmit="event.preventDefault();ilAuthSendReset()"><label for="il-reset-email">E-mailadres</label><input id="il-reset-email" type="email" autocomplete="email" required value="'+esc(email)+'"><button class="btn big" id="il-reset-send">Herstellink versturen</button></form><button class="btn sec big" onclick="closeModal()">Terug</button></div>');
 }
 async function ilAuthSendReset(){
  if(IL_AUTH_BUSY||!SB)return;const email=ilAuthEmail($('#il-reset-email')?.value),btn=$('#il-reset-send');if(!email)return;IL_AUTH_BUSY=true;btn.disabled=true;
- try{const {error}=await SB.auth.resetPasswordForEmail(email,{redirectTo:ilAuthRedirect('recovery')});if(error)throw error;closeModal();IL_AUTH_INFO='Als dit e-mailadres geregistreerd is, ontvang je een herstellink. Controleer ook spam.';render()}
+ try{const {error}=await SB.auth.resetPasswordForEmail(email,{redirectTo:ilAuthRedirect('recovery')});if(error)throw error;closeModal();IL_AUTH_INFO='Als dit e-mailadres geregistreerd is, ontvang je een InfraLink-herstellink. Controleer ook je ongewenste e-mail.';render()}
  catch(e){toast('Herstellink niet verstuurd: '+ilAuthError(e))}
  finally{IL_AUTH_BUSY=false;btn.disabled=false}
 }
