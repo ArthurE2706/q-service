@@ -30,7 +30,7 @@ module.exports=async function(req,res){
   const route=await fetch('https://routes.googleapis.com/directions/v2:computeRoutes',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':'routes.duration,routes.distanceMeters'},body:JSON.stringify({origin,destination,travelMode:'DRIVE',routingPreference:'TRAFFIC_UNAWARE',regionCode:'BE',languageCode:'nl-BE',units:'METRIC'}),signal:AbortSignal.timeout(9000)});
   if(!route.ok)return reply(503,{error:'Routeprovider niet beschikbaar'});
   const result=await route.json(),r=result.routes?.[0],seconds=Number(String(r?.duration||'').replace(/s$/,''));
-  if(!r||!Number.isFinite(seconds)||seconds<0||!Number.isFinite(r.distanceMeters))return reply(422,{error:'Geen geldige route'});
+  if(!r||typeof r.duration!=='string'||!/^\d+(\.\d+)?s$/.test(r.duration)||!Number.isFinite(seconds)||seconds<0||!Number.isFinite(r.distanceMeters))return reply(422,{error:'Geen geldige route'});
   return reply(200,{minutes:Math.ceil(seconds/60),distanceMeters:r.distanceMeters,provider:'Google Maps',traffic:false});
  }catch(e){return reply(503,{error:'Routeberekening niet beschikbaar'})}
 };
