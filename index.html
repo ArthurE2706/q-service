@@ -593,10 +593,21 @@ const TITLES={inbox:'Inbox',fleet:'Machinepark',action:'Actiecentrum',calc:'Calc
 const TIPS={beheerder:'Je ziet alles. Onder Beheer wijzig je de inlogcodes en de rollen, onder Instellingen het startadres. Verwijderde projecten blijven in de prullenbak.',werfleider:'Je ziet alles en maakt projecten en aanvragen aan. Onder Aanvragen vraag je voegvulling of signalisatie aan. Codes en instellingen zijn enkel voor management. Kosten en calculatie ziet enkel management.',uitvoerder:'Onder Agenda zie je je gepubliceerde planning. Onder Afgewerkt vind je je afgewerkte opdrachten per project: daar kan je nog notities en foto’s toevoegen.',zelfstandige:'Onder Agenda zie je je eigen planning. Bij het afronden vul je je gewerkte uren en je prijs in. Onder Afgewerkt kan je die nog aanpassen en notities en foto’s toevoegen.'};
 function tipCard(){const d=S.settings.tipsDone||{};if(!AUTH.role||d[AUTH.role]||V.tab==='project')return '';return `<div class="card" style="background:var(--or2)"><div class="row"><div class="col"><b>👋 Even uitleg</b><div class="mut" style="color:var(--ink)">${TIPS[AUTH.role]||''}</div></div><button class="btn sec sm" onclick="S.settings.tipsDone={...(S.settings.tipsDone||{}),['${AUTH.role}']:1};save();render()">Begrepen</button></div></div>`}
 addEventListener('online',()=>render());addEventListener('offline',()=>render());
-function goHome(){if(AUTH.state==='ok')go(isWerf()?'projects':isBeheer()?'dash':'home')}
+function goHome(){if(AUTH.state==='ok')go(ilNavigation(AUTH.role,hasPlan())[0][0])}
 $('#brand').innerHTML=LOGO(34)+'<span>INFRALINK</span>';
 const isDesk=()=>window.matchMedia('(min-width:1200px)').matches;
 let DESK0=null;window.addEventListener('resize',()=>{const d=isDesk();if(DESK0!==null&&d!==DESK0){DESK0=d;render()}});
+/* IL-3.3.27 role navigation */
+function ilNavigation(role,hasPlanning,counts={}){
+ const entries={dash:['📊','Dashboard'],inbox:['✉','Inbox'],planning:['📅','Planning'],action:['🔔','Actiecentrum'],projects:['📁','Projecten'],todo:['✅','Opdrachten'],fleet:['⚙','Machinepark'],route:['🧭','Route'],calc:['🧮','Calculatie'],beheer:['🔑','Beheer'],home:['📅','Agenda'],klaar:['✅','Afgewerkt']};
+ const execution=['uitvoerder','zelfstandige'].includes(role);
+ let order=role==='beheerder'?['dash','inbox','planning','action','projects','todo','fleet','route','calc','beheer']:
+ role==='werfleider'?['projects','inbox','todo','action','planning','fleet','dash','route']:
+ execution?['home','inbox','klaar']:['todo','inbox','projects','planning','route'];
+ order=order.filter(k=>k!=='planning'||hasPlanning&&!execution);
+ return order.map(k=>[k,...entries[k],counts[k]||0]);
+}
+/* IL-3.3.27 role navigation end */
 function render(){
   pdState();opsFinanceState();qsPlanState();ilFleetState();
   DESK0=isDesk();document.body.classList.toggle('desk',DESK0);
@@ -607,17 +618,11 @@ function render(){
   const B=isBeheer(),W=isWerf(),ST=B||W;
   $('#ilsearch').hidden=!ST;
   $('#gear').textContent='⚙︎ Instellingen';$('#gear').setAttribute('aria-label','Instellingen');
-  const PL=hasPlan();
-  const okTabs0=B?['todo','projects','project','route','dash','beheer','action','fleet']:W?['todo','projects','project','route','dash','action','fleet']:['todo','projects','project','route'];
-  const U0=isUitv();let okTabs=PL&&!U0?okTabs0.concat('planning'):okTabs0;if(B)okTabs=okTabs.concat('calc');if(U0)okTabs=['home','klaar'];
-  if(U0&&V.tab==='todo')V.tab='home';
-  okTabs=okTabs.concat('inbox');if(!okTabs.includes(V.tab))V.tab=W?'projects':U0?'home':B?'planning':'todo';
-  const n=openTasks().length,np=pendingN();
-  const NAV=(B?[['todo','✅','Opdrachten',n],['projects','📁','Projecten'],['route','🧭','Route'],['dash','📊','Dashboard'],['beheer','🔑','Beheer',np]]:(W?[['todo','✅','Opdrachten',n],['projects','📁','Projecten'],['route','🧭','Route'],['dash','📊','Dashboard']]:[['todo','✅','Opdrachten',n],['projects','📁','Projecten'],['route','🧭','Route']]));if(PL&&!U0)NAV.splice(0,0,['planning','📅','Planning',myPlan(true).filter(x=>x.d&&x.d<=todayISO()&&!x.done).length]);if(B){const di=NAV.findIndex(x=>x[0]==='dash');NAV.splice(di<0?NAV.length:di+1,0,['calc','🧮','Calculatie'])}if(U0){const pi=NAV.findIndex(x=>x[0]==='projects');if(pi>=0)NAV.splice(pi,1)}if(U0)NAV.splice(0,1,['home','📊','Dashboard',myPlan(true).filter(x=>x.d&&x.d<=todayISO()&&!x.done).length||n]);
-  if(U0)NAV.splice(0,NAV.length,['home','📅','Agenda',myPlan(true).filter(x=>x.d&&x.d<=todayISO()&&!x.done).length],['klaar','✅','Afgewerkt']);
-  if(B){const di=NAV.findIndex(x=>x[0]==='dash');if(di>=0)NAV.unshift(...NAV.splice(di,1))}
-  if(ST){NAV.splice(B?1:0,0,['action','🔔','Actiecentrum']);const pi=NAV.findIndex(x=>x[0]==='projects');NAV.splice(pi+1,0,['fleet','⚙','Machinepark'])}
-  const inboxCount=ilNoticeCount();NAV.push(['inbox','✉','Inbox',inboxCount]);
+  const PL=hasPlan(),U0=isUitv();
+  const due=PL||U0?myPlan(true).filter(x=>x.d&&x.d<=todayISO()&&!x.done).length:0;
+  const NAV=ilNavigation(AUTH.role,PL,{todo:openTasks().length,planning:due,home:due,beheer:B?pendingN():0,inbox:ilNoticeCount()});
+  const okTabs=NAV.map(x=>x[0]);if(!U0)okTabs.push('project');
+  if(!okTabs.includes(V.tab))V.tab=NAV[0][0];
   $('#nav').innerHTML=NAV.map(([k,i,l,c])=>{const active=V.tab===k||(V.tab==='project'&&k==='projects');return `<button class="${active?'on':''}" ${active?'aria-current="page"':''} onclick="go('${k}')"><span>${i}</span><span class="il-nav-label">${l}</span>${c?`<i class="cnt">${c}</i>`:''}</button>`}).join('');
   $('#back').style.display=V.tab==='project'?'':'none';
   {const nv=$('#nav');if(!nv.dataset.w){nv.dataset.w=1;nv.addEventListener('wheel',e=>{if(nv.scrollWidth>nv.clientWidth&&Math.abs(e.deltaY)>Math.abs(e.deltaX)){nv.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false})}const on=nv.querySelector('button.on');if(on&&nv.scrollWidth>nv.clientWidth){const l=on.offsetLeft-nv.offsetLeft,r=l+on.offsetWidth;if(l<nv.scrollLeft||r>nv.scrollLeft+nv.clientWidth)nv.scrollLeft=Math.max(0,l-40)}}

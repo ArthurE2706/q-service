@@ -1,0 +1,3 @@
+# InfraLink 3.3.27 – rolgerichte navigatie
+
+Vaste menuvolgorde per bestaande gebruikersrol, meest gebruikte functies bovenaan. Inbox op positie twee voor alle rollen. Management: dashboard, inbox, planning, actiecentrum, projecten, opdrachten, machinepark, route, calculatie, beheer. Werfleider: projecten, inbox, opdrachten, actiecentrum, machinepark, dashboard, route. Uitvoerder/zelfstandige: agenda, inbox, afgewerkt. Overige rollen behouden hun bestaande modules. Bestaande planningsrechten en badges blijven behouden; geen nieuwe rechten of databasewijzigingen. Dezelfde volgorde op desktop en mobiel. Niet live visueel getest.
