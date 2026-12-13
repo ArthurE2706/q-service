@@ -279,3 +279,17 @@ a{color:#426B24}footer{color:#64748B}.lg .tag{color:#CBD5E1}.lg .sv{letter-spaci
 .il-inbox-dot{flex:0 0 7px;height:7px;border-radius:50%;margin-top:7px;background:transparent}.unread .il-inbox-dot{background:#668d3d}
 .il-inbox-copy{display:flex;flex-direction:column;gap:5px;flex:1;min-width:0;overflow-wrap:anywhere;white-space:pre-wrap;font-size:13px}.il-inbox-copy b{font-size:14px;font-weight:600}.unread .il-inbox-copy b{font-weight:750}.il-inbox-meta{color:var(--mut);font-size:11px}.il-inbox-seen{flex:none}
 @media(max-width:480px){.il-inbox-entry{align-items:flex-start}.il-inbox-head h2{font-size:20px}.il-inbox-list.card{padding:0 9px}.il-inbox-seen{font-size:11px;padding:5px}}
+
+/* InfraLink — calendar controls directly above the board */
+.il-plan-toolbar.card{margin-bottom:8px}.il-plan-toolbar .tabs{margin:8px 0 0}
+.il-plan-calendar-controls.card{margin-bottom:10px;padding:12px 14px}
+.il-plan-datebar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.il-plan-date-nav{display:flex;align-items:center;gap:5px;flex:none}
+.il-plan-date-field{display:flex;align-items:center;gap:6px;flex:none;margin:0}
+.il-plan-date-field input{width:auto;min-width:135px;margin:0;padding:7px 8px}
+.il-plan-period{font-size:13px;font-variant-numeric:tabular-nums;flex:1;min-width:150px}
+.il-plan-datebar .il-plan-weekend{flex:none;margin:0;font-size:12px;gap:6px}
+.il-plan-calendar-controls .il-plan-filters{grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr));gap:7px;margin-top:10px}
+.il-plan-calendar-controls .il-plan-filters input,.il-plan-calendar-controls .il-plan-filters select{min-width:0;width:100%;margin:0}
+@media(max-width:1050px){.il-plan-calendar-controls .il-plan-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:500px){.il-plan-calendar-controls.card{padding:10px}.il-plan-datebar{gap:8px}.il-plan-date-field{flex:1}.il-plan-date-field input{width:100%;min-width:0}.il-plan-period{flex:1 1 100%;min-width:0}.il-plan-calendar-controls .il-plan-filters{grid-template-columns:1fr 1fr}.il-plan-calendar-controls .il-plan-filters input[type=search]{grid-column:1/-1}}
