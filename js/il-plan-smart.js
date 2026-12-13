@@ -10,7 +10,7 @@ function ilPlanRouteKey(a,b){return JSON.stringify([a.id,b.id,ilPlanGeoKey(ilPla
 function ilPlanDistance(a,b){if(!ilLocation(a)||!ilLocation(b))return null;const rad=x=>x*Math.PI/180,dl=rad(b.lat-a.lat),dg=rad(b.lng-a.lng);const q=Math.sin(dl/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dg/2)**2;return 12742*Math.asin(Math.sqrt(Math.min(1,q)))}
 function ilPlanLeg(a,b,lookup=true){
  const p=ilPlanLocation(a),q=ilPlanLocation(b,true);if(!p||!q)return {minutes:null,source:'missing'};
- if(ilPlanGeoKey(p)===ilPlanGeoKey(q)||(!ilLocation(p)&&!ilLocation(q)&&p.adres&&p.adres.toLowerCase()===q.adres.toLowerCase()))return {minutes:0,source:'same'};
+ if(ilPlanGeoKey(p)===ilPlanGeoKey(q)||(ilLocation(p)&&ilLocation(q)&&p.lat===q.lat&&p.lng===q.lng)||((!ilLocation(p)||!ilLocation(q))&&p.adres&&p.adres.toLowerCase()===q.adres.toLowerCase()))return {minutes:0,source:'same'};
  const st=ilRouteState(),key=ilPlanRouteKey(a,b),cached=st.rows.get(key);if(cached&&Date.now()-cached.at<15*60000&&cached.source==='road')return cached;
  if(lookup&&!st.unavailable&&!st.pending.has(key)&&(!cached||Date.now()-cached.at>=15*60000)&&st.pending.size<8){st.pending.add(key);ilPlanFetchLeg(st,key,a.id,b.id)}
  const km=ilPlanDistance(p,q);return km===null?{minutes:null,source:'missing'}:{minutes:Math.max(5,Math.ceil((km*1.35/45*60+5)/5)*5),source:'estimate'};
@@ -33,7 +33,7 @@ function ilPlanDayStats(items,lookup=true){
  const order=[...timed,...untimed];
  for(let k=1;k<order.length;k++){
   const a=order[k-1],b=order[k],leg=ilPlanLeg(a,b,lookup),start=ilPlanMinutes(a.uur),next=ilPlanMinutes(b.uur),end=start===null?null:start+ilPlanDuration(a);
-  legs.push({...leg,from:a,to:b,start:end,conflict:end!==null&&next!==null&&leg.minutes!==null&&end+leg.minutes>next});
+  legs.push({...leg,from:a,to:b,start:end,conflict:end!==null&&next!==null&&next>=end&&leg.minutes>0&&end+leg.minutes>next});
  }
  const work=sorted.reduce((a,i)=>a+ilPlanDuration(i),0),travel=legs.reduce((a,l)=>a+(l.minutes??0),0),unknown=legs.filter(l=>l.minutes===null).length,estimate=legs.some(l=>l.source==='estimate');
  const first=sorted.find(i=>ilPlanMinutes(i.uur)!==null),allTimed=sorted.filter(i=>ilPlanMinutes(i.uur)!==null),finish=allTimed.length?Math.max(...allTimed.map(i=>ilPlanMinutes(i.uur)+ilPlanDuration(i))):null;
@@ -106,15 +106,83 @@ async function ilPlanAccept(n){
 }
 
 function ilPlanUpdateEnd(){const e=document.getElementById('il-plan-end');if(e&&ASG)e.textContent=ASG.h&&ilPlanMinutes(ASG.h)!==null?'Gepland einde: '+ilPlanClock(ilPlanMinutes(ASG.h)+ASG.duration):''}
-async function ilPlanCheckAssignment(st,g,team,day){
- const warnings=[],ids=st.ids,add=ids.map(id=>({...qsPlanItem(id),...(ids.length===1?{uur:st.h||null,ilPlanDuration:st.duration}:{uur:null})}));
- for(const r of [g,...team]){
-  const cap=opsCapacityFor(r.ids,day);if(!cap){toast(r.naam+' is afwezig');return false}
-  const all=[...dagItems(r.ids,r.naam,day,ids),...add],s=ilPlanDayStats(all);
-  if(s.total>cap*60)warnings.push(r.naam+': '+hourText(s.total/60)+' / '+cap+' u inclusief rijtijd');
-  if(s.unknown)warnings.push(r.naam+': '+s.unknown+' rit(ten) onbekend');
-  if(s.legs.some(l=>l.conflict))warnings.push(r.naam+': onvoldoende tijd voor verplaatsing');
-  if(add.some(i=>i.uur&&ilPlanOverlap(all.filter(x=>x.id!==i.id),i.uur,urenVan(i))))warnings.push(r.naam+': tijdsoverlap');
+/* Explain conflicts and propose another slot without automatically moving other work. */
+function ilPlanSignalTimeIssues(items,ids){
+ const selected=new Set(ids),out=[];
+ for(const {work,signal,action} of ilSignalEdges(items)){
+  if(!selected.has(work.id)&&!selected.has(signal.id))continue;
+  const before=action==='plaatsen'?signal:work,after=action==='plaatsen'?work:signal;
+  if(before.gedaan||after.gedaan)continue;
+  const d=before.gepland,e=after.gepland;
+  if(!d||!e)continue;
+  const a=ilPlanMinutes(before.uur),b=ilPlanMinutes(after.uur);
+  if(d>e||(d===e&&a!==null&&b!==null&&a+ilPlanDuration(before)>b)){
+   out.push({before,after,message:ilPlanTitle(before)+' moet klaar zijn vóór '+ilPlanTitle(after)+'.'});
+  }
  }
- return !warnings.length||await ask([...new Set(warnings)].join('\n')+'\nToch inplannen?','Inplannen');
+ return out;
+}
+function ilPlanAssignmentIssues(st,g,team,day,h=st.h,lookup=true,context=null){
+ const ids=st.ids,add=ids.map(id=>({...qsPlanItem(id),genomen:g.ids[g.ids.length-1],gepland:day,...(ids.length===1?{uur:h||null,ilPlanDuration:st.duration}:{uur:null})})),selected=new Set(ids);
+ const all=context?.all||qsPlanItems(),lists=context?.lists||[g,...team].map(r=>({r,base:dagItems(r.ids,r.naam,day,ids),cap:opsCapacityFor(r.ids,day)}));
+ const issues=[],push=(kind,name,message,items=[])=>issues.push({kind,name,message,items});
+ for(const {r,base,cap} of lists){
+  if(!cap){push('absence',r.naam,'Niet beschikbaar op '+fmtDay(day));continue}
+  const list=[...base,...add],s=ilPlanDayStats(list,lookup);
+  if(s.total>cap*60)push('capacity',r.naam,hourText(s.total/60)+' / '+cap+' u ingepland inclusief rijtijd');
+  for(const a of add){
+   const start=ilPlanMinutes(a.uur);if(start===null)continue;
+   for(const b of base){const bs=ilPlanMinutes(b.uur);if(bs!==null&&start<bs+ilPlanDuration(b)&&start+ilPlanDuration(a)>bs)push('overlap',r.naam,'Er staat al een opdracht op dit tijdstip.',[b])}
+  }
+  for(const l of s.legs.filter(l=>selected.has(l.from.id)||selected.has(l.to.id))){
+   if(l.conflict)push('travel',r.naam,'Er is '+l.minutes+' min reistijd nodig, maar slechts '+(ilPlanMinutes(l.to.uur)-l.start)+' min vrij'+(l.source==='estimate'?' (raming).':'.'),[l.from,l.to]);
+   if(l.minutes===null)push('unknown',r.naam,'Reistijd tussen deze opdrachten is onbekend.',[l.from,l.to]);
+  }
+ }
+ const effective=[...all.filter(i=>!selected.has(i.id)),...add];
+ const dateProblem=ilSignalPlanningProblem(effective,ids);
+ if(dateProblem)push('signal','',''+dateProblem);
+ for(const x of ilPlanSignalTimeIssues(effective,ids))push('signal','',x.message,[x.before,x.after]);
+ // Existing same-machine jobs on another crew must also be considered when proposing an alternative.
+ for(const a of add){
+  const machine=a.ilTransportMachineId||a.ilMachineId;if(!machine)continue;
+  for(const b of effective){if(b.id===a.id||b.gedaan||!b.genomen||b.gepland!==day||(b.ilTransportMachineId||b.ilMachineId)!==machine)continue;
+   const x=ilPlanMinutes(a.uur),y=ilPlanMinutes(b.uur);
+   if(x===null||y===null||x<y+ilPlanDuration(b)&&x+ilPlanDuration(a)>y)push('machine','','Mogelijke dubbele machineplanning.',[b]);
+  }
+ }
+ const unique=new Map(issues.map(x=>[JSON.stringify([x.kind,x.name,x.message,x.items.map(i=>i.id)]),x]));
+ return [...unique.values()];
+}
+function ilPlanAlternative(st,g,team,day,context){
+ if(st.ids.length!==1||ilPlanMinutes(st.h)===null)return null;
+ const start=ilPlanMinutes(st.h),last=1440-st.duration;
+ // Prefer next available slot. Earlier free slots are a fallback, never move other work.
+ const times=[];for(let t=Math.ceil((start+1)/15)*15;t<=last;t+=15)times.push(t);for(let t=Math.floor((start-1)/15)*15;t>=0;t-=15)times.push(t);
+ for(const t of times){
+  // Do not suggest starting before 05:00, unless the planner originally selected an earlier time.
+  if(t<Math.min(300,start))continue;
+  const h=ilPlanClock(t),issues=ilPlanAssignmentIssues(st,g,team,day,h,false,context);
+  if(!issues.length)return h;
+ }
+ return null;
+}
+function ilPlanIssueSignature(issues){return JSON.stringify(issues.map(x=>[x.kind,x.name,x.message,x.items.map(i=>[i.id,i.uur,i.gepland,ilPlanDuration(i)])]))}
+function ilPlanConflictDialog(st,issues,alternative){
+ const hard=issues.some(x=>x.kind==='signal'||x.kind==='absence'),first=issues.some(x=>x.kind==='overlap')?'Tijdsoverlapping':issues.some(x=>x.kind==='signal')?'Volgorde van opdrachten':issues.some(x=>x.kind==='travel')?'Onvoldoende reistijd':'Planning controleren';
+ const i=st.ids.length===1?qsPlanItem(st.ids[0]):null;
+ const details=issues.map(x=>'<div class="il-plan-conflict-item"><b>'+esc(x.name?x.name+' · ':'')+esc(({overlap:'Tijdsoverlap',travel:'Reistijd',unknown:'Onbekende rijtijd',capacity:'Capaciteit',absence:'Afwezig',signal:'Signalisatie',machine:'Machine'})[x.kind])+'</b><div>'+esc(x.message)+'</div>'+x.items.map(v=>'<div class="mut">'+esc(ilPlanTitle(v)||v.titel||'Opdracht')+' · '+esc(proj(v.pid)?.naam||'')+' · '+esc(ilPlanTimeLabel(v)||'Zonder startuur')+'</div>').join('')+'</div>').join('');
+ modal('<h3>'+first+'</h3>'+details+(alternative?'<div class="card il-plan-alternative"><b>✦ Voorgesteld tijdstip</b><div class="mut">'+esc(i?ilPlanTitle(i):'Opdracht')+' · '+esc(fmtDay(st.d))+'</div><h2>'+esc(alternative)+' – '+ilPlanClock(ilPlanMinutes(alternative)+st.duration)+'</h2><div class="mut">Beschikbaar voor het volledige team, rekening houdend met bekende of geraamde rijtijd en gekoppelde opdrachten.</div></div><button class="btn ok big" id="il-use-alternative">Voorgesteld tijdstip gebruiken</button>':'<p class="mut">Geen passend alternatief gevonden op deze dag. Pas de datum, uitvoerder of tijd aan.</p>')+(!hard?'<button class="btn sec big" id="il-keep-time">Toch inplannen</button>':'')+'<button class="btn sec big" id="il-edit-time">Planning aanpassen</button>','nobg');
+ const signature=ilPlanIssueSignature(issues);
+ if(alternative)document.getElementById('il-use-alternative').onclick=()=>{if(ASG!==st||st.busy)return;st.h=alternative;asgGo()};
+ if(!hard)document.getElementById('il-keep-time').onclick=()=>{if(ASG!==st||st.busy)return;asgGo(signature)};
+ document.getElementById('il-edit-time').onclick=()=>{if(ASG===st&&!st.busy)asgRender()};
+}
+function ilPlanCheckAssignment(st,g,team,day,accepted=null){
+ const context={all:qsPlanItems(),lists:[g,...team].map(r=>({r,base:dagItems(r.ids,r.naam,day,st.ids),cap:opsCapacityFor(r.ids,day)}))};
+ const issues=ilPlanAssignmentIssues(st,g,team,day,st.h,true,context);
+ if(!issues.length)return true;
+ const hard=issues.some(x=>x.kind==='signal'||x.kind==='absence');
+ if(!hard&&accepted===ilPlanIssueSignature(issues))return true;
+ const alternative=ilPlanAlternative(st,g,team,day,context);ilPlanConflictDialog(st,issues,alternative);return false;
 }

@@ -91,7 +91,7 @@ function ilPlanReviewData(items,drafts,fleet,rows=wbRows()){
   if(list.some(i=>changed.has(i.id)&&!i.gedaan&&i.uur&&ilPlanOverlap(list.filter(x=>x.id!==i.id),i.uur,urenVan(i))))warnings.push(name+' · tijdsoverlap op '+fmtDay(day));
  }
  for(const group of ilPlanMachineConflicts(active).filter(g=>g.some(i=>changed.has(i.id))))warnings.push('Mogelijke dubbele machineplanning · '+(group[0].qsMachine||group[0].ilTransportMachineLabel||group[0].ilMachineId||group[0].ilTransportMachineId)+' · '+fmtDay(group[0].gepland));
- const chronology=ilSignalPlanningProblem(items,[...changed]);if(chronology)blocks.push(chronology);
+ const chronology=ilSignalPlanningProblem(items,[...changed]);if(chronology)blocks.push(chronology);if(typeof ilPlanSignalTimeIssues==='function')for(const x of ilPlanSignalTimeIssues(items,[...changed]))blocks.push(x.message);
  return {blocks:[...new Set(blocks)],warnings:[...new Set(warnings)],people:people.size,hours:affected.reduce((a,i)=>a+ilPlanHours(i),0),added:affected.filter(i=>{const v=RAW.items.find(x=>x.id===i.id);return i.kind==='vak'?!v?.genomen||!v?.gepland:!v}).length,changed:drafts.length};
 }
 function ilPlanReport(){return ilPlanReviewData(qsPlanItems(),[...qsPlanRows().values()],ilFleetData())}
