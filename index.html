@@ -576,7 +576,7 @@ let IL_ACTION_DATA={projects:'loading',items:'loading'};
 function softRender(){const a=document.activeElement;if(a&&/INPUT|TEXTAREA/.test(a.tagName)&&a.type!=='checkbox'&&$('#main').contains(a)){a.addEventListener('blur',()=>setTimeout(render,60),{once:true});return}render()}
 function subscribeData(){
   if(subKey===AUTH.role)return;subKey=AUTH.role;IL_ACTION_DATA={projects:'loading',items:'loading'};SEEN=null;MINE=null;unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];
-  const upd=k=>snap=>{IL_ACTION_DATA[k]='ready';const rows=snap.docs.map(d=>({...d.data(),id:d.id}));if(k==='items'){const split=qsOrderPartition(rows);RAW.items=split.active;RAW.archived=split.archived;RAW.retired=split.retired}else RAW[k]=rows;rebuild();softRender();};
+  const upd=k=>snap=>{IL_ACTION_DATA[k]='ready';const rows=snap.docs.map(d=>({...d.data(),id:d.id}));if(k==='items'){const before=RAW.items;const split=qsOrderPartition(rows);RAW.items=split.active;ilFleetCompletionChanged(before,RAW.items);RAW.archived=split.archived;RAW.retired=split.retired}else RAW[k]=rows;rebuild();softRender();};
   const d=AUTH.db;
   unsubs.push(d.collection('projects').onSnapshot(upd('projects'),()=>{IL_ACTION_DATA.projects='error';toast('Projecten niet volledig geladen. Vernieuw de app.');softRender()}));
   const iq=isLid()?d.collection('items'):d.collection('items').where('door','==',AUTH.id);

@@ -53,8 +53,20 @@ async function ilFleetRefresh(){
  }catch(e){if(ilFleetState()===s){s.data=null;s.status='error';s.err=String(e?.message||'Verbinding mislukt').slice(0,180)}return false}
  finally{if(ilFleetState()===s){if(ilFleetRelevant())softRender();if(typeof ilTransportMachineUpdate==='function')ilTransportMachineUpdate()}}
 }
+// Item updates include optimistic snapshots; debounce and repeat once to read committed fleet state.
+function ilFleetCompletionKey(rows){
+ return JSON.stringify(rows.filter(i=>i.kind==='vak'&&(i.ilMachineId||i.ilTransportMachineId)&&i.gedaan&&!i.qsDeletedAt&&!i.ilRetired).map(i=>[i.id,i.ilMachineId||i.ilTransportMachineId,i.klaarOp||null]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
+}
+function ilFleetCompletionChanged(before,after){
+ if(!isStaff()||ilFleetCompletionKey(before)===ilFleetCompletionKey(after))return;
+ const s=ilFleetState();if(!s.owner)return;
+ clearTimeout(s.completionTimer);clearTimeout(s.completionRetry);
+ const sync=()=>{if(ilFleetState()!==s)return;if(ilFleetRelevant()&&s.status!=='loading'&&!s.busy)ilFleetRefresh();else if(s.status==='ready')s.needsRefresh=true;};
+ s.completionTimer=setTimeout(sync,900);s.completionRetry=setTimeout(sync,3500);
+}
 function ilFleetEnsure(){
  const s=ilFleetState();
+ if(s.owner&&s.needsRefresh&&s.status==='ready'&&ilFleetRelevant()&&!s.busy){s.needsRefresh=false;s.status='queued';setTimeout(()=>{if(ilFleetState()===s){s.status='idle';ilFleetRefresh()}},0)}
  if(s.owner&&s.status==='idle'){s.status='queued';setTimeout(()=>{if(ilFleetState()===s){s.status='idle';ilFleetRefresh()}},0)}
  return s;
 }
@@ -191,7 +203,7 @@ function ilFleetConfirm(id){const r=ilFleetBooking(id);if(!isBeheer()||!r||r.sta
  ilFleetForm('Oude aanvraag inplannen','<p>'+esc(r.machine_label)+' · '+esc(r.project_name)+'</p><p>'+esc(r.start_date)+' t/m '+esc(r.end_date)+'</p><p class="mut">De server controleert de volledige periode op overlap. Bestaande aanvragen kunnen éénmalig omgezet worden.</p>','Inplannen',()=>ilFleetWrite('approve',{id,revision:r.revision},$('#ilfleetgo')));
 }
 function ilFleetCancel(id){const r=ilFleetBooking(id);if(!r||!isStaff())return;ilFleetForm('Aanvraag / reservering annuleren','<p>'+esc(r.machine_label)+' · '+esc(r.project_name)+'</p>','Annuleren bevestigen',()=>ilFleetWrite('cancel',{id,revision:r.revision},$('#ilfleetgo')))}
-function ilFleetIssue(id){const r=ilFleetBooking(id);if(!r||!isStaff())return;ilFleetForm('Aankomst op de werf registreren','<p>'+esc(r.machine_label)+' · '+esc(r.project_name)+'</p><p>Aankomst: '+esc(todayISO())+'</p><p class="mut">De server controleert reservering en eventuele vorige uitgifte.</p>','Op de werf registreren',()=>ilFleetWrite('issue',{id,revision:r.revision},$('#ilfleetgo')))}
+function ilFleetIssue(id){const r=ilFleetBooking(id);if(!r||!isStaff())return;ilFleetForm('Aankomst handmatig registreren','<p>'+esc(r.machine_label)+' · '+esc(r.project_name)+'</p><p>Aankomst: '+esc(todayISO())+'</p><p class="mut">Normaal registreert InfraLink de locatie automatisch na afgewerkt transport of een afgewerkte opdracht met deze machine. Gebruik dit alleen als manuele correctie.</p>','Op de werf registreren',()=>ilFleetWrite('issue',{id,revision:r.revision},$('#ilfleetgo')))}
 function ilFleetResize(id){
  const r=ilFleetBooking(id);if(!isBeheer()||!r)return;
  ilFleetForm('Innameperiode wijzigen',(r.status==='reserved'?ilFleetInput('ilfresizea','Inname vanaf',r.start_date,'date'):'<p>Werkelijke inname: '+esc(r.actual_start)+'</p>')+ilFleetInput('ilfresizeb','Inname tot en met',r.end_date,'date')+'<p class="mut">Dubbele reserveringen worden geweigerd. Controleer ook de transportdatum.</p>','Wijziging opslaan',()=>ilFleetWrite('resize',{id,revision:r.revision,start_date:r.status==='reserved'?ilFleetField('ilfresizea'):r.start_date,end_date:ilFleetField('ilfresizeb')},$('#ilfleetgo')));
@@ -216,7 +228,7 @@ function ilFleetRentalRow(r,showProject=true){
  let buttons='';
  if(admin&&r.status==='requested')buttons+=ilFleetIdBtn('Inplannen','ilFleetConfirm',r.id,'sm');
  if(['requested','reserved'].includes(r.status)&&(admin||r.status==='requested'&&r.requested_by===AUTH.id))buttons+=ilFleetIdBtn('Annuleren','ilFleetCancel',r.id);
- if(r.status==='reserved')buttons+=ilFleetIdBtn('Op de werf','ilFleetIssue',r.id,'sm');
+ if(r.status==='reserved')buttons+=ilFleetIdBtn('Aankomst handmatig','ilFleetIssue',r.id,'sm');
  if(admin&&['reserved','active'].includes(r.status))buttons+=ilFleetIdBtn('Periode wijzigen','ilFleetResize',r.id);
  if(live)buttons+=ilFleetIdBtn('Periode beëindigen','ilFleetReturn',r.id,'sm');
  return '<div class="card il-fleet-rental"><div class="row"><div class="col"><b>'+esc(r.machine_label)+'</b>'+(showProject?'<div class="mut">'+esc(r.project_name)+'</div>':'')+'</div>'+ilFleetBadge(r.status)+'</div><div class="mut">Gepland: '+esc(r.start_date)+' t/m '+esc(r.end_date)+(r.destination?' · '+esc(r.destination):'')+'</div>'+(r.actual_start?'<div class="mut">Werkelijk: '+esc(r.actual_start)+' t/m '+esc(r.actual_end||'op de werf')+'</div>':'')+(over?'<p class="badge r">Innameperiode overschreden</p>':'')+(r.note?'<div class="mut">'+esc(r.note)+'</div>':'')+(r.return_note?'<div class="mut">Retour: '+esc(r.return_note)+'</div>':'')+(r.inbound_order_id?ilFleetLinkedTransport(r.inbound_order_id):'')+(r.outbound_order_id?ilFleetLinkedTransport(r.outbound_order_id):'')+(buttons?'<div class="acts" style="margin-top:10px">'+buttons+'</div>':'')+'</div>';
