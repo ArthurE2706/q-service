@@ -1576,7 +1576,7 @@ async function doneVak0(pid,vid,nota,expected){
   try{await planWrite(vid,expected||planExpected(v0),{gedaan:true,klaarOp:now,klaarDoor:AUTH.id,klaarNaam:myName(),...tp,...zg,...(v0.taak==='Boren'&&v0.ilDrillType!=='functioneel'?{qsActualQty:boorCores(proj(pid),v0).length,qsQtyUnit:'stuks'}:{}),...(DV&&DV.vid===vid&&DV.zx?DV.zx:{}),...(nota?{klaarNota:nota,klaarNotaDoor:myName()}:{})})}catch(e){toast('Opdracht niet afgerond: '+String(e?.message||'Controleer de verbinding en probeer opnieuw.').slice(0,200));return false}
   closeModal();toast('Aangeduid als gedaan',{t:'Ongedaan maken',f:()=>undoVak(pid,vid)});
   const p=proj(pid);
-  if(isStaff()&&p&&p.status!=='klaar'&&!unfinishedWork(p).length&&!unreviewedWork(p).length){modal(`<h3>Alle taken van “${esc(p.naam)}” zijn gedaan</h3><p>Project afwerken en naar het dashboard verplaatsen?</p><div class="row"><button class="btn sec col" onclick="closeModal()">Later</button><button class="btn ok col" onclick="finish('${p.id}')">Afwerken</button></div>`)}
+  if(isStaff()&&p&&p.status!=='klaar'&&!unfinishedWork(p).length&&!unreviewedWork(p).length){modal(`<h3>Alle taken van “${esc(p.naam)}” zijn gedaan</h3><p>Project afronden? Alle projectgegevens blijven bewaard onder Projecten → Afgewerkt.</p><div class="row"><button class="btn sec col" onclick="closeModal()">Later</button><button class="btn ok col" onclick="finish('${p.id}')">Project afronden</button></div>`)}
   return true;
 }
 /* Commentaar bij een afgeronde opdracht */
@@ -1768,7 +1768,7 @@ async function confirmFinish(id){
   const p=proj(id);if(!isStaff()||!p||p.status==='klaar'||PROJECT_STATUS_BUSY.has(id))return;
   const open=[...unfinishedWork(p),...unreviewedWork(p)];if(open.length)return showOpenWork(p,open);
   const missing=projectWork(p).filter(v=>v.gedaan&&v.duurMan==null&&v.duur==null&&v.qsVorigMin==null&&v.zUren==null&&!(v.startOp&&v.eindOp));if(missing.length){modal('<h3>Projectcontrole</h3><p class="mut">Bij '+missing.length+' opdracht(en) ontbreken werkuren.</p>'+missing.map(v=>'<div class="card"><b>'+esc(v.taak)+'</b><button class="btn sec sm" onclick="calcEdit('+ilArg(v.id)+')">Werkuren registreren</button></div>').join('')+'<button class="btn sec big" onclick="closeModal()">Sluiten</button>');return;}
-  if(await ask('Project afsluiten? De bestaande opdrachtstatussen en geregistreerde uren blijven ongewijzigd.','Project afsluiten'))await finish(id);
+  if(await ask('Project afronden? Alle projectgegevens, opdrachten en geregistreerde uren blijven bewaard onder Projecten → Afgewerkt.','Project afronden'))await finish(id);
 }
 // Controleer ook buiten de lokale cache; pagineer op stabiele ID.
 async function serverOpenWork(id,reviewRequired=false){
@@ -1802,7 +1802,7 @@ async function finish(id){
     await updProj(id,{status:'klaar',klaarOp:Date.now(),klaarDoor:AUTH.id,klaarNaam:myName()},true);
   }catch(e){toast('Project niet afgesloten: '+String(e?.message||'Controleer verbinding').slice(0,180));return false}
   finally{PROJECT_STATUS_BUSY.delete(id)}
-  closeModal();go('dash');toast('Project afgesloten');modal('<h3>Project afgesloten</h3><p class="mut">Het volledige werfrapport is beschikbaar.</p><button class="btn big" onclick="closeModal();reportPdfGo('+ilArg(id)+',{done:true})">Werfrapport downloaden</button><button class="btn sec big" onclick="closeModal();waShare('+ilArg(id)+',true)">Delen via WhatsApp</button><button class="btn sec big" onclick="closeModal()">Sluiten</button>');return true;
+  closeModal();go('dash');toast('Project afgesloten');modal('<h3>Project afgerond</h3><p class="mut">Het project en alle gegevens blijven bewaard onder Projecten → Afgewerkt. Het volledige werfrapport is beschikbaar.</p><button class="btn big" onclick="closeModal();reportPdfGo('+ilArg(id)+',{done:true})">Werfrapport downloaden</button><button class="btn sec big" onclick="closeModal();waShare('+ilArg(id)+',true)">Delen via WhatsApp</button><button class="btn sec big" onclick="closeModal()">Sluiten</button>');return true;
 }
 async function reopen(id){
   const p=proj(id);if(!isStaff()||!p||p.status!=='klaar'||PROJECT_STATUS_BUSY.has(id))return false;
@@ -1905,7 +1905,7 @@ function vProject(){
   const p=proj(V.pid);if(!p)return '<div class="empty">Project niet gevonden</div>';
   const U=isUitv(),staff=isStaff(),section=V.psection||'tasks',tasks=projectWork(p),W=WERK.filter(w=>U?(w.uitv&&(!w.hide0||w.n(p))):w.n(p)>0);
   const total=tasks.length,done=tasks.filter(v=>v.gedaan).length,open=total-done,pct=total?Math.round(done/total*100):0;
-  let h=`<div class="card qs-project-head"><div class="row"><div class="col"><b>${esc(p.naam)}</b><div class="mut">${p.status==='klaar'?'Afgesloten':'Actief project'} · ${fmtD(p.datum)}</div></div>${staff?(p.status==='klaar'?`<button class="btn sec sm" onclick="reopen('${p.id}')">Heropenen</button>`:`<button class="btn ok sm" onclick="confirmFinish('${p.id}')">✔ Project klaar</button>`):''}</div>${staff?`<div class="qs-project-stats"><div><b>${total}</b><span>Opdrachten</span></div><div><b>${open}</b><span>Openstaand</span></div><div><b>${tasks.filter(v=>v.gedaan&&v.qsReviewOp).length}</b><span>Goedgekeurd</span></div></div><div class="row"><span class="mut col">Uitvoeringsvoortgang</span><b>${pct}%</b></div><div class="bar" style="margin-top:7px"><i role="progressbar" aria-label="Projectvoortgang" aria-valuenow="${pct}" style="width:${pct}%"></i></div>${p.status==='klaar'&&open?'<p style="color:var(--rd)">Afgesloten project met open werk. Heropen het project om dit te corrigeren.</p>':''}`:''}</div>`;
+  let h=`<div class="card qs-project-head"><div class="row"><div class="col"><b>${esc(p.naam)}</b><div class="mut">${p.status==='klaar'?'Afgesloten':'Actief project'} · ${fmtD(p.datum)}</div></div>${staff?(p.status==='klaar'?`<button class="btn sec sm" onclick="reopen('${p.id}')">Heropenen</button>`:`<button class="btn ok sm" onclick="confirmFinish('${p.id}')">✔ Project afronden</button>`):''}</div>${staff?`<div class="qs-project-stats"><div><b>${total}</b><span>Opdrachten</span></div><div><b>${open}</b><span>Openstaand</span></div><div><b>${tasks.filter(v=>v.gedaan&&v.qsReviewOp).length}</b><span>Goedgekeurd</span></div></div><div class="row"><span class="mut col">Uitvoeringsvoortgang</span><b>${pct}%</b></div><div class="bar" style="margin-top:7px"><i role="progressbar" aria-label="Projectvoortgang" aria-valuenow="${pct}" style="width:${pct}%"></i></div>${p.status==='klaar'&&open?'<p style="color:var(--rd)">Afgesloten project met open werk. Heropen het project om dit te corrigeren.</p>':''}`:''}</div>`;
   h+=`<div class="tabs qs-project-tabs">${[['tasks','Opdrachten'],['docs','Documenten'],...(staff?[['fleet','Materieel']]:[]),['info','Info']].map(([k,l])=>`<button class="${section===k?'on':''}" onclick="pdSelect('${k}')">${l}</button>`).join('')}</div>`;
   if(section==='fleet'&&staff)return `<div class="pview">${h}${ilFleetProject(p)}</div>`;
   if(section==='docs')return `<div class="pview">${h}${pdPanel(p.id)}</div>`;
