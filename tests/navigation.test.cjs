@@ -16,3 +16,14 @@ test('other accounts retain previous accessible modules; inbox badge stays perso
  assert.deepEqual(keys('medewerker',false),['todo','inbox','projects','route']);
  assert.deepEqual(nav('uitvoerder',false,{inbox:4,home:2,beheer:8}).map(x=>[x[0],x[3]]),[['home',2],['inbox',4],['klaar',0]]);
 });
+
+test('inbox symbol resolves to an actual SVG in the shared icon converter',()=>{
+ const source=h.slice(h.indexOf('/* Strakke lijn-iconen in plaats van emoji */'));
+ const a=source.indexOf('  const P='),b=source.indexOf('  const escH=',a);
+ const f=new Function(source.slice(a,b)+';return {P,M,RE,svg}')();
+ for(const role of ['beheerder','werfleider','uitvoerder','zelfstandige','medewerker']){
+  const entry=nav(role,true).find(x=>x[0]==='inbox');assert.ok(entry);
+  const symbol=entry[1],matches=[...symbol.matchAll(f.RE)];assert.equal(matches.length,1);
+  assert.equal(f.M[matches[0][1]],'inbox');assert.ok(f.svg('inbox').includes('<rect'));assert.ok(f.svg('inbox').includes('<path'));
+ }
+});
