@@ -172,7 +172,7 @@ function ilFleetStatusChange(el){
  if(!m)return;
  el.value=m.state;
  if(!isBeheer()||m.state==='archived'||!['available','out','maintenance'].includes(next)||next===m.state)return;
- const d=ilFleetData();
+ const d=ilFleetData();if(!d)return;
  if(next!=='available'&&d.rentals.some(r=>r.machine_id===m.id&&['requested','reserved','active'].includes(r.status)))return toast('Openstaande verhuur: handel eerst de aanvragen, reserveringen of actieve verhuur af.');
  return ilFleetWrite('machine_state',{id:m.id,revision:m.revision,state:next},el);
 }
@@ -180,13 +180,13 @@ function ilFleetMachineCard(m,d){
  const rows=d.rentals.filter(r=>r.machine_id===m.id),state=ilFleetMachineState(m,rows,todayISO()),active=rows.find(r=>r.status==='active');
  const name=[m.brand,m.model].filter(Boolean).join(' ').trim()||m.machine_type||m.code;
  const status=isBeheer()&&m.state!=='archived'
-  ?'<select class="il-fleet-status-select" aria-label="Status '+esc(m.code)+'" data-id="'+esc(m.id)+'" onchange="ilFleetStatusChange(this)" '+(!navigator.onLine||ilFleetState().busy?'disabled':'')+'>'+['available','out','maintenance'].map(k=>'<option value="'+k+'" '+(m.state===k?'selected':'')+'>'+IL_FLEET_OPERATIONAL[k]+'</option>').join('')+'</select>'
+  ?'<select class="il-fleet-status-select" aria-label="Status '+esc(m.code)+'" data-id="'+esc(m.id)+'" onchange="ilFleetStatusChange(this)" '+(!navigator.onLine?'disabled':'')+'>'+['available','out','maintenance'].map(k=>'<option value="'+k+'" '+(m.state===k?'selected':'')+'>'+IL_FLEET_OPERATIONAL[k]+'</option>').join('')+'</select>'
   :'<span class="il-fleet-status-label">'+esc(ilFleetOperationalLabel(m.state))+'</span>';
  return '<div class="il-fleet-machine-line is-'+esc(m.state)+'"><button type="button" class="il-fleet-machine-open" data-id="'+esc(m.id)+'" onclick="ilFleetMachineDetail(this.dataset.id)"><b>'+esc(name)+'</b><small>'+esc([m.code,m.machine_type,m.depot].filter(Boolean).join(' · '))+'</small>'+(state==='active'||state==='reserved'?'<small class="il-fleet-usage">'+esc(IL_FLEET_STATUS[state]+(active?.project_name?' · '+active.project_name:''))+'</small>':'')+'</button>'+status+'<button type="button" class="il-fleet-machine-arrow" aria-label="Dossier '+esc(m.code)+'" data-id="'+esc(m.id)+'" onclick="ilFleetMachineDetail(this.dataset.id)">›</button></div>';
 }
 function ilFleetSearchChanged(el){
  V.ilFleetSearch=el.value;
- const q=el.value.trim().toLowerCase(),pos=el.selectionStart;
+ const pos=el.selectionStart;
  render();
  const input=$('#ilfleetsearch');if(input){input.focus();if(pos!==null)input.setSelectionRange(pos,pos)}
 }
