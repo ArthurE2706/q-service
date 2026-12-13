@@ -161,22 +161,50 @@ async function ilWorkAction(id,action,form={},btn=null){
  finally{IL_WORK_BUSY.delete(id);if(btn)btn.disabled=false}
 }
 let IL_NOTICE={owner:null,rows:[],state:'idle',last:0};
-function ilNoticeState(){if(IL_NOTICE.owner!==AUTH.id)IL_NOTICE={owner:AUTH.id,rows:[],state:'idle',last:0};return IL_NOTICE}
+function ilNoticeState(){
+ const owner=AUTH.state==='ok'?AUTH.id:null;
+ if(IL_NOTICE.owner!==owner)IL_NOTICE={owner,rows:[],state:'idle',last:0};
+ return IL_NOTICE;
+}
+function ilNoticeCount(){
+ const st=ilNoticeState();
+ if(st.owner&&st.state==='idle'){st.state='queued';setTimeout(()=>{if(ilNoticeState()===st){st.state='idle';ilNoticeLoad(true)}},0)}
+ return st.rows.filter(r=>!r.read_at).length;
+}
 async function ilNoticeLoad(force=false){
  if(!AUTH.id||AUTH.state!=='ok'||!SB)return;const st=ilNoticeState();if(st.state==='loading'||!force&&Date.now()-st.last<30000)return;st.state='loading';st.last=Date.now();
- try{const {data,error}=await SB.rpc('il_notice_read');if(error)throw error;if(ilNoticeState()!==st)return;const old=new Set(st.rows.map(r=>r.id));if(st.loaded){const fresh=(data||[]).filter(r=>!r.read_at&&!old.has(r.id));if(fresh.length)notify(fresh.length===1?fresh[0].title:fresh.length+' nieuwe meldingen',fresh.length===1?fresh[0].body:'Bekijk je meldingen in InfraLink.')}st.rows=data||[];st.loaded=true;st.state='ready'}
- catch(e){st.state='error'}finally{if(ilNoticeState()===st)softRender()}
+ try{const {data,error}=await SB.rpc('il_notice_read');if(error||!Array.isArray(data))throw error||Error('Onvolledige meldingen');if(ilNoticeState()!==st)return;
+  const old=new Set(st.rows.map(r=>String(r.id)));if(st.loaded){const fresh=data.filter(r=>!r.read_at&&!old.has(String(r.id)));if(fresh.length)notify(fresh.length===1?'Nieuwe melding in InfraLink':fresh.length+' nieuwe meldingen','Bekijk je persoonlijke inbox.')}
+  st.rows=data;st.loaded=true;st.state='ready';
+ }catch(e){if(ilNoticeState()===st)st.state='error'}finally{if(ilNoticeState()===st)softRender()}
 }
-function ilNoticePanel(){
- const st=ilNoticeState();if(st.state==='idle')setTimeout(()=>ilNoticeLoad(),0);
- if(st.state==='error')return '<div class="card mut">Meldingen niet beschikbaar. Controleer migratie 3.3.5. <button class="btn sec sm" onclick="ilNoticeLoad(true)">Vernieuwen</button></div>';
- const n=st.rows.filter(r=>!r.read_at).length;
- return '<div class="card il-notice-summary"><div class="col"><b>Meldingen'+(n?' · '+n+' nieuw':'')+'</b><div class="mut">Werfopvolging en wijzigingen</div></div><button class="btn sec sm" onclick="ilNoticeOpen()">Bekijken</button></div>';
+function ilInboxFilter(rows,mode){return rows.filter(r=>mode!=='unread'||!r.read_at)}
+function ilInboxKind(kind){return ({planning_day:'Dagplanning',planning_week:'Weekplanning',agenda:'Agenda',changed:'Planning / opdracht',completed:'Afgewerkt',daily:'Werfopvolging',replan:'Herplanning',project:'Project',new_order:'Nieuwe opdracht',signup:'Inschrijving'})[kind]||'Melding'}
+function ilNoticeOpen(){go('inbox')}
+function vInbox(){
+ const st=ilNoticeState(),mode=V.ilInboxFilter==='unread'?'unread':'all',rows=ilInboxFilter(st.rows,mode),count=st.rows.filter(r=>!r.read_at).length;
+ const head='<div class="il-inbox-head"><div><h2>Jouw inbox</h2><p class="mut">Persoonlijke meldingen en planningswijzigingen</p></div><button class="btn sec sm" onclick="ilNoticeLoad(true)">Vernieuwen</button></div><div class="il-inbox-tabs"><button type="button" class="chip '+(mode==='all'?'on':'')+'" onclick="V.ilInboxFilter=\'all\';render()">Alle meldingen</button><button type="button" class="chip '+(mode==='unread'?'on':'')+'" onclick="V.ilInboxFilter=\'unread\';render()">Ongelezen'+(count?' ('+count+')':'')+'</button></div>';
+ const note=st.state==='error'?'<p class="mut">Meldingen niet beschikbaar. Vernieuw of controleer de SQL-migraties.</p>':!st.loaded?'<p class="mut">Inbox laden…</p>':!navigator.onLine?'<p class="mut">Offline · mogelijk verouderde meldingen.</p>':'';
+ return '<div class="il-inbox">'+head+note+(rows.length?'<section class="card il-inbox-list">'+rows.map(r=>{
+  const id=ilArg(String(r.id)),kind=ilInboxKind(r.kind),canOpen=r.order_id||r.project_id||(Array.isArray(r.order_ids)&&r.order_ids.length)||['planning_day','planning_week','agenda'].includes(r.kind);
+  return '<article class="il-inbox-entry '+(!r.read_at?'unread':'')+'"><button type="button" class="il-inbox-open" onclick="ilInboxOpen('+id+')"><span class="il-inbox-dot"></span><span class="il-inbox-copy"><span class="il-inbox-meta">'+esc(kind)+' · '+esc(fmt(new Date(r.created_at).getTime()))+'</span><b>'+esc(r.title)+'</b><span>'+esc(r.body)+'</span></span><span class="mut">'+(canOpen?'›':'')+'</span></button>'+(!r.read_at?'<button type="button" class="btn sec sm il-inbox-seen" onclick="ilNoticeSeen('+id+')">Gelezen</button>':'')+'</article>';
+ }).join('')+'</section>':st.loaded?'<div class="card mut">'+(mode==='unread'?'Geen ongelezen meldingen.':'Geen meldingen.')+'</div>':'')+(isBeheer()?insCard0():'')+'</div>';
 }
-function ilNoticeOpen(){
- const st=ilNoticeState();modal('<h3>Meldingen</h3>'+(st.rows.length?st.rows.map(r=>'<div class="card"><b>'+esc(r.title)+'</b><p class="il-work-note">'+esc(r.body)+'</p><div class="mut">'+esc(fmt(new Date(r.created_at).getTime()))+(r.read_at?' · gelezen':' · nieuw')+'</div><div class="acts">'+(r.order_id&&RAW.items.some(v=>v.id===r.order_id)?'<button class="btn sec sm" onclick="ilNoticeGo('+ilArg(r.id)+','+ilArg(r.order_id)+')">Werkfiche</button>':'')+(r.kind==='daily'&&isStaff()?'<button class="btn sec sm" onclick="ilNoticeDaily('+ilArg(r.id)+')">Opdrachten opvolgen</button>':'')+(!r.read_at?'<button class="btn sec sm" onclick="ilNoticeSeen('+ilArg(r.id)+')">Gelezen</button>':'')+'</div></div>').join(''):'<p class="mut">Geen meldingen.</p>')+'<button class="btn sec big" onclick="closeModal()">Sluiten</button>','nobg');
+async function ilNoticeSeen(id,rerender=true){
+ const st=ilNoticeState();try{const {data,error}=await SB.rpc('il_notice_seen',{p_id:String(id)});if(error||data!==true)throw error||Error('Niet bevestigd');if(ilNoticeState()!==st)return false;const r=st.rows.find(x=>String(x.id)===String(id));if(r)r.read_at=new Date().toISOString();if(rerender)softRender();return true}catch(e){toast('Melding niet bijgewerkt');return false}
 }
-async function ilNoticeSeen(id,rerender=true){try{const {error}=await SB.rpc('il_notice_seen',{p_id:String(id)});if(error)throw error;const r=ilNoticeState().rows.find(x=>String(x.id)===String(id));if(r)r.read_at=new Date().toISOString();if(rerender)ilNoticeOpen();softRender()}catch(e){toast('Melding niet bijgewerkt')}}
-async function ilNoticeGo(id,order){await ilNoticeSeen(id,false);opsWorkDetail(order)}
-async function ilNoticeDaily(id){const r=ilNoticeState().rows.find(x=>String(x.id)===String(id));if(!r)return;await ilNoticeSeen(id,false);const ids=new Set(r.order_ids||[]),L=allTasks().filter(({p,v})=>ids.has(v.id)&&!v.gedaan&&p.status==='open');modal('<h3>Dagelijkse werfopvolging</h3><div class="mut">'+L.length+' nog openstaande opdrachten uit deze melding</div>'+L.map(({p,v})=>'<div class="card"><b>'+esc(p.naam)+' · '+esc(ilOrderTitle(v))+'</b><p class="mut">'+esc(v.genomenNaam||'Niet toegewezen')+' · '+esc(ilWorkStatus(v))+' · '+esc(v.gepland||'')+'</p><button class="btn sec sm" onclick="opsWorkDetail('+ilArg(v.id)+')">Werkfiche openen</button></div>').join('')+(!L.length?'<p class="mut">Alle opdrachten uit deze melding zijn afgehandeld of niet meer actief.</p>':'')+'<button class="btn sec big" onclick="ilNoticeOpen()">Terug naar meldingen</button>','nobg')}
+function ilInboxOrderVisible(v){return v&&v.kind==='vak'&&!!proj(v.pid)&&(isStaff()||ilAssignedTo(v,AUTH.id))}
+async function ilInboxOpen(id){
+ const st=ilNoticeState(),r=st.rows.find(x=>String(x.id)===String(id));if(!r)return;
+ if(!r.read_at)await ilNoticeSeen(id);if(ilNoticeState()!==st)return;
+ const ids=new Set(Array.isArray(r.order_ids)?r.order_ids.map(String):[]);
+ if(ids.size){
+  const list=RAW.items.filter(v=>ids.has(String(v.id))&&ilInboxOrderVisible(v)&&(r.kind!=='daily'||!v.gedaan));
+  modal('<h3>'+esc(r.title)+'</h3><p class="mut">'+esc(r.body)+'</p>'+list.map(v=>'<div class="card"><b>'+esc(proj(v.pid)?.naam||'Project')+' · '+esc(ilOrderTitle(v))+'</b><div class="mut">'+esc([v.gepland,v.uur,v.genomenNaam].filter(Boolean).join(' · '))+'</div><button class="btn sec sm" onclick="opsWorkDetail('+ilArg(v.id)+')">Werkfiche openen</button></div>').join('')+(!list.length?'<p class="mut">Geen gekoppelde opdrachten meer beschikbaar.</p>':'')+(isStaff()&&r.project_id&&proj(r.project_id)?'<button class="btn sec big" onclick="closeModal();openProject('+ilArg(r.project_id)+')">Project openen</button>':'')+(['planning_day','planning_week','agenda'].includes(r.kind)?'<button class="btn sec big" onclick="closeModal();go(isUitv()?\'home\':\'planning\')">Naar planning</button>':'')+'<button class="btn sec big" onclick="closeModal()">Terug naar inbox</button>');return;
+ }
+ const v=RAW.items.find(x=>String(x.id)===String(r.order_id));
+ if(ilInboxOrderVisible(v))return opsWorkDetail(v.id);
+ if(isStaff()&&r.project_id&&proj(r.project_id))return openProject(r.project_id);
+ if(['planning_day','planning_week','agenda'].includes(r.kind))return go(isUitv()?'home':'planning');
+}
 setInterval(()=>{if(typeof AUTH!=='undefined'&&AUTH.state==='ok')ilNoticeLoad()},45000);

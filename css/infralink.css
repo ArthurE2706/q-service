@@ -268,3 +268,14 @@ a{color:#426B24}footer{color:#64748B}.lg .tag{color:#CBD5E1}.lg .sv{letter-spaci
 .il-fleet-request-option:last-child{border-bottom:0}.il-fleet-request-option:hover{background:#F8FAFC}
 .il-fleet-request-option b{display:block;font-size:13px;overflow-wrap:anywhere}.il-fleet-request-option small{display:block;color:var(--mut);font-size:11px;margin-top:3px}.il-fleet-request-option small:empty{display:none}
 .il-fleet-request-selected{margin:5px 0 12px;color:var(--ok);font-size:12px;font-weight:600}.il-fleet-request-empty{padding:10px;margin:0}
+
+/* InfraLink 3.3.26 — personal inbox */
+.il-inbox{max-width:950px;margin:0 auto}
+.il-inbox-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0 14px}
+.il-inbox-head h2{margin:0 0 4px;font-size:23px}.il-inbox-head p{margin:0}
+.il-inbox-tabs{display:flex;gap:8px;margin:0 0 12px}.il-inbox-list.card{padding:0 14px}
+.il-inbox-entry{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:10px 0}.il-inbox-entry:last-child{border-bottom:0}
+.il-inbox-open{display:flex;align-items:flex-start;gap:10px;flex:1;min-width:0;background:transparent;border:0;text-align:left;color:var(--ink);font:inherit;padding:5px 0;cursor:pointer}
+.il-inbox-dot{flex:0 0 7px;height:7px;border-radius:50%;margin-top:7px;background:transparent}.unread .il-inbox-dot{background:#668d3d}
+.il-inbox-copy{display:flex;flex-direction:column;gap:5px;flex:1;min-width:0;overflow-wrap:anywhere;white-space:pre-wrap;font-size:13px}.il-inbox-copy b{font-size:14px;font-weight:600}.unread .il-inbox-copy b{font-weight:750}.il-inbox-meta{color:var(--mut);font-size:11px}.il-inbox-seen{flex:none}
+@media(max-width:480px){.il-inbox-entry{align-items:flex-start}.il-inbox-head h2{font-size:20px}.il-inbox-list.card{padding:0 9px}.il-inbox-seen{font-size:11px;padding:5px}}

@@ -520,10 +520,10 @@ async function uploadFile(file){if(!SB||!SB.storage)throw new Error('geen opslag
 function pickPlan(){return new Promise(res=>{const el=$('#planf');el.value='';el.oncancel=()=>res(null);el.onchange=()=>res(el.files[0]||null);el.click()})}
 /* Meldingen */
 let SWR=null;try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(r=>SWR=r).catch(()=>{})}catch(e){}
-const wantsNotif=()=>isUitv()||isBeheer();
+const wantsNotif=()=>isUitv()||isStaff();
 const notifOk=()=>'Notification' in window&&Notification.permission==='granted';
 async function askNotif(){if(!('Notification' in window)){toast('Dit toestel ondersteunt geen meldingen. Op iPhone: zet de app eerst op je beginscherm.');return}const r=await Notification.requestPermission();S.settings.notifAsked=1;save();toast(r==='granted'?'Meldingen staan aan':'Meldingen niet toegestaan. Je kan dit wijzigen in de instellingen van je browser.');render()}
-function notify(title,body){toast(title+(body?': '+body:''));if(!notifOk())return;try{const o={body,icon:'icon.svg',badge:'icon.svg',tag:'qs-'+Date.now()};if(SWR&&SWR.showNotification)SWR.showNotification(title,o);else new Notification(title,o)}catch(e){}}
+function notify(title,body){if(!notifOk())return;try{const o={body,icon:'icon.svg',badge:'icon.svg',tag:'qs-'+Date.now()};if(SWR&&SWR.showNotification)SWR.showNotification(title,o);else new Notification(title,o)}catch(e){}}
 function notifCard(){if(!AUTH.role||!wantsNotif()||!('Notification' in window)||Notification.permission!=='default'||S.settings.notifAsked||(V.tab!=='todo'&&V.tab!=='home'))return '';return `<div class="card" style="background:var(--or2)"><div class="row"><div class="col"><b>🔔 Meldingen aanzetten?</b><div class="mut">${isUitv()?'Krijg een melding als er een opdracht voor jou wordt ingepland.':'Krijg een melding bij nieuwe opdrachten en inschrijvingen.'}</div></div></div><div class="row" style="margin-top:10px"><button class="btn col" onclick="askNotif()">Aanzetten</button><button class="btn sec col" onclick="S.settings.notifAsked=1;save();render()">Later</button></div></div>`}
 let SEEN=null;
 let MINE=null;
@@ -549,7 +549,7 @@ function checkLate(){const L=lateOpen();if(!L.length)return;let m={};try{m=JSON.
   L.forEach(i=>{if(m[i.id]===t)return;m[i.id]=t;ch=true;const pr=proj(i.pid);notify('Opdracht niet afgewerkt',`${i.genomenNaam||'Uitvoerder'}: ${i.taak}${i.actie?' '+i.actie:''}${pr?' · '+pr.naam:''} (gepland ${fmtDay(i.gepland)})`)});
   if(ch)try{localStorage.setItem('qs_late',JSON.stringify(m))}catch(e){}}
 function lateCard(){const L=lateOpen();if(!L.length)return '';return `<div class="card" style="background:#fff4e5"><b>⏰ Niet afgewerkt op de geplande dag (${L.length})</b>${L.map(i=>{const pr=proj(i.pid);return `<div class="row" style="align-items:center;margin-top:8px;gap:8px"><div class="col"><b>${esc(i.genomenNaam||'Uitvoerder')}</b> · ${esc(i.taak||'')}${i.actie?' '+esc(i.actie):''}${pr?` · <a href="#" onclick="event.preventDefault();openProject('${pr.id}')">${esc(pr.naam)}</a>`:''}<div class="mut">Gepland ${fmtDay(i.gepland)}</div></div><button class="btn sec sm" onclick="toewijzen('${i.id}')">Opnieuw inplannen</button></div>`}).join('')}</div>`}
-setInterval(()=>{try{if(AUTH&&AUTH.id&&RAW.items.length){checkLate();if(V.tab==='todo'||V.tab==='planning')softRender()}}catch(e){}},5*60000);
+// Notifications now come from the personal server inbox, not local snapshot alerts.
 function checkNew(){checkMine();checkIns();checkLate();const ids=new Set(RAW.items.map(i=>i.id));if(SEEN===null){SEEN=ids;return}
   const N=isBeheer()?RAW.items.filter(i=>!SEEN.has(i.id)&&i.kind==='vak'&&i.taak&&i.door!==AUTH.id&&Date.now()-(i.aangevraagd||i.tijd||0)<15*60000):[];
   if(N.length>3)notify('Nieuwe opdrachten',N.length+' nieuwe opdrachten');else N.forEach(i=>{const pr=RAW.projects.find(x=>x.id===i.pid);notify('Nieuwe opdracht',`${i.taak||'Opdracht'}${i.taak==='Signalisatie'&&i.actie?' '+i.actie:''}${pr?' · '+pr.naam:''}${i.gepland?' · '+fmtDay(i.gepland):''}`)});
@@ -568,7 +568,7 @@ let IL_ACTION_DATA={projects:'loading',items:'loading'};
 function softRender(){const a=document.activeElement;if(a&&/INPUT|TEXTAREA/.test(a.tagName)&&a.type!=='checkbox'&&$('#main').contains(a)){a.addEventListener('blur',()=>setTimeout(render,60),{once:true});return}render()}
 function subscribeData(){
   if(subKey===AUTH.role)return;subKey=AUTH.role;IL_ACTION_DATA={projects:'loading',items:'loading'};SEEN=null;MINE=null;unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];
-  const upd=k=>snap=>{IL_ACTION_DATA[k]='ready';const rows=snap.docs.map(d=>({...d.data(),id:d.id}));if(k==='items'){const split=qsOrderPartition(rows);RAW.items=split.active;RAW.archived=split.archived;RAW.retired=split.retired;checkNew()}else RAW[k]=rows;rebuild();softRender();};
+  const upd=k=>snap=>{IL_ACTION_DATA[k]='ready';const rows=snap.docs.map(d=>({...d.data(),id:d.id}));if(k==='items'){const split=qsOrderPartition(rows);RAW.items=split.active;RAW.archived=split.archived;RAW.retired=split.retired}else RAW[k]=rows;rebuild();softRender();};
   const d=AUTH.db;
   unsubs.push(d.collection('projects').onSnapshot(upd('projects'),()=>{IL_ACTION_DATA.projects='error';toast('Projecten niet volledig geladen. Vernieuw de app.');softRender()}));
   const iq=isLid()?d.collection('items'):d.collection('items').where('door','==',AUTH.id);
@@ -589,7 +589,7 @@ const doneP=()=>S.projects.filter(p=>p.status==='klaar');
 
 const SAW=`<svg width="1.25em" height="1.25em" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" stroke="currentColor" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="round" style="vertical-align:-0.18em" aria-hidden="true"><path d="M20.00 12.00 L22.48 12.71 L19.28 15.31 L19.21 15.47 L21.13 17.18 L17.13 18.14 L16.99 18.25 L17.98 20.63 L13.95 19.76 L13.78 19.80 L13.64 22.37 L10.40 19.84 L10.22 19.80 L8.98 22.06 L7.15 18.36 L7.01 18.25 L4.92 19.75 L4.87 15.63 L4.79 15.47 L2.25 15.91 L4.00 12.18 L4.00 12.00 L1.52 11.29 L4.72 8.69 L4.79 8.53 L2.87 6.82 L6.87 5.86 L7.01 5.75 L6.02 3.37 L10.05 4.24 L10.22 4.20 L10.36 1.63 L13.60 4.16 L13.78 4.20 L15.02 1.94 L16.85 5.64 L16.99 5.75 L19.08 4.25 L19.13 8.37 L19.21 8.53 L21.75 8.09 L20.00 11.82Z"/><circle cx="12" cy="12" r="2.2"/></svg>`;
 const LOGO=w=>`<svg width="${w}" height="${w}" viewBox="0 0 100 100" fill="none" stroke="#A3D65C" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M45 30H35a20 20 0 0 0 0 40h10M55 30h10a20 20 0 0 1 0 40H55M35 50h30"/></svg>`;
-const TITLES={fleet:'Machinepark',action:'Actiecentrum',calc:'Calculatie',klaar:'Afgewerkt',home:'Agenda',planning:'Planning',todo:'Opdrachten',projects:'Projecten',route:'Routeplanner',dash:'Dashboard',beheer:'Beheer',aanvraag:'Voegvulling aanvragen'};
+const TITLES={inbox:'Inbox',fleet:'Machinepark',action:'Actiecentrum',calc:'Calculatie',klaar:'Afgewerkt',home:'Agenda',planning:'Planning',todo:'Opdrachten',projects:'Projecten',route:'Routeplanner',dash:'Dashboard',beheer:'Beheer',aanvraag:'Voegvulling aanvragen'};
 const TIPS={beheerder:'Je ziet alles. Onder Beheer wijzig je de inlogcodes en de rollen, onder Instellingen het startadres. Verwijderde projecten blijven in de prullenbak.',werfleider:'Je ziet alles en maakt projecten en aanvragen aan. Onder Aanvragen vraag je voegvulling of signalisatie aan. Codes en instellingen zijn enkel voor management. Kosten en calculatie ziet enkel management.',uitvoerder:'Onder Agenda zie je je gepubliceerde planning. Onder Afgewerkt vind je je afgewerkte opdrachten per project: daar kan je nog notities en foto’s toevoegen.',zelfstandige:'Onder Agenda zie je je eigen planning. Bij het afronden vul je je gewerkte uren en je prijs in. Onder Afgewerkt kan je die nog aanpassen en notities en foto’s toevoegen.'};
 function tipCard(){const d=S.settings.tipsDone||{};if(!AUTH.role||d[AUTH.role]||V.tab==='project')return '';return `<div class="card" style="background:var(--or2)"><div class="row"><div class="col"><b>👋 Even uitleg</b><div class="mut" style="color:var(--ink)">${TIPS[AUTH.role]||''}</div></div><button class="btn sec sm" onclick="S.settings.tipsDone={...(S.settings.tipsDone||{}),['${AUTH.role}']:1};save();render()">Begrepen</button></div></div>`}
 addEventListener('online',()=>render());addEventListener('offline',()=>render());
@@ -611,12 +611,13 @@ function render(){
   const okTabs0=B?['todo','projects','project','route','dash','beheer','action','fleet']:W?['todo','projects','project','route','dash','action','fleet']:['todo','projects','project','route'];
   const U0=isUitv();let okTabs=PL&&!U0?okTabs0.concat('planning'):okTabs0;if(B)okTabs=okTabs.concat('calc');if(U0)okTabs=['home','klaar'];
   if(U0&&V.tab==='todo')V.tab='home';
-  if(!okTabs.includes(V.tab))V.tab=W?'projects':U0?'home':B?'planning':'todo';
+  okTabs=okTabs.concat('inbox');if(!okTabs.includes(V.tab))V.tab=W?'projects':U0?'home':B?'planning':'todo';
   const n=openTasks().length,np=pendingN();
   const NAV=(B?[['todo','✅','Opdrachten',n],['projects','📁','Projecten'],['route','🧭','Route'],['dash','📊','Dashboard'],['beheer','🔑','Beheer',np]]:(W?[['todo','✅','Opdrachten',n],['projects','📁','Projecten'],['route','🧭','Route'],['dash','📊','Dashboard']]:[['todo','✅','Opdrachten',n],['projects','📁','Projecten'],['route','🧭','Route']]));if(PL&&!U0)NAV.splice(0,0,['planning','📅','Planning',myPlan(true).filter(x=>x.d&&x.d<=todayISO()&&!x.done).length]);if(B){const di=NAV.findIndex(x=>x[0]==='dash');NAV.splice(di<0?NAV.length:di+1,0,['calc','🧮','Calculatie'])}if(U0){const pi=NAV.findIndex(x=>x[0]==='projects');if(pi>=0)NAV.splice(pi,1)}if(U0)NAV.splice(0,1,['home','📊','Dashboard',myPlan(true).filter(x=>x.d&&x.d<=todayISO()&&!x.done).length||n]);
   if(U0)NAV.splice(0,NAV.length,['home','📅','Agenda',myPlan(true).filter(x=>x.d&&x.d<=todayISO()&&!x.done).length],['klaar','✅','Afgewerkt']);
   if(B){const di=NAV.findIndex(x=>x[0]==='dash');if(di>=0)NAV.unshift(...NAV.splice(di,1))}
   if(ST){NAV.splice(B?1:0,0,['action','🔔','Actiecentrum']);const pi=NAV.findIndex(x=>x[0]==='projects');NAV.splice(pi+1,0,['fleet','⚙','Machinepark'])}
+  const inboxCount=ilNoticeCount();NAV.push(['inbox','✉','Inbox',inboxCount]);
   $('#nav').innerHTML=NAV.map(([k,i,l,c])=>{const active=V.tab===k||(V.tab==='project'&&k==='projects');return `<button class="${active?'on':''}" ${active?'aria-current="page"':''} onclick="go('${k}')"><span>${i}</span><span class="il-nav-label">${l}</span>${c?`<i class="cnt">${c}</i>`:''}</button>`}).join('');
   $('#back').style.display=V.tab==='project'?'':'none';
   {const nv=$('#nav');if(!nv.dataset.w){nv.dataset.w=1;nv.addEventListener('wheel',e=>{if(nv.scrollWidth>nv.clientWidth&&Math.abs(e.deltaY)>Math.abs(e.deltaX)){nv.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false})}const on=nv.querySelector('button.on');if(on&&nv.scrollWidth>nv.clientWidth){const l=on.offsetLeft-nv.offsetLeft,r=l+on.offsetWidth;if(l<nv.scrollLeft||r>nv.scrollLeft+nv.clientWidth)nv.scrollLeft=Math.max(0,l-40)}}
@@ -624,7 +625,7 @@ function render(){
   $('#title').textContent=p?p.naam:(TITLES[V.tab]||'');
   {let hl=$('#hello');if(!hl){hl=document.createElement('div');hl.id='hello';hl.className='hello';$('#pagehead').insertBefore(hl,$('#title'))}const hr=new Date().getHours(),nm=(myName()||'').split(' ')[0];hl.innerHTML=p?'':`${hr<12?'Goedemorgen':hr<18?'Goedemiddag':'Goedenavond'}${nm?', <b>'+esc(nm)+'</b>':''}${AUTH.role?' '+roleBadge(AUTH.role):''}`;hl.style.display=p?'none':''}
   document.body.classList.toggle('offl',!navigator.onLine);
-  $('#main').innerHTML=notifCard()+tipCard()+((V.tab==='action'||V.tab==='home'||V.tab==='planning'||V.tab==='projects')?ilNoticePanel():'')+(V.tab==='todo'||V.tab==='planning'?insCard()+lateCard():'')+({fleet:vFleet,action:vAction,calc:vCalc,klaar:vKlaar,home:vHome,planning:vPlanning,todo:vTodo,projects:vProjects,project:vProject,route:vRoute,dash:vDash,beheer:vBeheer,aanvraag:vAanvraag})[V.tab]();
+  $('#main').innerHTML=tipCard()+({inbox:vInbox,fleet:vFleet,action:vAction,calc:vCalc,klaar:vKlaar,home:vHome,planning:vPlanning,todo:vTodo,projects:vProjects,project:vProject,route:vRoute,dash:vDash,beheer:vBeheer,aanvraag:vAanvraag})[V.tab]();
   fillNames();fillMissingAdres();
 }
 
