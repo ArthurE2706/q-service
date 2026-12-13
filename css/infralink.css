@@ -260,3 +260,11 @@ a{color:#426B24}footer{color:#64748B}.lg .tag{color:#CBD5E1}.lg .sv{letter-spaci
 .il-action-group{padding:0 0 8px;border-bottom:1px solid var(--line)}.il-action-group:last-child{border-bottom:0}
 .il-action-group>.il-action-row{border:0}.il-action-related{margin:0 0 8px 8px;border-left:2px solid var(--line);padding-left:12px}
 .il-action-related-row{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;font-size:12px}
+
+/* InfraLink 3.3.25 — searchable equipment requests */
+.il-fleet-request-results{max-height:230px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin:6px 0 12px}
+.il-fleet-request-results[hidden],.il-fleet-request-selected[hidden]{display:none}
+.il-fleet-request-option{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:10px 12px;background:var(--card);color:var(--ink);border:0;border-bottom:1px solid var(--line);font:inherit;text-align:left;cursor:pointer}
+.il-fleet-request-option:last-child{border-bottom:0}.il-fleet-request-option:hover{background:#F8FAFC}
+.il-fleet-request-option b{display:block;font-size:13px;overflow-wrap:anywhere}.il-fleet-request-option small{display:block;color:var(--mut);font-size:11px;margin-top:3px}.il-fleet-request-option small:empty{display:none}
+.il-fleet-request-selected{margin:5px 0 12px;color:var(--ok);font-size:12px;font-weight:600}.il-fleet-request-empty{padding:10px;margin:0}

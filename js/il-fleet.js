@@ -110,14 +110,35 @@ function ilFleetMachineEdit(id){
  ilFleetForm(m?'Machine aanpassen':'Machine toevoegen',body,'Opslaan',()=>ilFleetWrite('machine',{id:key,revision:m?.revision??null,code:ilFleetField('ilfmcode'),category_id:ilFleetField('ilfmcat'),machine_type:ilFleetField('ilfmtype'),brand:ilFleetField('ilfmbrand'),model:ilFleetField('ilfmmodel'),serial:ilFleetField('ilfmserial'),depot:ilFleetField('ilfmdepot'),note:ilFleetField('ilfmnote'),state:ilFleetField('ilfmstate'),day_rate:ilFleetNum('ilfmday'),hour_rate:ilFleetNum('ilfmhour'),week_rate:ilFleetNum('ilfmweek'),weekends:$('#ilfmweekend').checked},$('#ilfleetgo')));
  const fill=()=>{$('#ilfmtype').innerHTML=(cats.find(c=>c.id===ilFleetField('ilfmcat'))?.types||[]).map(t=>'<option '+(t===m?.machine_type?'selected':'')+'>'+esc(t)+'</option>').join('')};$('#ilfmcat').onchange=fill;fill();
 }
+function ilFleetSearchNormalize(value){
+ return String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+}
+function ilFleetRequestMatches(m,category,query){
+ const base=ilFleetSearchNormalize([m.code,m.machine_type,category,m.brand,m.model,m.depot,m.serial].join(' '));
+ const type=ilFleetSearchNormalize([m.machine_type,category].join(' '));
+ const aliases=[];
+ if(/banden|bandenkraan|mobiele graafmachine|wielgraafmachine/.test(type))aliases.push('bandenkraan banden kraan mobiele kraan mobiele graafmachine wielkraan kraan graafmachine');
+ if(/rups.*kra|rups.*graaf|kra.*rups/.test(type))aliases.push('rupskraan rups kraan rupsgraafmachine graafmachine kraan');
+ if(/wals/.test(type))aliases.push('wals walsen trilwals');
+ if(ilFleetSearchNormalize(m.brand)==='bomag')aliases.push('bovag');
+ const hay=base+' '+aliases.join(' '),compact=hay.replace(/ /g,'');
+ return ilFleetSearchNormalize(query).split(' ').filter(Boolean).every(token=>hay.includes(token)||compact.includes(token));
+}
+function ilFleetRequestResults(machines,categories,query){
+ const names=new Map(categories.map(c=>[c.id,c.name]));
+ return machines.filter(m=>m.state==='available'&&ilFleetRequestMatches(m,names.get(m.category_id),query))
+  .sort((a,b)=>String(a.machine_type||'').localeCompare(String(b.machine_type||''),'nl')||String(a.brand||'').localeCompare(String(b.brand||''),'nl')||String(a.code||'').localeCompare(String(b.code||''),'nl',{numeric:true}));
+}
+function ilFleetRequestLabel(m){return [m.machine_type,[m.brand,m.model].filter(Boolean).join(' '),m.code].filter(Boolean).join(' · ')}
 function ilFleetRequest(pid='',machineId=''){
  if(!isStaff())return;const d=ilFleetData();if(!d)return;
  const projects=S.projects.filter(p=>p.status!=='klaar'&&!p.verwijderd),machines=d.machines.filter(m=>m.state==='available');
  if(!projects.length||!machines.length)return toast('Geen actief project of beschikbare machine');
- const key=ilFleetNewId(),today=todayISO();
- const body='<label>Project</label><select id="ilfrp">'+ilFleetOptions(projects,pid,p=>p.naam)+'</select><label>Machine</label><select id="ilfrm">'+ilFleetOptions(machines,machineId,ilFleetMachineLabel)+'</select>'+ilFleetInput('ilfra','Inname vanaf',today,'date','required')+ilFleetInput('ilfrb','Inname tot en met',today,'date','required')+'<label>Tariefvorm</label><select id="ilfru">'+Object.entries(IL_FLEET_UNITS).map(([k,l])=>'<option value="'+k+'">'+l+'</option>').join('')+'</select><div id="ilfrhourwrap" hidden>'+ilFleetInput('ilfrh','Geraamde gebruiksuren','','number','min="0.01" step="0.01"')+'</div>'+ilFleetText('ilfrnote','Opmerking / leveringslocatie')+'<div class="card" id="ilfrpreview"></div>';
+ const key=ilFleetNewId(),today=todayISO(),initial=machines.find(m=>m.id===machineId);
+ const body='<label>Project</label><select id="ilfrp">'+ilFleetOptions(projects,pid,p=>p.naam)+'</select><label for="ilfrsearch">Machine zoeken</label><input id="ilfrsearch" type="search" autocomplete="off" placeholder="Bv. bandenkraan, Komatsu, Bomag wals…" value="'+esc(initial?ilFleetRequestLabel(initial):'')+'"><input id="ilfrm" type="hidden" value="'+esc(initial?.id||'')+'"><div id="ilfrselected" class="il-fleet-request-selected" aria-live="polite"></div><div id="ilfrresults" class="il-fleet-request-results" aria-label="Zoekresultaten machines"></div>'+ilFleetInput('ilfra','Inname vanaf',today,'date','required')+ilFleetInput('ilfrb','Inname tot en met',today,'date','required')+'<label>Tariefvorm</label><select id="ilfru">'+Object.entries(IL_FLEET_UNITS).map(([k,l])=>'<option value="'+k+'">'+l+'</option>').join('')+'</select><div id="ilfrhourwrap" hidden>'+ilFleetInput('ilfrh','Geraamde gebruiksuren','','number','min="0.01" step="0.01"')+'</div>'+ilFleetText('ilfrnote','Opmerking / leveringslocatie')+'<div class="card" id="ilfrpreview"></div>';
  ilFleetForm('Materieel aanvragen',body,'Aanvraag indienen',()=>{
   const a=ilFleetField('ilfra'),b=ilFleetField('ilfrb'),u=ilFleetField('ilfru');
+  if(!machines.some(m=>m.id===ilFleetField('ilfrm')))return toast('Kies eerst een machine uit de zoekresultaten');
   if(!a||!b||a<todayISO()||b<a)return toast('Kies een geldige innameperiode');
   if(ilFleetConflict(d.rentals,ilFleetField('ilfrm'),a,b,todayISO()))return toast('Machine niet beschikbaar in deze periode');
   ilFleetWrite('request',{id:key,project_id:ilFleetField('ilfrp'),machine_id:ilFleetField('ilfrm'),start_date:a,end_date:b,unit:u,planned_hours:u==='hour'?ilFleetNum('ilfrh'):null,note:ilFleetField('ilfrnote')},$('#ilfleetgo'));
@@ -126,11 +147,32 @@ function ilFleetRequest(pid='',machineId=''){
   const a=ilFleetField('ilfra'),b=ilFleetField('ilfrb'),u=ilFleetField('ilfru'),m=machines.find(x=>x.id===ilFleetField('ilfrm'));
   $('#ilfrhourwrap').hidden=u!=='hour';
   const conflict=ilFleetConflict(d.rentals,m?.id,a,b,todayISO()),days=ilFleetDays(a,b,true),supported=u==='day'||(isBeheer()?m?.[u+'_rate']!=null:u==='hour'?m?.hour_enabled:m?.week_enabled);
-  $('#ilfleetgo').disabled=!a||!b||b<a||a<todayISO()||conflict||!supported||(u==='hour'&&!(ilFleetNum('ilfrh')>0));
+  $('#ilfleetgo').disabled=!m||!a||!b||b<a||a<todayISO()||conflict||!supported||(u==='hour'&&!(ilFleetNum('ilfrh')>0));
   let cost=null;if(isBeheer()&&m)cost=ilFleetCost(a,b,u,m[u+'_rate'],m.weekends,ilFleetNum('ilfrh'));
-  $('#ilfrpreview').innerHTML='<b>'+days+' kalenderdagen</b><div class="mut">'+(!supported?'Tariefvorm niet ingesteld voor deze machine.':conflict?'Niet beschikbaar in deze periode.':'Voorlopig beschikbaar; server controleert opnieuw.')+'</div>'+(isBeheer()?'<div class="mut">Geraamde huur tegen huidig tarief: '+(cost===null?'—':eur(cost))+' · tarief vast bij bevestiging</div>':'');
+  $('#ilfrpreview').innerHTML='<b>'+days+' kalenderdagen</b><div class="mut">'+(!m?'Selecteer eerst een machine.':!supported?'Tariefvorm niet ingesteld voor deze machine.':conflict?'Niet beschikbaar in deze periode.':'Voorlopig beschikbaar; server controleert opnieuw.')+'</div>'+(isBeheer()?'<div class="mut">Geraamde huur tegen huidig tarief: '+(cost===null?'—':eur(cost))+' · tarief vast bij bevestiging</div>':'');
  };
- ['ilfra','ilfrb','ilfru','ilfrh','ilfrm'].forEach(id=>$('#'+id).oninput=preview);preview();
+ const search=$('#ilfrsearch'),results=$('#ilfrresults'),selected=$('#ilfrselected'),field=$('#ilfrm');
+ const showResults=()=>{
+  const current=machines.find(m=>m.id===field.value);
+  selected.textContent=current?'Geselecteerd: '+ilFleetRequestLabel(current):'';
+  selected.hidden=!current;
+  results.hidden=!!current;
+  if(current){results.innerHTML='';return}
+  const found=ilFleetRequestResults(machines,d.categories,search.value);
+  const a=ilFleetField('ilfra'),b=ilFleetField('ilfrb'),now=todayISO();
+  results.innerHTML=found.length?found.map(m=>{
+   const conflict=a&&b&&b>=a&&ilFleetConflict(d.rentals,m.id,a,b,now);
+   return '<button type="button" class="il-fleet-request-option" data-id="'+esc(m.id)+'"><span><b>'+esc(ilFleetRequestLabel(m))+'</b><small>'+esc(m.depot||'')+(conflict?' · Reeds gereserveerd / in verhuur':'')+'</small></span><span aria-hidden="true">›</span></button>';
+  }).join(''):'<p class="mut il-fleet-request-empty">Geen actieve machines gevonden. Pas je zoekterm aan.</p>';
+ };
+ search.oninput=()=>{field.value='';showResults();preview()};
+ results.onclick=e=>{
+  const button=e.target.closest('button[data-id]'),m=button&&machines.find(x=>x.id===button.dataset.id);
+  if(!m)return;
+  field.value=m.id;search.value=ilFleetRequestLabel(m);showResults();preview();
+ };
+ ['ilfra','ilfrb','ilfru','ilfrh'].forEach(id=>$('#'+id).oninput=()=>{showResults();preview()});
+ showResults();preview();
 }
 function ilFleetConfirm(id){const r=ilFleetBooking(id);if(!isBeheer()||!r||r.status!=='requested')return;
  const m=ilFleetFind(r.machine_id),rate=m?.[r.unit+'_rate'],cost=ilFleetCost(r.start_date,r.end_date,r.unit,rate,m?.weekends,r.planned_hours);

@@ -41,3 +41,22 @@ test('calendar displays type, code, brand/model, status and existing reservation
  for(const expected of ['Graafmachines','Rupsgraafmachine','RKR001 · Komatsu PC210','Werf Gent','Niet actief','Onderhoud','il-fleet-cal-sticky','Vrij','Alle machinetypes'])assert.ok(html.includes(expected),expected);
  V.ilFleetCalendarType='Rupsgraafmachine';assert.ok(calendar(d).includes('3 machines'));
 });
+
+test('request search matches combined machine type, brand, code, category and common spellings',()=>{
+ const {results,label}=new Function(src+';return {results:ilFleetRequestResults,label:ilFleetRequestLabel}')();
+ const cats=[{id:'b',name:'Kranen banden'},{id:'r',name:'Kranen rupsen'},{id:'w',name:'Walsen'}];
+ const m=[{id:'a',code:'BKR007',machine_type:'Mobiele graafmachine',brand:'Komatsu',model:'PW148',category_id:'b',state:'available',depot:'Ternat'},
+ {id:'b',code:'RKR001',machine_type:'Rupsgraafmachine',brand:'Komatsu',category_id:'r',state:'available'},
+ {id:'c',code:'W001',machine_type:'Wals',brand:'Bomag',model:'BW 120',category_id:'w',state:'available'},
+ {id:'d',code:'W002',machine_type:'Wals',brand:'Bomag',category_id:'w',state:'maintenance'},
+ {id:'e',code:'W003',machine_type:'Wals',brand:'Bomag',category_id:'w',state:'out'}];
+ const ids=q=>results(m,cats,q).map(x=>x.id);
+ assert.deepEqual(ids('komatsu banden kraan'),['a']);assert.deepEqual(ids('bandenkraan'),['a']);assert.deepEqual(ids('komatsu'),['a','b']);
+ assert.deepEqual(ids('bovag wals'),['c']);assert.deepEqual(ids('BOMAG BW120'),['c']);assert.deepEqual(ids('BKR-007'),['a']);assert.deepEqual(ids('ternat'),['a']);assert.deepEqual(ids('onbekend'),[]);
+ assert.ok(label(m[0]).includes('Mobiele graafmachine · Komatsu PW148 · BKR007'));
+});
+test('request requires explicit matching selection and keeps conflict checks',()=>{
+ const req=src.slice(src.indexOf("function ilFleetRequest(pid="),src.indexOf('function ilFleetConfirm('));
+ assert.ok(req.includes('field.value=\'\';showResults();preview()'));assert.ok(req.includes('disabled=!m||'));
+ assert.ok(req.includes('Kies eerst een machine uit de zoekresultaten'));assert.ok(req.includes('ilFleetConflict'));
+});
