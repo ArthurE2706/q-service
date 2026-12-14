@@ -1,0 +1,4 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const src=fs.readFileSync(path.join(__dirname,'../js/il-fleet.js'),'utf8');
+const f=new Function('esc',src+';return {label:ilFleetMachineLabel,request:ilFleetRequestLabel,meta:ilFleetMachineMeta,stored:ilFleetStoredLabel,known:ilFleetKnown}')(String);
+test('missing imported identifiers are omitted without dangling separators',()=>{const m={code:'W001',brand:'Bomag',model:'Niet vermeld',machine_type:' niet vermeld ',serial:'Niet vermeld'};assert.equal(f.label(m),'W001 · Bomag');assert.equal(f.request(m),'Bomag · W001');assert.equal(f.meta(m),'');assert.equal(f.stored('W001 · Bomag Niet vermeld'),'W001 · Bomag');assert.match(f.meta({...m,serial:'123'}),/123/);assert.equal(f.label({code:'W002',brand:null,model:'',machine_type:'Wals'}),'W002 · Wals');assert.equal(f.label({code:'W003',brand:'Niet vermeld',model:null}),'W003');});

@@ -1,0 +1,2 @@
+# InfraLink 3.3.35 — overzichtelijk machinepark
+Ontbrekende merk-, model-, type- en serienummergegevens (ook geïmporteerde tekst ‘Niet vermeld’) worden niet meer als machinegegevens weergegeven in overzicht, detail, selectie en materieelplanning. Bestaande machinegegevens blijven ongewijzigd; geen SQL-migratie. Onbekende werkelijke locaties blijven expliciet aangegeven. Syntaxis en gerichte weergavefixtures gecontroleerd; live visuele controle nog nodig.
