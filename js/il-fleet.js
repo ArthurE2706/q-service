@@ -51,7 +51,7 @@ async function ilFleetRefresh(){
   if(ilFleetState()!==s)return false;
   s.data=data;s.status='ready';return true;
  }catch(e){if(ilFleetState()===s){s.data=null;s.status='error';s.err=String(e?.message||'Verbinding mislukt').slice(0,180)}return false}
- finally{if(ilFleetState()===s){if(ilFleetRelevant())softRender();if(typeof ilTransportMachineUpdate==='function')ilTransportMachineUpdate()}}
+ finally{if(ilFleetState()===s){if(ilFleetRelevant())softRender();if(typeof ilTransportMachineUpdate==='function')ilTransportMachineUpdate();if(typeof ilOrderMachineFleetUpdate==='function')ilOrderMachineFleetUpdate()}}
 }
 // Item updates include optimistic snapshots; debounce and repeat once to read committed fleet state.
 function ilFleetCompletionKey(rows){
