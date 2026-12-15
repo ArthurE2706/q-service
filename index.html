@@ -374,6 +374,7 @@ input[type=text],input[type=password],input[type=search],input[type=date],textar
 <script src="js/il-planning.js"></script>
 <script src="js/il-plan-smart.js"></script>
 <script src="js/il-work-sheets.js"></script>
+<script src="js/il-push.js"></script>
 <script src="js/il-auth.js"></script>
 <script src="js/il-invitations.js"></script>
 </head>
@@ -585,7 +586,7 @@ let SWR=null;try{if('serviceWorker' in navigator)navigator.serviceWorker.registe
 const wantsNotif=()=>isUitv()||isStaff();
 const notifOk=()=>'Notification' in window&&Notification.permission==='granted';
 async function askNotif(){if(!('Notification' in window)){toast('Dit toestel ondersteunt geen meldingen. Op iPhone: zet de app eerst op je beginscherm.');return}const r=await Notification.requestPermission();S.settings.notifAsked=1;save();toast(r==='granted'?'Meldingen staan aan':'Meldingen niet toegestaan. Je kan dit wijzigen in de instellingen van je browser.');render()}
-function notify(title,body){if(!notifOk())return;try{const o={body,icon:'icon.svg',badge:'icon.svg',tag:'infralink-'+Date.now()};if(SWR&&SWR.showNotification)SWR.showNotification(title,o);else new Notification(title,o)}catch(e){}}
+function notify(title,body){if(ilPushActive()||!notifOk())return;try{const o={body,icon:'icon.svg',badge:'icon.svg',tag:'infralink-'+Date.now()};if(SWR&&SWR.showNotification)SWR.showNotification(title,o);else new Notification(title,o)}catch(e){}}
 function notifCard(){if(!AUTH.role||!wantsNotif()||!('Notification' in window)||Notification.permission!=='default'||S.settings.notifAsked||(V.tab!=='todo'&&V.tab!=='home'))return '';return `<div class="card" style="background:var(--or2)"><div class="row"><div class="col"><b>🔔 Meldingen aanzetten?</b><div class="mut">${isUitv()?'Krijg een melding als er een opdracht voor jou wordt ingepland.':'Krijg een melding bij nieuwe opdrachten en inschrijvingen.'}</div></div></div><div class="row" style="margin-top:10px"><button class="btn col" onclick="askNotif()">Aanzetten</button><button class="btn sec col" onclick="S.settings.notifAsked=1;save();render()">Later</button></div></div>`}
 let SEEN=null;
 let MINE=null;
@@ -720,7 +721,8 @@ function render(){
   {let hl=$('#hello');if(!hl){hl=document.createElement('div');hl.id='hello';hl.className='hello';$('#pagehead').insertBefore(hl,$('#title'))}const hr=new Date().getHours(),nm=(myName()||'').split(' ')[0];hl.innerHTML=p?'':`${hr<12?'Goedemorgen':hr<18?'Goedemiddag':'Goedenavond'}${nm?', <b>'+esc(nm)+'</b>':''}${AUTH.role?' '+roleBadge(AUTH.role):''}`;hl.style.display=p?'none':''}
   document.body.classList.toggle('offl',!navigator.onLine);
   const boardScroll=ilCaptureBoardScroll();
-  $('#main').innerHTML=tipCard()+({inbox:vInbox,fleet:vFleet,action:vAction,calc:vCalc,klaar:vKlaar,home:vHome,planning:vPlanning,todo:vTodo,projects:vProjects,project:vProject,route:vRoute,dash:vDash,beheer:vBeheer,aanvraag:vAanvraag})[V.tab]();
+  $('#main').innerHTML='<div id="ilPushPrompt">'+ilPushCard(true)+'</div>'+tipCard()+({inbox:vInbox,fleet:vFleet,action:vAction,calc:vCalc,klaar:vKlaar,home:vHome,planning:vPlanning,todo:vTodo,projects:vProjects,project:vProject,route:vRoute,dash:vDash,beheer:vBeheer,aanvraag:vAanvraag})[V.tab]();
+  ilPushRefresh();if(ilPendingNotice!==null)setTimeout(ilPushOpen,0);
   ilRestoreBoardScroll(boardScroll);fillNames();fillMissingAdres();
 }
 
@@ -2358,8 +2360,9 @@ async function checkConn(){
   catch(e){if($('#conn'))$('#conn').innerHTML='❌ Geen verbinding met Supabase: '+esc((e&&e.message)||'onbekende fout')}
 }
 function settings(){
+  ilPushRefresh(true);
   const s=S.settings,B=isStaff();
-  modal(`<h3 style="margin-top:0">Instellingen</h3><div class="card" style="background:var(--or2)">👤 <b data-uid="${AUTH.id}">…</b><div style="margin-top:4px">${roleBadge(AUTH.role)}</div><div class="row" style="margin-top:6px"><span class="mut col">📞 ${myTel()?esc(myTel()):'Geen telefoonnummer'}</span><button class="btn sec sm" onclick="editTel()">Wijzig</button></div>${wantsNotif()?`<div class="row" style="margin-top:6px"><span class="mut col">🔔 Meldingen: ${notifOk()?'aan':'uit'}</span>${notifOk()?'':'<button class="btn sec sm" onclick="askNotif()">Aanzetten</button>'}</div>`:''}<div class="mut" id="conn" style="margin-top:6px">Verbinding testen…</div></div>
+  modal(`<h3 style="margin-top:0">Instellingen</h3><div class="card" style="background:var(--or2)">👤 <b data-uid="${AUTH.id}">…</b><div style="margin-top:4px">${roleBadge(AUTH.role)}</div><div class="row" style="margin-top:6px"><span class="mut col">📞 ${myTel()?esc(myTel()):'Geen telefoonnummer'}</span><button class="btn sec sm" onclick="editTel()">Wijzig</button></div><div id="ilPushSettings">${ilPushCard()}</div><div class="mut" id="conn" style="margin-top:6px">Verbinding testen…</div></div>
   <button class="btn sec big" style="margin-bottom:10px" onclick="ilAccountOpen()">Persoonlijk account / wachtwoord</button>
   ${B?`<label>Reservestartpunt route (als je locatie niet beschikbaar is)</label><input type="text" id="sn" value="${esc(s.startNaam)}">
   <label>Startadres</label>${ilAddressMarkup('ilstart',s.startAdres||'')}
@@ -2446,7 +2449,7 @@ async function initAuth(){
   if(IL_INVITE_TOKEN)ilInviteLoad();
   else if(ilAuthMode()==='invite'){IL_AUTH_INFO='E-mailadres bevestigd? Log in met je persoonlijke account.';ilAuthClearRedirect();if(!session)render()}
 }
-const signOut=async()=>{if(!SB)return;try{const {data,error}=await SB.auth.getUser();if(error)throw error;if(data.user?.is_anonymous===true){if(!await ask('Je gebruikt nog een tijdelijk account. Uitloggen kan je huidige gebruikers-ID onherstelbaar maken. Koppel eerst je persoonlijke account. Toch uitloggen?','Toch uitloggen'))return false;await SB.rpc('sign_off')}const out=await SB.auth.signOut({scope:'local'});if(out.error)throw out.error;return true}catch(e){toast('Uitloggen niet bevestigd: '+ilAuthError(e));return false}};
+const signOut=async()=>{if(!SB)return;try{const {data,error}=await SB.auth.getUser();if(error)throw error;if(data.user?.is_anonymous===true){if(!await ask('Je gebruikt nog een tijdelijk account. Uitloggen kan je huidige gebruikers-ID onherstelbaar maken. Koppel eerst je persoonlijke account. Toch uitloggen?','Toch uitloggen'))return false;await SB.rpc('sign_off')}try{await ilPushRemove()}catch{}ilPush.owner=null;const out=await SB.auth.signOut({scope:'local'});if(out.error)throw out.error;return true}catch(e){toast('Uitloggen niet bevestigd: '+ilAuthError(e));return false}};
 let LROLE=null;
 const pickRole=r=>{LROLE=r;render();setTimeout(()=>{const i=$('#cn');if(i&&!i.value)i.focus();else{const c=$('#cc');c&&c.focus()}},50)};
 function codeForm(){
@@ -2498,9 +2501,10 @@ const setRoleG=(ids,role)=>ids.split(',').filter(Boolean).forEach(id=>memberSet(
 async function removeGroup(ids){const L=ids.split(',').filter(Boolean);if(await ask(L.length>1?`${L.length} aanmeldingen van deze naam intrekken?`:'Toegang van deze gebruiker intrekken?','Intrekken'))L.forEach(id=>AUTH.db.doc('members/'+id).delete().catch(()=>toast('Verwijderen mislukt')))}
 async function removeMember(id){if(await ask('Toegang van deze gebruiker intrekken?','Intrekken'))AUTH.db.doc('members/'+id).delete().catch(()=>toast('Verwijderen mislukt'))}
 function vBeheer(){
+  setTimeout(ilPushOverview,0);
   setTimeout(ilInviteAdminLoad,0);
   const nData=RAW.items.filter(i=>String(i.foto||'').startsWith('data:')).length;
-  return `<div class="card"><b>Gegevens</b><div class="mut" style="margin:2px 0 8px">Download regelmatig een back-up (alle projecten met foto’s). Verwijderde projecten blijven bewaard in Projecten → Prullenbak.</div><button class="btn sec big" id="bkb" onclick="backup()">Back-up downloaden</button><div class="mut" id="bks" style="margin-top:6px"></div>${nData?`<button class="btn sec big" style="margin-top:10px" id="mgb" onclick="migrateFotos()">Foto’s naar opslag verplaatsen (${nData})</button><div class="mut" id="mgs" style="margin-top:6px">Maakt de app sneller en spaart databaseruimte.</div>`:''}</div>
+  return `<details class="card"><summary>Pushmeldingen per gebruiker</summary><div id="ilPushList">Registraties ophalen…</div></details><div class="card"><b>Gegevens</b><div class="mut" style="margin:2px 0 8px">Download regelmatig een back-up (alle projecten met foto’s). Verwijderde projecten blijven bewaard in Projecten → Prullenbak.</div><button class="btn sec big" id="bkb" onclick="backup()">Back-up downloaden</button><div class="mut" id="bks" style="margin-top:6px"></div>${nData?`<button class="btn sec big" style="margin-top:10px" id="mgb" onclick="migrateFotos()">Foto’s naar opslag verplaatsen (${nData})</button><div class="mut" id="mgs" style="margin-top:6px">Maakt de app sneller en spaart databaseruimte.</div>`:''}</div>
   `+ilInviteAdminMarkup();
 }
 async function loadJSZip(){if(window.JSZip)return;await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';s.onload=ok;s.onerror=()=>no(new Error('JSZip laden mislukt'));document.head.appendChild(s)})}
