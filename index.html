@@ -77,9 +77,15 @@ select{width:100%;font:inherit;padding:12px;border:1.5px solid var(--line);borde
 .modal{position:fixed;inset:0;background:#000a;z-index:20;display:flex;align-items:flex-end;justify-content:center}
 .modal .box{background:#fff;border-radius:22px 22px 0 0;padding:20px;width:100%;max-width:640px;max-height:92vh;overflow:auto;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
 @media(min-width:760px){.modal{align-items:center}.modal .box{border-radius:22px}}
-.modal.lb{align-items:center;background:#000e}
-.modal.lb img{max-width:96vw;max-height:80vh;border-radius:8px}
-.lbwrap{text-align:center;color:#fff;padding:10px}
+dialog.photo-viewer{background:transparent;color:white;border:0;padding:0;width:96vw;max-width:96vw;max-height:96vh;max-height:96dvh;text-align:center;overscroll-behavior:contain}
+.photo-viewer::backdrop{background:#000e}
+.photo-viewer img{display:block;width:100%;height:calc(96vh - 120px);height:calc(96dvh - 120px);object-fit:contain;touch-action:pan-y pinch-zoom;user-select:none}
+.photo-viewer div{margin:8px;max-height:3em;overflow:auto}
+.photo-viewer footer{display:flex;justify-content:center;gap:12px;padding:0 0 env(safe-area-inset-bottom)}
+.photo-viewer button{min-width:44px;min-height:44px}
+.photo-viewer button[hidden]{display:none}
+.photo-viewer button:disabled{opacity:.4}
+body:has(dialog.photo-viewer[open]){overflow:hidden}
 .offl #main::before{content:'⚠️ Geen internet. Nieuwe wijzigingen kunnen mislukken; controleer je verbinding.';display:block;background:#fde8e8;color:#8a1c1c;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:14px;font-weight:600}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom));background:var(--blk);color:var(--or);padding:11px 18px;border-radius:999px;z-index:30;font-size:14px;font-weight:600}
 a{color:#2f6f00}
@@ -428,8 +434,54 @@ function parseCoords(t){const m=String(t).match(/(-?\d{1,3}\.\d+)[\s,;]+(-?\d{1,
 function modal(html,cls=''){const o=$('#overlay'),ob=o.querySelector('.box'),re=!!ob,st=ob?ob.scrollTop:0;o.innerHTML=`<div class="modal ${cls}${re?' re':''}"><div class="box">${html}</div></div>`;if(re)o.querySelector('.box').scrollTop=st;o.firstChild.addEventListener('click',e=>{if(e.target===o.firstChild&&!cls)closeModal()});return o}
 function closeModal(){$('#overlay').innerHTML=''}
 function ask(text,okLabel='Verwijderen'){return new Promise(res=>{modal(`<p style="font-size:17px;margin:0 0 14px">${esc(text)}</p><div class="row"><button class="btn sec col" id="no">Annuleer</button><button class="btn col" id="yes">${esc(okLabel)}</button></div>`);$('#no').onclick=()=>{closeModal();res(false)};$('#yes').onclick=()=>{closeModal();res(true)}})}
-function lightbox(src,cap=''){const o=$('#overlay');o.innerHTML=`<div class="modal lb"><div class="lbwrap"><img src="${src}"><p>${esc(cap)}</p><button class="btn sec">Sluiten</button></div></div>`;o.firstChild.onclick=closeModal}
-document.addEventListener('click',e=>{const i=e.target.closest('[data-lb]');if(i){lightbox(i.src||i.dataset.lb,i.dataset.cap||'')}});
+function lightbox(item){
+  const group=item.closest('.il-work-photos,.acts,.grid')||item.parentElement;
+  const photos=[...group.querySelectorAll('[data-lb]')];
+  let index=photos.indexOf(item);
+  const viewer=document.createElement('dialog');
+  viewer.className='photo-viewer';
+  viewer.setAttribute('aria-label','Foto’s');
+  viewer.innerHTML='<img draggable="false"><div aria-live="polite"></div><footer><button type="button" class="btn sec" aria-label="Vorige foto">‹</button><button type="button" class="btn sec" autofocus>Sluiten</button><button type="button" class="btn sec" aria-label="Volgende foto">›</button></footer>';
+  const [prev,close,next]=viewer.querySelectorAll('button');
+  const img=viewer.querySelector('img');
+  function show(n){
+    if(n<0||n>=photos.length)return;
+    index=n;
+    const photo=photos[n];
+    img.src=photo.src||photo.dataset.lb;
+    img.alt=photo.alt||'Foto';
+    viewer.querySelector('div').textContent=[photos.length>1?(n+1)+' / '+photos.length:'',photo.dataset.cap].filter(Boolean).join(' · ');
+    prev.disabled=n===0;
+    next.disabled=n===photos.length-1;
+  }
+  prev.hidden=next.hidden=photos.length===1;
+  prev.onclick=()=>show(index-1);
+  next.onclick=()=>show(index+1);
+  close.onclick=()=>viewer.close();
+  viewer.onclose=()=>viewer.remove();
+  viewer.onkeydown=e=>{
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+      e.preventDefault();
+      show(index+(e.key==='ArrowRight'?1:-1));
+    }
+  };
+  let start;
+  img.ontouchstart=e=>{start=e.touches.length===1?e.touches[0]:null};
+  img.ontouchcancel=()=>{start=null};
+  img.ontouchend=e=>{
+    if(!start)return;
+    const end=e.changedTouches[0],dx=end.clientX-start.clientX,dy=end.clientY-start.clientY;
+    start=null;
+    if(Math.abs(dx)>=45&&Math.abs(dx)>Math.abs(dy)*1.4)show(index+(dx<0?1:-1));
+  };
+  show(index);
+  document.body.append(viewer);
+  viewer.showModal();
+}
+document.addEventListener('click',e=>{
+  const item=e.target.closest('[data-lb]');
+  if(item)lightbox(item);
+});
 
 /* ============ Gedeelde data (database) ============ */
 const RAW={projects:[],items:[],archived:[],retired:[]};
