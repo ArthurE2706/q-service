@@ -1,0 +1,8 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8'),js=fs.readFileSync(path.join(__dirname,'../js/il-planning.js'),'utf8');
+const src=js.slice(js.indexOf('/* IL 3.3.37:'),js.indexOf('// Keep the default rolling window'));
+const add=(d,n)=>{const a=new Date(d+'T12:00:00Z');a.setUTCDate(a.getUTCDate()+n);return a.toISOString().slice(0,10)};
+const {dates,items,view}=new Function('ilFleetDateAdd','ilAssignedAny',src+';return {dates:ilSitePlanDates,items:ilSitePlanItems,view:ilSitePlanningView}')(add,(i,ids)=>ids.includes(i.genomen)||Object.keys(i.ilCrew||{}).some(id=>ids.includes(id)));
+test('rolling seven days cross the year boundary',()=>assert.deepEqual(dates('2026-12-29'),['2026-12-29','2026-12-30','2026-12-31','2027-01-01','2027-01-02','2027-01-03','2027-01-04']));
+test('only published assignments, including co-executors and completed work',()=>{const p={ids:['a']},d='2026-12-20',base={kind:'vak',gepland:d};assert.deepEqual(items([{...base,id:'a',genomen:'a',uur:'06:00'},{...base,id:'b',genomen:'b',ilCrew:{a:'A'},uur:'08:00',gedaan:true},{...base,id:'c',genomen:'a',qsConcept:true},{...base,id:'d',genomen:'a',gepland:'2026-12-21'},{kind:'plan',id:'e',datum:d,voor:'a'}],p,d).map(i=>i.id),['a','b','e'])});
+test('role-specific view, no management mutation or draft reads',()=>{assert.ok(html.includes('isWerf()?ilSitePlanningView():ilPlanningView()'));assert.ok(src.includes('RAW.items.filter'));assert.ok(src.includes('opsWorkDetail(this.dataset.id)'));assert.ok(!/qsStage|qsPublish|qsPlanItems|wbDrop|assignPick/.test(src));});

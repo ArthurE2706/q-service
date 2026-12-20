@@ -148,3 +148,39 @@ function ilPlanReviewData(items,drafts,fleet,rows=wbRows()){
 }
 function ilPlanReport(){return ilPlanReviewData(qsPlanItems(),[...qsPlanRows().values()],ilFleetData())}
 function ilPlanReviewMarkup(r){return '<div class="il-plan-kpis"><div class="il-plan-kpi"><b>'+r.added+'</b><small>Nieuwe toewijzingen</small></div><div class="il-plan-kpi"><b>'+r.changed+'</b><small>Conceptwijzigingen</small></div><div class="il-plan-kpi"><b>'+r.people+'</b><small>Betrokken medewerkers</small></div><div class="il-plan-kpi"><b>'+hourText(r.hours)+'</b><small>Geplande manuren</small></div></div>'+r.blocks.map(x=>'<div class="il-plan-alert">Niet versturen · '+esc(x)+'</div>').join('')+r.warnings.map(x=>'<div class="il-plan-alert warning">Waarschuwing · '+esc(x)+'</div>').join('')+(!r.blocks.length&&!r.warnings.length?'<p class="mut">Geen conflicten gevonden bij de gewijzigde opdrachten.</p>':'')}
+
+
+/* IL 3.3.37: published rolling personnel calendar for site managers. */
+function ilSitePlanDates(today,offset=0){
+ return Array.from({length:7},(_,n)=>ilFleetDateAdd(today,offset+n));
+}
+function ilSitePlanItems(items,person,day){
+ return items.filter(i=>!i.qsConcept&&((i.kind==='vak'&&i.gepland===day&&ilAssignedAny(i,person.ids))||(i.kind==='plan'&&i.datum===day&&person.ids.includes(i.voor||i.door))))
+  .sort((a,b)=>String(a.uur||'99').localeCompare(String(b.uur||'99'))||((a.volg??1e9)-(b.volg??1e9)));
+}
+function ilSitePlanStep(n){if(!isWerf())return;V.ilSitePlanOffset=(V.ilSitePlanOffset||0)+n;render()}
+function ilSitePlanCard(i){
+ const p=proj(i.pid),type=({Boren:'is-boring',Signalisatie:'is-signal',Voegvullen:'is-fill',Zagen:'is-saw',Krimpzagen:'is-saw',Transport:'is-transport',Werfwerkzaamheden:'is-site'})[i.taak]||'is-other';
+ const title=i.kind==='plan'?'Agenda':ilPlanTitle(i),time=ilPlanTimeLabel(i);
+ const content='<b>'+esc(title||'Opdracht')+'</b>'+(p?'<small>'+esc(p.naam)+'</small>':'')+(i.kind==='vak'&&(i.adres||p?.adres)?'<small>'+esc(i.adres||p.adres)+'</small>':'')+'<small>'+esc(time||'Geen startuur')+'</small>'+(i.gedaan?'<small>Afgewerkt</small>':'');
+ const cls='il-plan-task il-site-plan-task '+type+(i.gedaan?' is-done':'');
+ return i.kind==='vak'?'<button type="button" class="'+cls+'" data-id="'+esc(i.id)+'" onclick="opsWorkDetail(this.dataset.id)">'+content+'</button>':'<div class="'+cls+'">'+content+'</div>';
+}
+function ilSitePlanningView(){
+ if(!isWerf())return '';
+ const today=todayISO(),dates=ilSitePlanDates(today,V.ilSitePlanOffset||0),people=roster().filter(r=>['uitvoerder','zelfstandige'].includes(r.role));
+ const items=RAW.items.filter(i=>ilProjectVisible(i)&&!i.qsConcept);
+ const fmt=d=>new Date(d+'T12:00:00Z').toLocaleDateString('nl-BE',{weekday:'short',day:'numeric',month:'numeric',timeZone:'UTC'});
+ const header='<div class="il-site-plan-toolbar"><div class="il-site-plan-nav"><button class="btn sec sm" aria-label="Vorige zeven dagen" onclick="ilSitePlanStep(-7)">‹</button><button class="btn sec sm" onclick="V.ilSitePlanOffset=0;render()">Vandaag</button><button class="btn sec sm" aria-label="Volgende zeven dagen" onclick="ilSitePlanStep(7)">›</button></div><b>'+esc(fmt(dates[0])+' – '+fmt(dates[6]))+'</b><span class="mut">Gepubliceerde planning</span></div>';
+ if(IL_ACTION_DATA.items!=='ready'||IL_ACTION_DATA.projects!=='ready'||ROSTER===null){
+  const failed=IL_ACTION_DATA.items==='error'||IL_ACTION_DATA.projects==='error';
+  return header+'<div class="card mut">'+(failed?'Planning niet volledig geladen. Vernieuw de app.':'Planning of uitvoerders laden…')+' <button class="btn sec sm" onclick="rosterAt=0;loadRoster()">Uitvoerders vernieuwen</button></div>';
+ }
+ if(!people.length)return header+'<div class="empty">Geen uitvoerders beschikbaar in het personeelsregister.</div>';
+ const dayHeader=dates.map(d=>'<th scope="col" class="'+(d===today?'today':'')+'">'+esc(fmt(d))+'</th>').join('');
+ const rows=people.map(person=>'<tr><th scope="row" class="who">'+esc(person.naam)+'</th>'+dates.map(d=>{const list=ilSitePlanItems(items,person,d);return '<td class="cell '+(d===today?'today':'')+'">'+(list.length?list.map(ilSitePlanCard).join(''):'<span class="mut il-site-plan-empty">—</span>')+'</td>'}).join('')+'</tr>').join('');
+ return '<section class="il-site-planning">'+header+'<div class="il-plan-table il-site-plan-board" tabindex="0" role="region" aria-label="Gepubliceerde planning per uitvoerder"><table><thead><tr><th scope="col" class="who">Uitvoerder</th>'+dayHeader+'</tr></thead><tbody>'+rows+'</tbody></table></div></section>';
+}
+// Keep the default rolling window current even when the calendar stays open overnight.
+let ilSitePlanLastDay=null;
+setInterval(()=>{if(typeof AUTH!=='undefined'&&AUTH.state==='ok'&&isWerf()&&V.tab==='planning'){const now=todayISO();if(ilSitePlanLastDay!==null&&ilSitePlanLastDay!==now&&!(V.ilSitePlanOffset||0))render();ilSitePlanLastDay=now}},60000);

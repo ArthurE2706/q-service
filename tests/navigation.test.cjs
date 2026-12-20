@@ -7,7 +7,7 @@ test('management prioritizes dashboard inbox planning and action, administration
  assert.deepEqual(keys('beheerder',true),['dash','inbox','planning','action','projects','todo','fleet','route','calc','beheer']);
 });
 test('site manager prioritizes projects inbox tasks and action without new privileges',()=>{
- assert.deepEqual(keys('werfleider',false),['projects','inbox','todo','action','fleet','dash','route']);
+ assert.deepEqual(keys('werfleider',false),['projects','inbox','todo','action','planning','fleet','dash','route']);
 });
 test('executor and contractor have only agenda inbox and completed',()=>{
  for(const r of ['uitvoerder','zelfstandige'])assert.deepEqual(keys(r,true),['home','inbox','klaar']);

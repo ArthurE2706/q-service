@@ -350,7 +350,7 @@ input[type=text],input[type=password],input[type=search],input[type=date],textar
 .sg-catalog{margin:12px 0;border:1px solid var(--line);border-radius:12px;padding:10px}.sg-catalog summary{font-weight:700;cursor:pointer;padding:6px}.sg-list{max-height:420px;overflow:auto;overscroll-behavior:contain}.sg-row{display:flex;align-items:center;gap:7px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}.sg-row[hidden]{display:none!important}.sg-row input{width:53px;padding:6px;text-align:center;flex:none}.sg-img{width:38px;height:40px;object-fit:contain;flex:none}.sg-arrow,.sg-detour,.sg-speed,.sg-code{width:38px;min-width:38px;min-height:32px;display:inline-flex;align-items:center;justify-content:center;font-weight:750;font-size:12px;text-align:center}.sg-arrow{background:#08619c;color:#fff;border-radius:50%;height:38px;font-size:27px}.sg-detour{background:#f8a52a;color:#111;font-size:25px;border:1px solid #222;border-radius:4px}.sg-speed{border:4px solid #d40020;border-radius:50%;height:38px;background:white;font-size:15px;color:#111}.sg-code{border:1px solid var(--line);border-radius:5px;color:var(--mut);overflow-wrap:anywhere}.sg-selected{padding:10px;background:#f7f8f6;border-radius:10px;margin:10px 0}.sg-selected .sg-row:last-child{border:0}.il-text-options{display:grid;gap:7px;margin:6px 0 12px}.il-text-option{display:block;width:100%;text-align:left;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card,#fff);color:var(--ink);font:inherit;font-weight:600;cursor:pointer}.il-text-option.on{background:#e8f3d9;color:#263c17;border-color:#82b34d}.il-hour-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:6px 0 12px}.il-hour-grid .chip{width:100%;text-align:center;min-height:40px}.il-order-section{margin:14px 0;padding-top:12px;border-top:1px solid var(--line)}
 .il-address-search{display:flex;align-items:center;gap:8px}.il-address-search input{flex:1;min-width:0}.il-address-search button{flex:none}.il-address-results{display:grid;gap:6px;margin:6px 0}.il-address-results small{display:block;font-weight:400;white-space:normal}.il-address-results button{white-space:normal;overflow-wrap:anywhere}
 </style>
-<link rel="stylesheet" href="css/infralink.css?v=3.3.36">
+<link rel="stylesheet" href="css/infralink.css?v=3.3.37">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.svg">
 <meta name="apple-mobile-web-app-title" content="InfraLink">
@@ -371,7 +371,7 @@ input[type=text],input[type=password],input[type=search],input[type=date],textar
 <link rel="stylesheet" href="css/il-nacalculatie.css">
 <script src="js/il-nacalculatie.js"></script>
 <script src="js/il-orders.js"></script>
-<script src="js/il-planning.js"></script>
+<script src="js/il-planning.js?v=3.3.37"></script>
 <script src="js/il-plan-smart.js"></script>
 <script src="js/il-work-sheets.js"></script>
 <script src="js/il-push.js"></script>
@@ -667,14 +667,14 @@ function ilNavigation(role,hasPlanning,counts={}){
  let order=role==='beheerder'?['dash','inbox','planning','action','projects','todo','fleet','route','calc','beheer']:
  role==='werfleider'?['projects','inbox','todo','action','planning','fleet','dash','route']:
  execution?['home','inbox','klaar']:['todo','inbox','projects','planning','route'];
- order=order.filter(k=>k!=='planning'||hasPlanning&&!execution);
+ order=order.filter(k=>k!=='planning'||!execution&&(hasPlanning||role==='werfleider'));
  return order.map(k=>[k,...entries[k],counts[k]||0]);
 }
 /* IL-3.3.27 role navigation end */
 
 /* IL responsive navigation: all permissions still come from ilNavigation. */
 function ilCompactNav(nav,role){
- const primary=role==='beheerder'?['dash','inbox','planning','projects']:role==='werfleider'?['projects','inbox','todo','action']:nav.slice(0,4).map(x=>x[0]);
+ const primary=role==='beheerder'?['dash','inbox','planning','projects']:role==='werfleider'?['projects','inbox','todo','planning']:nav.slice(0,4).map(x=>x[0]);
  return {main:nav.filter(x=>primary.includes(x[0])),more:nav.filter(x=>!primary.includes(x[0]))};
 }
 let IL_NAV_MORE=[];
@@ -684,7 +684,7 @@ function ilMoreMenu(){
  modal('<h3>Meer functies</h3><div class="il-more-list">'+IL_NAV_MORE.filter(([k])=>allowed.has(k)).map(([k,i,l,n])=>'<button class="btn sec il-more-item" data-tab="'+esc(k)+'" onclick="closeModal();go(this.dataset.tab)"><span>'+i+'</span><b>'+esc(l)+'</b>'+(n?'<span class="badge">'+n+'</span>':'')+'<span aria-hidden="true">›</span></button>').join('')+'</div><button class="btn sec big" onclick="closeModal()">Sluiten</button>');
 }
 function ilBoardScrollKey(){
- return V.tab==='planning'?JSON.stringify([V.tab,V.ilPlanMode||'week',V.ilPlanDate||todayISO(),V.ilPlanPerson||'',!!V.ilPlanFocus]):V.tab==='fleet'?'fleet:'+String(V.ilFleetView||'machines')+':'+String(V.ilFleetWeek||''):'';
+ return V.tab==='planning'&&isWerf()?JSON.stringify([V.tab,'site',todayISO(),V.ilSitePlanOffset||0]):V.tab==='planning'?JSON.stringify([V.tab,V.ilPlanMode||'week',V.ilPlanDate||todayISO(),V.ilPlanPerson||'',!!V.ilPlanFocus]):V.tab==='fleet'?'fleet:'+String(V.ilFleetView||'machines')+':'+String(V.ilFleetWeek||''):'';
 }
 let IL_SCROLL_SCREEN='';
 function ilCaptureBoardScroll(){
@@ -1385,7 +1385,7 @@ async function planMoveUp(key,idx,dir){if(!isBeheer())return;const L=ORD[key];if
 function dayList(l,key,canOrder){ORD[key]=l.map(x=>x.i.id);return l.map((x,n)=>planCard(x,canOrder&&l.length>1?{key,n,len:l.length}:null)).join('')}
 function personSelect(){if(!isStaff())return '';const R=roster();if(!R.length)return '';const k=V.plw||'mij';
   return `<div class="row" style="align-items:center;gap:10px;margin-bottom:12px"><span class="mut" style="white-space:nowrap">Planning van</span><select onchange="V.plw=this.value;render()" style="flex:1"><option value="mij" ${k==='mij'?'selected':''}>Mijzelf</option>${R.map(g=>`<option value="${esc(g.k)}" ${k===g.k?'selected':''}>${esc(g.naam)}${g.role==='uitvoerder'?' (uitvoerder)':g.role==='werfleider'||g.role==='medewerker'?' (werfleider)':''}</option>`).join('')}</select></div>`}
-function vPlanning(){return ilPlanningView()}
+function vPlanning(){return isWerf()?ilSitePlanningView():ilPlanningView()}
 /* ===== Weekbord (desktop): wie doet wat op welke dag, met slepen ===== */
 function wbRows(){const me={k:'mij',naam:(myName()||'Mijzelf')+' (ik)',ids:[AUTH.id],nm:(myName()||'').trim().toLowerCase()};return [...roster().map(g=>({...g,nm:g.k})),me]}
 const wbIs=(r,id,n)=>r.ids.includes(id);
