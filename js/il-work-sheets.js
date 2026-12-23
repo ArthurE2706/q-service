@@ -220,7 +220,7 @@ function vInbox(){
  const note=st.state==='error'?'<p class="mut">Meldingen niet beschikbaar. Vernieuw of controleer de SQL-migraties.</p>':!st.loaded?'<p class="mut">Inbox laden…</p>':!navigator.onLine?'<p class="mut">Offline · mogelijk verouderde meldingen.</p>':'';
  return '<div class="il-inbox">'+head+actions+note+(rows.length?'<section class="card il-inbox-list">'+rows.map(r=>{
   const id=ilArg(String(r.id)),kind=ilInboxKind(r.kind),canOpen=r.order_id||r.project_id||(Array.isArray(r.order_ids)&&r.order_ids.length)||['planning_day','planning_week','agenda'].includes(r.kind);
-  return '<article class="il-inbox-entry '+(!r.read_at?'unread':'')+'" data-notice-id="'+esc(String(r.id))+'"><button type="button" class="il-inbox-open" onclick="ilInboxOpen('+id+')"><span class="il-inbox-dot"></span><span class="il-inbox-copy"><span class="il-inbox-meta">'+esc(kind)+' · '+esc(fmt(new Date(r.created_at).getTime()))+'</span><b>'+esc(r.title)+'</b><span>'+esc(r.body)+'</span></span><span class="mut">'+(canOpen?'›':'')+'</span></button>'+(!r.read_at?'<button type="button" class="btn sec sm il-inbox-seen" onclick="ilNoticeSeen('+id+')">Gelezen</button>':'')+'<button type="button" class="btn sec sm il-inbox-delete" aria-label="Melding verwijderen" onclick="ilNoticeDelete('+id+')"'+disabled+'>Verwijder</button></article>';
+  return '<article class="il-inbox-entry '+(!r.read_at?'unread':'')+'" data-notice-id="'+esc(String(r.id))+'"><button type="button" class="il-inbox-swipe-action" aria-label="Melding verwijderen" tabindex="-1" onclick="ilNoticeDelete('+id+')"'+disabled+'><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></svg><span>Verwijder</span></button><div class="il-inbox-surface"><button type="button" class="il-inbox-open" onclick="ilInboxOpen('+id+')"><span class="il-inbox-dot"></span><span class="il-inbox-copy"><span class="il-inbox-meta">'+esc(kind)+' · '+esc(fmt(new Date(r.created_at).getTime()))+'</span><b>'+esc(r.title)+'</b><span>'+esc(r.body)+'</span></span><span class="mut">'+(canOpen?'›':'')+'</span></button>'+(!r.read_at?'<button type="button" class="btn sec sm il-inbox-seen" onclick="ilNoticeSeen('+id+')">Gelezen</button>':'')+'<button type="button" class="il-inbox-row-delete" title="Melding verwijderen" aria-label="Melding verwijderen" onclick="ilNoticeDelete('+id+')"'+disabled+'><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></svg></button></div></article>';
  }).join('')+'</section>':st.loaded?'<div class="card mut">'+(mode==='unread'?'Geen ongelezen meldingen.':'Geen meldingen.')+'</div>':'')+(isBeheer()?insCard0():'')+'</div>';
 }
 async function ilNoticeSeen(id,rerender=true){
@@ -254,32 +254,61 @@ function ilNoticeDelete(id){
  }});
 }
 let ilInboxSwipe=null,ilInboxSuppress=null;
+const IL_INBOX_REVEAL=88;
+function ilInboxSetReveal(row,open){
+ const surface=row.querySelector('.il-inbox-surface'),action=row.querySelector('.il-inbox-swipe-action');
+ row.classList.toggle('il-inbox-revealed',open);
+ if(surface)surface.style.transform=open?'translateX(-'+IL_INBOX_REVEAL+'px)':'';
+ if(action)action.tabIndex=open?0:-1;
+}
+function ilInboxCloseRevealed(except){
+ document.querySelectorAll('.il-inbox-revealed').forEach(row=>{if(row!==except)ilInboxSetReveal(row,false)});
+}
 if(typeof document!=='undefined'){
  document.addEventListener('pointerdown',e=>{
   const row=e.target.closest?.('.il-inbox-entry');
-  if(!row||e.pointerType==='mouse'||!e.isPrimary||e.target.closest('.il-inbox-delete,.il-inbox-seen')||ilNoticeState().busy)return;
-  ilInboxSwipe={row,id:row.dataset.noticeId,pointer:e.pointerId,x:e.clientX,y:e.clientY,dx:0};
+  ilInboxCloseRevealed(row);
+  if(!row||e.pointerType==='mouse'||!e.isPrimary||e.target.closest('.il-inbox-row-delete,.il-inbox-swipe-action,.il-inbox-seen')||ilNoticeState().busy||!navigator.onLine)return;
+  const surface=row.querySelector('.il-inbox-surface');
+  if(!surface)return;
+  const start=row.classList.contains('il-inbox-revealed')?-IL_INBOX_REVEAL:0;
+  ilInboxSwipe={row,surface,id:row.dataset.noticeId,pointer:e.pointerId,x:e.clientX,y:e.clientY,start,dx:0};
  });
  document.addEventListener('pointermove',e=>{
   const g=ilInboxSwipe;if(!g||g.pointer!==e.pointerId)return;
   const dx=e.clientX-g.x,dy=e.clientY-g.y;
   if(!g.active&&Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)){ilInboxSwipe=null;return}
-  if(!g.active&&dx<-14&&Math.abs(dx)>Math.abs(dy)){g.active=true;try{g.row.setPointerCapture(e.pointerId)}catch(_){}}
-  if(g.active){g.dx=dx;g.row.classList.add('il-inbox-swiping');g.row.style.transform='translateX('+Math.max(-110,Math.min(0,dx))+'px)';if(e.cancelable)e.preventDefault()}
+  if(!g.active&&(dx<-12||g.start<0&&dx>12)&&Math.abs(dx)>Math.abs(dy)){
+   g.active=true;try{g.row.setPointerCapture(e.pointerId)}catch(_){}
+  }
+  if(g.active){
+   g.dx=dx;g.row.classList.add('il-inbox-swiping');
+   g.surface.style.transform='translateX('+Math.max(-IL_INBOX_REVEAL*2,Math.min(0,g.start+dx))+'px)';
+   if(e.cancelable)e.preventDefault();
+  }
  },{passive:false});
  const finish=(e,cancelled)=>{
   const g=ilInboxSwipe;if(!g||g.pointer!==e.pointerId)return;
-  ilInboxSwipe=null;g.row.classList.remove('il-inbox-swiping');g.row.style.transform='';
-  if(g.active){ilInboxSuppress={id:g.id,until:Date.now()+500};if(!cancelled&&g.dx<=-85)ilNoticeDelete(g.id)}
+  ilInboxSwipe=null;g.row.classList.remove('il-inbox-swiping');
+  if(!g.active)return;
+  ilInboxSuppress={id:g.id,until:Date.now()+450};
+  const distance=g.start+g.dx;
+  if(!cancelled&&g.dx<-140){
+   ilInboxSetReveal(g.row,false);ilNoticeDelete(g.id);return;
+  }
+  ilInboxSetReveal(g.row,cancelled?g.start<0:distance<-42);
  };
  document.addEventListener('pointerup',e=>finish(e,false));
  document.addEventListener('pointercancel',e=>finish(e,true));
  document.addEventListener('click',e=>{
   const row=e.target.closest?.('.il-inbox-entry');
-  if(row&&ilInboxSuppress&&row.dataset.noticeId===ilInboxSuppress.id&&Date.now()<ilInboxSuppress.until){e.preventDefault();e.stopImmediatePropagation();ilInboxSuppress=null}
+  if(!row)return;
+  if(e.target.closest('.il-inbox-swipe-action,.il-inbox-row-delete'))return;
+  if(ilInboxSuppress&&row.dataset.noticeId===ilInboxSuppress.id&&Date.now()<ilInboxSuppress.until){e.preventDefault();e.stopImmediatePropagation();ilInboxSuppress=null;return}
+  if(row.classList.contains('il-inbox-revealed')){e.preventDefault();e.stopImmediatePropagation();ilInboxSetReveal(row,false)}
  },true);
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')ilInboxCloseRevealed()});
 }
-
 function ilInboxOrderVisible(v){return v&&v.kind==='vak'&&!!proj(v.pid)&&(isStaff()||ilAssignedTo(v,AUTH.id))}
 async function ilInboxOpen(id){
  const st=ilNoticeState(),r=st.rows.find(x=>String(x.id)===String(id));if(!r)return;

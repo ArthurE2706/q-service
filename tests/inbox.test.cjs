@@ -13,3 +13,5 @@ test('personal inbox management uses recipient-scoped RPCs and keeps history',()
  assert.ok(!/delete\s+from\s+public\.il_notices/i.test(migration));
  assert.ok(src.includes("pointercancel"));assert.ok(src.includes("Ongedaan maken"));
 });
+
+test('swipe reveals a dedicated action underneath the notification surface',()=>{assert.ok(src.includes('il-inbox-surface'));assert.ok(src.includes('il-inbox-swipe-action'));assert.ok(src.includes('IL_INBOX_REVEAL=88'));assert.ok(src.includes('ilInboxSetReveal'));assert.ok(src.includes('il-inbox-row-delete'));assert.ok(!src.includes("g.row.style.transform="))});

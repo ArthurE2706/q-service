@@ -439,7 +439,16 @@ button,.btn,.chip{max-width:100%}
 /* Personal inbox management */
 .il-inbox-actions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 .il-inbox-delete{color:#b4232e!important;flex:none}
-.il-inbox-list{overflow:hidden}
-.il-inbox-entry{touch-action:pan-y;transition:transform .15s ease;background:var(--card)}
-.il-inbox-entry.il-inbox-swiping{transition:none;box-shadow:85px 0 0 #fce8e8}
-@media(max-width:480px){.il-inbox-delete{font-size:11px;padding:5px}}
+.il-inbox-list.card{overflow:hidden;padding:0}
+.il-inbox-entry{display:block;position:relative;overflow:hidden;padding:0;touch-action:pan-y;background:var(--card);border-bottom:1px solid var(--line);isolation:isolate}
+.il-inbox-surface{position:relative;z-index:1;display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--card);transition:transform .2s cubic-bezier(.2,.8,.2,1);touch-action:pan-y}
+.il-inbox-entry.il-inbox-swiping .il-inbox-surface{transition:none}
+.il-inbox-swipe-action{position:absolute;inset:0 0 0 auto;width:88px;border:0;background:#b4232e;color:#fff;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;font:600 11px Inter,system-ui,sans-serif;cursor:pointer;padding:8px}
+.il-inbox-swipe-action svg{width:20px;height:20px}
+.il-inbox-row-delete{display:inline-flex;flex:none;align-items:center;justify-content:center;width:34px;height:34px;background:transparent;border:0;border-radius:8px;color:var(--mut);cursor:pointer;padding:0;transition:background .15s,color .15s}
+.il-inbox-row-delete:hover,.il-inbox-row-delete:focus-visible{background:#fef2f2;color:#b4232e}
+.il-inbox-row-delete:disabled,.il-inbox-swipe-action:disabled{opacity:.45;cursor:default}
+.il-inbox-row-delete:focus-visible,.il-inbox-swipe-action:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
+@media(pointer:coarse){.il-inbox-row-delete{width:44px;height:44px}}
+@media(max-width:480px){.il-inbox-surface{padding:10px 9px;gap:6px}.il-inbox-seen{margin-left:0}}
+@media(prefers-reduced-motion:reduce){.il-inbox-surface{transition:none}}
