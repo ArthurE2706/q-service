@@ -435,3 +435,11 @@ button,.btn,.chip{max-width:100%}
 .il-site-plan-task{margin:0 0 5px;padding:7px;line-height:1.35}
 .il-site-plan-empty{display:block;text-align:center;padding:18px 0}
 @media(max-width:600px){.il-site-plan-board{height:calc(100dvh - 230px)}.il-site-plan-board .who{width:110px}.il-site-plan-board table{min-width:1090px}}
+
+/* Personal inbox management */
+.il-inbox-actions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.il-inbox-delete{color:#b4232e!important;flex:none}
+.il-inbox-list{overflow:hidden}
+.il-inbox-entry{touch-action:pan-y;transition:transform .15s ease;background:var(--card)}
+.il-inbox-entry.il-inbox-swiping{transition:none;box-shadow:85px 0 0 #fce8e8}
+@media(max-width:480px){.il-inbox-delete{font-size:11px;padding:5px}}

@@ -186,11 +186,11 @@ function ilNoticeCount(){
  return st.rows.filter(r=>!r.read_at).length;
 }
 async function ilNoticeLoad(force=false){
- if(!AUTH.id||AUTH.state!=='ok'||!SB)return;const st=ilNoticeState();if(st.state==='loading'||!force&&Date.now()-st.last<30000)return;st.state='loading';st.last=Date.now();
- try{const {data,error}=await SB.rpc('il_notice_read');if(error||!Array.isArray(data))throw error||Error('Onvolledige meldingen');if(ilNoticeState()!==st)return;
+ if(!AUTH.id||AUTH.state!=='ok'||!SB)return;const st=ilNoticeState();if(st.busy||st.state==='loading'||!force&&Date.now()-st.last<30000)return;const rev=st.rev||0;st.state='loading';st.last=Date.now();
+ try{const {data,error}=await SB.rpc('il_notice_read');if(error||!Array.isArray(data))throw error||Error('Onvolledige meldingen');if(ilNoticeState()!==st||(st.rev||0)!==rev)return;
   const old=new Set(st.rows.map(r=>String(r.id)));if(st.loaded){const fresh=data.filter(r=>!r.read_at&&!old.has(String(r.id)));if(fresh.length)ilNoticeNotify(fresh)}
   st.rows=data;st.loaded=true;st.state='ready';
- }catch(e){if(ilNoticeState()===st)st.state='error'}finally{if(ilNoticeState()===st)softRender()}
+ }catch(e){if(ilNoticeState()===st&&(st.rev||0)===rev)st.state='error'}finally{if(ilNoticeState()===st&&(st.rev||0)===rev)softRender()}
 }
 function ilNoticeNotify(rows){
  const daily=rows.filter(r=>r.kind==='daily'),other=rows.filter(r=>r.kind!=='daily');
@@ -215,15 +215,71 @@ function ilNoticeOpen(){go('inbox')}
 function vInbox(){
  const st=ilNoticeState(),mode=V.ilInboxFilter==='unread'?'unread':'all',rows=ilInboxFilter(st.rows,mode),count=st.rows.filter(r=>!r.read_at).length;
  const head='<div class="il-inbox-head"><div><h2>Jouw inbox</h2><p class="mut">Persoonlijke meldingen en planningswijzigingen</p></div><button class="btn sec sm" onclick="ilNoticeLoad(true)">Vernieuwen</button></div><div class="il-inbox-tabs"><button type="button" class="chip '+(mode==='all'?'on':'')+'" onclick="V.ilInboxFilter=\'all\';render()">Alle meldingen</button><button type="button" class="chip '+(mode==='unread'?'on':'')+'" onclick="V.ilInboxFilter=\'unread\';render()">Ongelezen'+(count?' ('+count+')':'')+'</button></div>';
+ const disabled=st.busy||!st.loaded||!navigator.onLine?' disabled':'';
+ const actions='<div class="il-inbox-actions"><button type="button" class="btn sec sm" onclick="ilNoticeBulk(\'read\')"'+(count?disabled:' disabled')+'>Alles als gelezen</button><button type="button" class="btn sec sm il-inbox-delete" onclick="ilNoticeBulk(\'clear\')"'+(st.rows.length?disabled:' disabled')+'>Inbox leegmaken</button></div>';
  const note=st.state==='error'?'<p class="mut">Meldingen niet beschikbaar. Vernieuw of controleer de SQL-migraties.</p>':!st.loaded?'<p class="mut">Inbox laden…</p>':!navigator.onLine?'<p class="mut">Offline · mogelijk verouderde meldingen.</p>':'';
- return '<div class="il-inbox">'+head+note+(rows.length?'<section class="card il-inbox-list">'+rows.map(r=>{
+ return '<div class="il-inbox">'+head+actions+note+(rows.length?'<section class="card il-inbox-list">'+rows.map(r=>{
   const id=ilArg(String(r.id)),kind=ilInboxKind(r.kind),canOpen=r.order_id||r.project_id||(Array.isArray(r.order_ids)&&r.order_ids.length)||['planning_day','planning_week','agenda'].includes(r.kind);
-  return '<article class="il-inbox-entry '+(!r.read_at?'unread':'')+'"><button type="button" class="il-inbox-open" onclick="ilInboxOpen('+id+')"><span class="il-inbox-dot"></span><span class="il-inbox-copy"><span class="il-inbox-meta">'+esc(kind)+' · '+esc(fmt(new Date(r.created_at).getTime()))+'</span><b>'+esc(r.title)+'</b><span>'+esc(r.body)+'</span></span><span class="mut">'+(canOpen?'›':'')+'</span></button>'+(!r.read_at?'<button type="button" class="btn sec sm il-inbox-seen" onclick="ilNoticeSeen('+id+')">Gelezen</button>':'')+'</article>';
+  return '<article class="il-inbox-entry '+(!r.read_at?'unread':'')+'" data-notice-id="'+esc(String(r.id))+'"><button type="button" class="il-inbox-open" onclick="ilInboxOpen('+id+')"><span class="il-inbox-dot"></span><span class="il-inbox-copy"><span class="il-inbox-meta">'+esc(kind)+' · '+esc(fmt(new Date(r.created_at).getTime()))+'</span><b>'+esc(r.title)+'</b><span>'+esc(r.body)+'</span></span><span class="mut">'+(canOpen?'›':'')+'</span></button>'+(!r.read_at?'<button type="button" class="btn sec sm il-inbox-seen" onclick="ilNoticeSeen('+id+')">Gelezen</button>':'')+'<button type="button" class="btn sec sm il-inbox-delete" aria-label="Melding verwijderen" onclick="ilNoticeDelete('+id+')"'+disabled+'>Verwijder</button></article>';
  }).join('')+'</section>':st.loaded?'<div class="card mut">'+(mode==='unread'?'Geen ongelezen meldingen.':'Geen meldingen.')+'</div>':'')+(isBeheer()?insCard0():'')+'</div>';
 }
 async function ilNoticeSeen(id,rerender=true){
- const st=ilNoticeState();try{const {data,error}=await SB.rpc('il_notice_seen',{p_id:String(id)});if(error||data!==true)throw error||Error('Niet bevestigd');if(ilNoticeState()!==st)return false;const r=st.rows.find(x=>String(x.id)===String(id));if(r)r.read_at=new Date().toISOString();if(rerender)softRender();return true}catch(e){toast('Melding niet bijgewerkt');return false}
+ const st=ilNoticeState();if(st.busy)return false;try{const {data,error}=await SB.rpc('il_notice_seen',{p_id:String(id)});if(error||data!==true)throw error||Error('Niet bevestigd');if(ilNoticeState()!==st)return false;const r=st.rows.find(x=>String(x.id)===String(id));if(r)r.read_at=new Date().toISOString();if(rerender)softRender();return true}catch(e){toast('Melding niet bijgewerkt');return false}
 }
+
+async function ilNoticeMutation(rpc,args,apply,message,action){
+ const st=ilNoticeState();if(!st.owner||!st.loaded||st.busy||!navigator.onLine)return false;
+ st.busy=true;st.rev=(st.rev||0)+1;st.state='ready';softRender();
+ try{
+  const {data,error}=await SB.rpc(rpc,args);
+  if(error||(typeof data!=='number'&&data!==true))throw error||Error('Niet bevestigd');
+  if(ilNoticeState()!==st)return false;
+  apply(st);toast(message,action);return true;
+ }catch(e){if(ilNoticeState()===st)toast('Inbox niet bijgewerkt. Controleer je verbinding of de inboxmigratie.');return false}
+ finally{if(ilNoticeState()===st){st.busy=false;softRender();ilNoticeLoad(true)}}
+}
+async function ilNoticeBulk(mode){
+ const st=ilNoticeState();if(st.busy||!st.loaded)return;
+ if(mode==='clear'&&!await ask('Alle persoonlijke meldingen verwijderen? Projecten en opdrachten blijven behouden.','Inbox leegmaken'))return;
+ if(ilNoticeState()!==st)return;
+ if(mode==='read')return ilNoticeMutation('il_notice_seen_all',{},x=>{const now=new Date().toISOString();x.rows.forEach(r=>{if(!r.read_at)r.read_at=now})},'Alle meldingen als gelezen gemarkeerd');
+ if(mode==='clear')return ilNoticeMutation('il_notice_clear',{},x=>{x.rows=[]},'Inbox leeggemaakt');
+}
+function ilNoticeDelete(id){
+ const st=ilNoticeState(),row=st.rows.find(r=>String(r.id)===String(id));if(!row)return;
+ const owner=st.owner;
+ return ilNoticeMutation('il_notice_dismiss',{p_id:String(id)},x=>{x.rows=x.rows.filter(r=>String(r.id)!==String(id))},'Melding verwijderd',{t:'Ongedaan maken',f:()=>{
+  if(ilNoticeState().owner!==owner)return;
+  ilNoticeMutation('il_notice_restore',{p_id:String(id)},x=>{if(!x.rows.some(r=>String(r.id)===String(id)))x.rows.push(row);x.rows.sort((a,b)=>String(b.id).length-String(a.id).length||String(b.id).localeCompare(String(a.id)))},'Melding teruggezet');
+ }});
+}
+let ilInboxSwipe=null,ilInboxSuppress=null;
+if(typeof document!=='undefined'){
+ document.addEventListener('pointerdown',e=>{
+  const row=e.target.closest?.('.il-inbox-entry');
+  if(!row||e.pointerType==='mouse'||!e.isPrimary||e.target.closest('.il-inbox-delete,.il-inbox-seen')||ilNoticeState().busy)return;
+  ilInboxSwipe={row,id:row.dataset.noticeId,pointer:e.pointerId,x:e.clientX,y:e.clientY,dx:0};
+ });
+ document.addEventListener('pointermove',e=>{
+  const g=ilInboxSwipe;if(!g||g.pointer!==e.pointerId)return;
+  const dx=e.clientX-g.x,dy=e.clientY-g.y;
+  if(!g.active&&Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)){ilInboxSwipe=null;return}
+  if(!g.active&&dx<-14&&Math.abs(dx)>Math.abs(dy)){g.active=true;try{g.row.setPointerCapture(e.pointerId)}catch(_){}}
+  if(g.active){g.dx=dx;g.row.classList.add('il-inbox-swiping');g.row.style.transform='translateX('+Math.max(-110,Math.min(0,dx))+'px)';if(e.cancelable)e.preventDefault()}
+ },{passive:false});
+ const finish=(e,cancelled)=>{
+  const g=ilInboxSwipe;if(!g||g.pointer!==e.pointerId)return;
+  ilInboxSwipe=null;g.row.classList.remove('il-inbox-swiping');g.row.style.transform='';
+  if(g.active){ilInboxSuppress={id:g.id,until:Date.now()+500};if(!cancelled&&g.dx<=-85)ilNoticeDelete(g.id)}
+ };
+ document.addEventListener('pointerup',e=>finish(e,false));
+ document.addEventListener('pointercancel',e=>finish(e,true));
+ document.addEventListener('click',e=>{
+  const row=e.target.closest?.('.il-inbox-entry');
+  if(row&&ilInboxSuppress&&row.dataset.noticeId===ilInboxSuppress.id&&Date.now()<ilInboxSuppress.until){e.preventDefault();e.stopImmediatePropagation();ilInboxSuppress=null}
+ },true);
+}
+
 function ilInboxOrderVisible(v){return v&&v.kind==='vak'&&!!proj(v.pid)&&(isStaff()||ilAssignedTo(v,AUTH.id))}
 async function ilInboxOpen(id){
  const st=ilNoticeState(),r=st.rows.find(x=>String(x.id)===String(id));if(!r)return;
