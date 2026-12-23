@@ -452,3 +452,11 @@ button,.btn,.chip{max-width:100%}
 @media(pointer:coarse){.il-inbox-row-delete{width:44px;height:44px}}
 @media(max-width:480px){.il-inbox-surface{padding:10px 9px;gap:6px}.il-inbox-seen{margin-left:0}}
 @media(prefers-reduced-motion:reduce){.il-inbox-surface{transition:none}}
+
+/* Pull-to-refresh: unobtrusive until a vertical gesture begins. */
+html{overscroll-behavior-y:none}
+#ptr{position:fixed;z-index:40;left:50%;top:calc(env(safe-area-inset-top,0px) + 7px);display:flex;align-items:center;gap:8px;padding:9px 14px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--mut);box-shadow:0 4px 16px #151D281A;font:600 12px Inter,system-ui,sans-serif;white-space:nowrap;pointer-events:none;opacity:0;transform:translate(-50%,-75px);transition:opacity .15s,transform .15s}
+#ptr.visible{opacity:1;transform:translate(-50%,var(--il-pull,0px))}
+#ptr svg{width:18px;height:18px;transition:transform .15s}
+#ptr.ready{color:var(--orink)}#ptr.ready svg{transform:rotate(180deg)}
+@media(prefers-reduced-motion:reduce){#ptr,#ptr svg{transition:none}}

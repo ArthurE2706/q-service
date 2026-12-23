@@ -19,7 +19,6 @@ body.login{background:radial-gradient(1200px 600px at 50% -10%,#1d2a10 0,#0b0b0c
 .hright{display:flex;gap:8px;align-items:center;order:2}
 .hbtn{background:#1c201e;color:#fff;border:1px solid #2a302d;border-radius:999px;padding:8px 14px;font-size:14px;font-weight:600;cursor:pointer}
 .hbtn.light{background:#fff;color:var(--ink);border-color:var(--line)}
-#refr{font-size:17px;padding:8px 12px;transition:transform .25s}
 #nav{display:flex;gap:4px;order:3;width:100%;overflow-x:auto;scrollbar-width:none;margin:0 -4px;padding:0 4px}
 #nav::-webkit-scrollbar{display:none}
 #nav button{position:relative;flex:1 1 0;min-width:0;background:none;border:0;border-bottom:3px solid transparent;color:#aab3ad;padding:8px 2px 7px;font:600 11.5px Inter,system-ui,sans-serif;cursor:pointer;display:flex;flex-direction:column;gap:3px;align-items:center;white-space:nowrap}
@@ -350,7 +349,7 @@ input[type=text],input[type=password],input[type=search],input[type=date],textar
 .sg-catalog{margin:12px 0;border:1px solid var(--line);border-radius:12px;padding:10px}.sg-catalog summary{font-weight:700;cursor:pointer;padding:6px}.sg-list{max-height:420px;overflow:auto;overscroll-behavior:contain}.sg-row{display:flex;align-items:center;gap:7px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}.sg-row[hidden]{display:none!important}.sg-row input{width:53px;padding:6px;text-align:center;flex:none}.sg-img{width:38px;height:40px;object-fit:contain;flex:none}.sg-arrow,.sg-detour,.sg-speed,.sg-code{width:38px;min-width:38px;min-height:32px;display:inline-flex;align-items:center;justify-content:center;font-weight:750;font-size:12px;text-align:center}.sg-arrow{background:#08619c;color:#fff;border-radius:50%;height:38px;font-size:27px}.sg-detour{background:#f8a52a;color:#111;font-size:25px;border:1px solid #222;border-radius:4px}.sg-speed{border:4px solid #d40020;border-radius:50%;height:38px;background:white;font-size:15px;color:#111}.sg-code{border:1px solid var(--line);border-radius:5px;color:var(--mut);overflow-wrap:anywhere}.sg-selected{padding:10px;background:#f7f8f6;border-radius:10px;margin:10px 0}.sg-selected .sg-row:last-child{border:0}.il-text-options{display:grid;gap:7px;margin:6px 0 12px}.il-text-option{display:block;width:100%;text-align:left;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card,#fff);color:var(--ink);font:inherit;font-weight:600;cursor:pointer}.il-text-option.on{background:#e8f3d9;color:#263c17;border-color:#82b34d}.il-hour-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:6px 0 12px}.il-hour-grid .chip{width:100%;text-align:center;min-height:40px}.il-order-section{margin:14px 0;padding-top:12px;border-top:1px solid var(--line)}
 .il-address-search{display:flex;align-items:center;gap:8px}.il-address-search input{flex:1;min-width:0}.il-address-search button{flex:none}.il-address-results{display:grid;gap:6px;margin:6px 0}.il-address-results small{display:block;font-weight:400;white-space:normal}.il-address-results button{white-space:normal;overflow-wrap:anywhere}
 </style>
-<link rel="stylesheet" href="css/infralink.css?v=inbox-20261223-2">
+<link rel="stylesheet" href="css/infralink.css?v=refresh-20261223">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.svg">
 <meta name="apple-mobile-web-app-title" content="InfraLink">
@@ -369,11 +368,11 @@ input[type=text],input[type=password],input[type=search],input[type=date],textar
 <script src="js/qsdb.js"></script>
 <script src="js/il-fleet.js"></script>
 <link rel="stylesheet" href="css/il-nacalculatie.css">
-<script src="js/il-nacalculatie.js"></script>
+<script src="js/il-nacalculatie.js?v=refresh-20261223"></script>
 <script src="js/il-orders.js"></script>
 <script src="js/il-planning.js?v=3.3.37"></script>
 <script src="js/il-plan-smart.js"></script>
-<script src="js/il-work-sheets.js?v=inbox-20261223-2"></script>
+<script src="js/il-work-sheets.js?v=refresh-20261223"></script>
 <script src="js/il-push.js"></script>
 <script src="js/il-auth.js"></script>
 <script src="js/il-invitations.js"></script>
@@ -383,7 +382,7 @@ input[type=text],input[type=password],input[type=search],input[type=date],textar
   <div class="hwrap">
     <a class="brand" id="brand" onclick="goHome()"></a>
     <nav id="nav" aria-label="Hoofdnavigatie"></nav>
-    <div class="hright"><button class="hbtn il-search" id="ilsearch" type="button" aria-label="Zoek projecten en opdrachten" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg><span>Zoeken</span></button><button class="hbtn" id="refr" aria-label="Vernieuwen" onclick="hardRefresh()">↻</button><button class="hbtn" id="gear" aria-label="Instellingen">⚙︎ Instellingen</button></div>
+    <div class="hright"><button class="hbtn il-search" id="ilsearch" type="button" aria-label="Zoek projecten en opdrachten" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg><span>Zoeken</span></button><button class="hbtn" id="gear" aria-label="Instellingen">⚙︎ Instellingen</button></div>
   </div>
 </div>
 <div class="pagehead" id="pagehead"><button class="hbtn light" id="back" style="display:none">‹ Terug</button><h1 id="title"></h1></div>
@@ -640,6 +639,32 @@ function subscribeData(){
 
 /* ============ Navigatie ============ */
 let V={tab:'todo',pid:null,ptab:'a',selT:{},route:null,back:false};
+/* InfraLink refresh view persistence */
+const IL_VIEW_KEY='il-refresh-view-v1';
+const IL_VIEW_FIELDS=['tab','pid','psection','ptab','ilWorkFilter','ilInboxFilter','ilPlanMode','ilPlanDate','ilPlanPerson','ilPlanFocus','ilSitePlanOffset','plw','pld','ilFleetView','ilFleetWeek','ncTab','ilAction'];
+function ilViewSnapshot(view,owner,role){
+ const out={owner,role,view:{}};
+ for(const k of IL_VIEW_FIELDS){const x=view[k];if(x===null||typeof x==='boolean'||typeof x==='number'&&Number.isFinite(x)||typeof x==='string'&&x.length<=250)out.view[k]=x}
+ return out;
+}
+function ilViewAllowed(saved,owner,role,tabs){
+ if(!saved||saved.owner!==owner||saved.role!==role||!saved.view||!tabs.includes(saved.view.tab))return null;
+ if(saved.view.tab==='project'&&(typeof saved.view.pid!=='string'||!saved.view.pid))return null;
+ return ilViewSnapshot(saved.view,owner,role).view;
+}
+function ilRememberView(){
+ if(AUTH.state!=='ok'||!AUTH.id||IL_RECOVERY_UID||IL_INVITE_TOKEN)return;
+ try{sessionStorage.setItem(IL_VIEW_KEY,JSON.stringify(ilViewSnapshot(V,AUTH.id,AUTH.role)))}catch(_){}
+}
+function ilRestoreView(){
+ let saved=null;try{saved=JSON.parse(sessionStorage.getItem(IL_VIEW_KEY)||'null')}catch(_){}
+ const tabs=ilNavigation(AUTH.role,hasPlan()).map(x=>x[0]);if(!isUitv())tabs.push('project');
+ const next=ilViewAllowed(saved,AUTH.id,AUTH.role,tabs);
+ if(!next)return false;
+ Object.assign(V,next);return true;
+}
+/* InfraLink refresh view persistence end */
+
 function go(tab,pid=null,actionKey=null){IL_SCROLL_SCREEN='';if(tab==='action')V.ilAction=actionKey;if(tab==='project'&&(V.tab!=='project'||V.pid!==pid)){V.psection='tasks';V.ptab='all'}V.tab=tab;V.pid=pid;if(pid)V.ptab=V.ptab||'a';render();scrollTo(0,0)}
 $('#back').onclick=()=>go('projects');
 $('#gear').onclick=()=>settings();
@@ -710,7 +735,9 @@ function render(){
   const due=PL||U0?myPlan(true).filter(x=>x.d&&x.d<=todayISO()&&!x.done).length:0;
   const NAV=ilNavigation(AUTH.role,PL,{todo:openTasks().length,planning:due,home:due,beheer:B?pendingN():0,inbox:ilNoticeCount()});
   const okTabs=NAV.map(x=>x[0]);if(!U0)okTabs.push('project');
-  if(!okTabs.includes(V.tab))V.tab=NAV[0][0];
+  if(!okTabs.includes(V.tab)){V.tab=NAV[0][0];V.pid=null}
+  if(V.tab==='project'&&!proj(V.pid)&&IL_ACTION_DATA.projects==='ready'){V.tab=okTabs.includes('projects')?'projects':NAV[0][0];V.pid=null}
+  ilRememberView();
   document.body.dataset.screen=V.tab;
   const compact=ilCompactNav(NAV,AUTH.role),moreKeys=new Set(compact.more.map(x=>x[0]));IL_NAV_MORE=compact.more;
   $('#nav').innerHTML=NAV.map(([k,i,l,c])=>{const active=V.tab===k||(V.tab==='project'&&k==='projects');return `<button class="${active?'on ':''}${moreKeys.has(k)?'il-nav-secondary':''}" ${active?'aria-current="page"':''} onclick="go('${k}')"><span>${i}</span><span class="il-nav-label">${l}</span>${c?`<i class="cnt">${c}</i>`:''}</button>`}).join('')+(compact.more.length?`<button class="il-nav-more ${moreKeys.has(V.tab)?'on':''}" aria-label="Meer functies" onclick="ilMoreMenu()"><span aria-hidden="true">⋯</span><span class="il-nav-label">Meer</span>${compact.more.some(x=>x[3])?'<i class="cnt">!</i>':''}</button>`:'');
@@ -1099,7 +1126,7 @@ function opsFinancialCard(list){
   const st=opsFinanceState();
   if(st.state!=='ready')return `<div class="card"><b>Uitgebreide nacalculatie</b><div class="mut" style="margin-top:6px">${st.state==='loading'?'Kostengegevens laden…':'Materiaal, machine, transport, overige kosten en omzet.'}</div>${st.state==='error'?opsFinanceMessage():''}<button class="btn sec big" style="margin-top:10px" onclick="opsFinanceRefresh()" ${st.state==='loading'?'disabled':''}>Kostengegevens laden</button></div>`;
   const data=opsFinanceRows(list),total=data.reduce((a,x)=>a+x.c.known,0),extra=data.reduce((a,x)=>a+x.c.extra,0),complete=data.filter(x=>x.c.result!==null);
-  return `<div class="card"><div class="row"><b class="col">Uitgebreide nacalculatie</b><button class="btn sec sm" onclick="opsFinanceRefresh()">Vernieuwen</button></div><div class="mut">Alleen opdrachten met aanvullende kosten. Ontbrekende posten worden niet als volledig resultaat beschouwd.</div><div class="qs-meta"><div><span>Geregistreerde kosten</span><b>${eur(total)}</b></div><div><span>Extra kosten</span><b>${eur(extra)}</b></div><div><span>Volledige resultaten</span><b>${complete.length}/${data.length}</b></div><div><span>Resultaat (volledige dossiers)</span><b>${complete.length?eur(complete.reduce((a,x)=>a+x.c.result,0)):'—'}</b></div></div>${data.map(({p,v,c})=>`<div class="row" style="margin-top:8px"><div class="col"><b>${esc(p.naam)}</b><div class="mut">${esc(v.taak)} · ${c.complete?'Kosten volledig':'Kosten onvolledig'} · ${v.qsTarief!=null?'Vast tarief':'Actueel tarief'}</div></div><div><b>${eur(c.known)}</b><div class="mut">${c.result===null?'Resultaat —':eur(c.result)}</div></div><button class="btn sec sm" onclick="opsCostEdit('${v.id}')">✎</button></div>`).join('')||'<div class="mut">Voeg materiaal, machines, transport en omzet toe via de opdrachtkaart.</div>'}${data.length?'<button class="btn sec big" style="margin-top:12px" onclick="opsFinanceCsv()">Uitgebreide CSV exporteren</button>':''}</div>`;
+  return `<div class="card"><div class="row"><b class="col">Uitgebreide nacalculatie</b></div><div class="mut">Alleen opdrachten met aanvullende kosten. Ontbrekende posten worden niet als volledig resultaat beschouwd.</div><div class="qs-meta"><div><span>Geregistreerde kosten</span><b>${eur(total)}</b></div><div><span>Extra kosten</span><b>${eur(extra)}</b></div><div><span>Volledige resultaten</span><b>${complete.length}/${data.length}</b></div><div><span>Resultaat (volledige dossiers)</span><b>${complete.length?eur(complete.reduce((a,x)=>a+x.c.result,0)):'—'}</b></div></div>${data.map(({p,v,c})=>`<div class="row" style="margin-top:8px"><div class="col"><b>${esc(p.naam)}</b><div class="mut">${esc(v.taak)} · ${c.complete?'Kosten volledig':'Kosten onvolledig'} · ${v.qsTarief!=null?'Vast tarief':'Actueel tarief'}</div></div><div><b>${eur(c.known)}</b><div class="mut">${c.result===null?'Resultaat —':eur(c.result)}</div></div><button class="btn sec sm" onclick="opsCostEdit('${v.id}')">✎</button></div>`).join('')||'<div class="mut">Voeg materiaal, machines, transport en omzet toe via de opdrachtkaart.</div>'}${data.length?'<button class="btn sec big" style="margin-top:12px" onclick="opsFinanceCsv()">Uitgebreide CSV exporteren</button>':''}</div>`;
 }
 function opsFinanceCsv(){
   if(!opsFinanceOwner())return;
@@ -1297,7 +1324,7 @@ function qsPlanItems(){if(!isBeheer())return RAW.items.filter(ilProjectVisible);
 function qsPlanItem(id){return qsPlanItems().find(v=>v.id===id)}
 function qsPlanBase(v){return {...planExpected(v),volg:v.volg??null,qsHold:v.qsHold??null,terugOp:v.terugOp??null,qsReplanRequested:v.qsReplanRequested??null,qsDesiredDate:v.qsDesiredDate??null}}
 async function qsPlanLoad(force=false){if(!isBeheer())return;const st=qsPlanState();if(st.busy||st.state==='loading'||(!force&&st.state!=='idle'))return;st.state='loading';try{const data=[];let last=null;for(;;){let q=SB.from('qs_plan_drafts').select('item_id,action,patch,expected,revision').order('item_id',{ascending:true}).limit(250);if(last)q=q.gt('item_id',last);const result=await q;if(result.error||!Array.isArray(result.data))throw result.error||Error('Concept onvolledig');data.push(...result.data);if(result.data.length<250)break;const next=result.data[result.data.length-1].item_id;if(!next||next===last)throw Error('Concept onvolledig');last=next;if(data.length>10000)throw Error('Te veel conceptwijzigingen');}if(qsPlanState()!==st)return;st.rows=new Map(data.map(d=>[d.item_id,d]));st.state='ready';st.err=''}catch(e){if(qsPlanState()===st){st.state='error';st.err='Conceptplanning niet beschikbaar. Voer supabase/qs-planning-2.7.sql uit of vernieuw de verbinding.'}}finally{if(qsPlanState()===st)softRender()}}
-function qsPlanBanner(){const st=qsPlanState();if(!isBeheer())return '';if(st.state==='idle')setTimeout(()=>qsPlanLoad(),0);const n=st.rows.size;return '<div class="card il-plan-statusbar"><div class="row"><div class="col"><b>'+(st.state==='loading'?'Planning laden…':st.state==='error'?'Planning niet beschikbaar':n?n+' wijzigingen nog niet verstuurd':'Planning bijgewerkt')+'</b><div class="mut">'+(st.state==='error'?esc(st.err):n?'Automatisch als concept bewaard':'Geen wijzigingen om te versturen')+'</div></div><button class="btn sec sm" '+(st.busy?'disabled':'')+' onclick="qsPlanLoad(true)">Vernieuwen</button></div>'+(n?'<button class="btn sec sm" onclick="qsDraftReview()">Wijzigingen bekijken</button>':'')+(V.tab!=='planning'&&n?'<button class="btn ok sm" onclick="qsPublishPlan()">Planning versturen</button>':'')+'</div>'}
+function qsPlanBanner(){const st=qsPlanState();if(!isBeheer())return '';if(st.state==='idle')setTimeout(()=>qsPlanLoad(),0);const n=st.rows.size;return '<div class="card il-plan-statusbar"><div class="row"><div class="col"><b>'+(st.state==='loading'?'Planning laden…':st.state==='error'?'Planning niet beschikbaar':n?n+' wijzigingen nog niet verstuurd':'Planning bijgewerkt')+'</b><div class="mut">'+(st.state==='error'?esc(st.err):n?'Automatisch als concept bewaard':'Geen wijzigingen om te versturen')+'</div></div></div>'+(n?'<button class="btn sec sm" onclick="qsDraftReview()">Wijzigingen bekijken</button>':'')+(V.tab!=='planning'&&n?'<button class="btn ok sm" onclick="qsPublishPlan()">Planning versturen</button>':'')+'</div>'}
 function ilPlanBottomBar(st){const n=st.rows.size,disabled=st.state!=='ready'||st.busy||!n;return '<div class="il-plan-bottom"><div class="mut">'+n+' wijziging(en) · '+(n?'Nog niet verstuurd':'Geen wijzigingen')+'</div><div class="row"><button class="btn sec col" '+(disabled?'disabled':'')+' onclick="ilPlanSaveConcept()">Concept opslaan</button><button class="btn ok col" '+(disabled?'disabled':'')+' onclick="qsPublishPlan()">Planning versturen</button></div></div>'}
 async function ilPlanSaveConcept(){const st=qsPlanState();if(!isBeheer()||st.busy||st.state!=='ready')return;await qsPlanLoad(true);if(st===qsPlanState()&&st.state==='ready')toast('Concept opgeslagen. Uitvoerders zien nog de laatst verstuurde planning.');else toast('Opslag niet bevestigd. Controleer de verbinding.')}
 
@@ -1892,9 +1919,9 @@ function pdHtml(pid){
   if(!pdCanRead(pid))return '<div class="mut">Projectdocumenten zijn beschikbaar voor de leiding en toegewezen uitvoerders.</div>';
   const st=pdState(),r=st.rows.get(pid)||{state:'idle',files:[]},busy=st.busy.has(pid),arg=pdArg(pid);
   const old=proj(pid)?.qsDocLink;
-  return `<div class="card"><div class="row"><div class="col"><b>Algemene projectdocumenten</b><div class="mut">Eén keer uploaden, gebruiken bij alle opdrachten van deze werf.</div></div><button class="btn sec sm" onclick="pdLoad(${arg})" ${r.state==='loading'||busy?'disabled':''}>Vernieuwen</button></div>${isStaff()?`<button class="btn big" style="margin-top:12px" onclick="pdUploadForm(${arg})" ${busy||r.state==='loading'?'disabled':''}>＋ Documenten uploaden</button>`:''}${old&&opsSafeLink(old)?`<div style="margin-top:8px"><a class="btn sec sm" href="${esc(opsSafeLink(old))}" target="_blank" rel="noopener noreferrer">Bestaande projectlink</a></div>`:''}${r.state==='loading'?'<p class="mut">Documenten laden…</p>':r.state==='error'?'<p class="mut">Documenten niet beschikbaar. Controleer verbinding en toegang. Indien de module nog niet geïnstalleerd is: laat supabase/qs-project-docs.sql uitvoeren.</p>':r.state==='idle'?'<p class="mut">Vernieuw om documenten te laden.</p>':r.files.length?`<div style="margin-top:12px">${r.files.map(f=>`<div class="qs-doc-row"><div class="col"><b>${esc(pdDisplay(f.name))}</b><div class="mut">${esc(pdCategory(f.name))} · ${f.created_at?esc(fmtD(new Date(f.created_at).getTime())):'Datum onbekend'}${Number.isFinite(f.metadata?.size)?' · '+(f.metadata.size/1048576).toFixed(2)+' MB':''}</div></div><button class="btn sec sm" onclick="pdDownload(${arg},${pdArg(f.name)})">Download</button>${isStaff()?`<button class="btn danger sm" onclick="pdRemove(${arg},${pdArg(f.name)})" aria-label="Document verwijderen" ${busy?'disabled':''}>🗑</button>`:''}</div>`).join('')}</div>`:'<div class="empty">Nog geen documenten geüpload.</div>'}</div>`;
+  return `<div class="card"><div class="row"><div class="col"><b>Algemene projectdocumenten</b><div class="mut">Eén keer uploaden, gebruiken bij alle opdrachten van deze werf.</div></div></div>${isStaff()?`<button class="btn big" style="margin-top:12px" onclick="pdUploadForm(${arg})" ${busy||r.state==='loading'?'disabled':''}>＋ Documenten uploaden</button>`:''}${old&&opsSafeLink(old)?`<div style="margin-top:8px"><a class="btn sec sm" href="${esc(opsSafeLink(old))}" target="_blank" rel="noopener noreferrer">Bestaande projectlink</a></div>`:''}${r.state==='loading'?'<p class="mut">Documenten laden…</p>':r.state==='error'?'<p class="mut">Documenten niet beschikbaar. Controleer verbinding en toegang. Indien de module nog niet geïnstalleerd is: laat supabase/qs-project-docs.sql uitvoeren.</p>':r.state==='idle'?'<p class="mut">Documenten laden…</p>':r.files.length?`<div style="margin-top:12px">${r.files.map(f=>`<div class="qs-doc-row"><div class="col"><b>${esc(pdDisplay(f.name))}</b><div class="mut">${esc(pdCategory(f.name))} · ${f.created_at?esc(fmtD(new Date(f.created_at).getTime())):'Datum onbekend'}${Number.isFinite(f.metadata?.size)?' · '+(f.metadata.size/1048576).toFixed(2)+' MB':''}</div></div><button class="btn sec sm" onclick="pdDownload(${arg},${pdArg(f.name)})">Download</button>${isStaff()?`<button class="btn danger sm" onclick="pdRemove(${arg},${pdArg(f.name)})" aria-label="Document verwijderen" ${busy?'disabled':''}>🗑</button>`:''}</div>`).join('')}</div>`:'<div class="empty">Nog geen documenten geüpload.</div>'}</div>`;
 }
-function pdPanel(pid){return `<div data-qs-doc-panel="${esc(pid)}">${pdHtml(pid)}</div>`}
+function pdPanel(pid){if(pdCanRead(pid)&&!pdState().rows.has(pid))queueMicrotask(()=>{if(AUTH.state==='ok'&&V.tab==='project'&&V.pid===pid&&V.psection==='docs'&&!pdState().rows.has(pid))pdLoad(pid)});return `<div data-qs-doc-panel="${esc(pid)}">${pdHtml(pid)}</div>`}
 function pdRefresh(pid){for(const e of document.querySelectorAll('[data-qs-doc-panel]'))if(e.dataset.qsDocPanel===pid)e.innerHTML=pdHtml(pid)}
 async function pdLoad(pid){
   if(!pdCanRead(pid))return;
@@ -1943,7 +1970,7 @@ async function pdRemove(pid,name){
 function pdSelect(section){V.psection=section;render();if(section==='docs')pdLoad(V.pid)}
 
 function vProject(){
-  const p=proj(V.pid);if(!p)return '<div class="empty">Project niet gevonden</div>';
+  const p=proj(V.pid);if(!p)return '<div class="empty">'+(IL_ACTION_DATA.projects==='loading'?'Project laden…':'Project niet gevonden')+'</div>';
   const U=isUitv(),staff=isStaff(),section=V.psection||'tasks',tasks=projectWork(p),W=WERK.filter(w=>U?(w.uitv&&(!w.hide0||w.n(p))):w.n(p)>0);
   const total=tasks.length,done=tasks.filter(v=>v.gedaan).length,open=total-done,pct=total?Math.round(done/total*100):0;
   let h=`<div class="card qs-project-head"><div class="row"><div class="col"><b>${esc(p.naam)}</b><div class="mut">${p.status==='klaar'?'Afgesloten':'Actief project'} · ${fmtD(p.datum)}</div></div>${staff?(p.status==='klaar'?`<button class="btn sec sm" onclick="reopen('${p.id}')">Heropenen</button>`:`<button class="btn ok sm" onclick="confirmFinish('${p.id}')">✔ Project afronden</button>`):''}</div>${staff?`<div class="qs-project-stats"><div><b>${total}</b><span>Opdrachten</span></div><div><b>${open}</b><span>Openstaand</span></div><div><b>${tasks.filter(v=>v.gedaan&&v.qsReviewOp).length}</b><span>Goedgekeurd</span></div></div><div class="row"><span class="mut col">Uitvoeringsvoortgang</span><b>${pct}%</b></div><div class="bar" style="margin-top:7px"><i role="progressbar" aria-label="Projectvoortgang" aria-valuenow="${pct}" style="width:${pct}%"></i></div>${p.status==='klaar'&&open?'<p style="color:var(--rd)">Afgesloten project met open werk. Heropen het project om dit te corrigeren.</p>':''}`:''}</div>`;
@@ -2409,7 +2436,7 @@ function computeAuth(){
   if(me&&me.status==='approved'){AUTH.state='ok';AUTH.role=me.role==='medewerker'?'werfleider':(me.role||'uitvoerder')}
   else{AUTH.state='none';AUTH.role=null}
   if(AUTH.state==='ok'){
-    if(!routed){routed=true;setTimeout(()=>{if(!IL_RECOVERY_UID&&ilAuthMode()!=='link')askTelNew()},1500);V.tab=isWerf()?'projects':isBeheer()?'dash':'home';const h=location.hash.match(/^#project-(.+)$/);if(isLid()&&h){V.tab='project';V.pid=h[1];V.ptab='a'}}
+    if(!routed){routed=true;setTimeout(()=>{if(!IL_RECOVERY_UID&&ilAuthMode()!=='link')askTelNew()},1500);V.tab=isWerf()?'projects':isBeheer()?'dash':'home';V.pid=null;const h=location.hash.match(/^#project-(.+)$/),reload=performance.getEntriesByType?.('navigation')?.[0]?.type==='reload';if(h&&!reload&&!isUitv()){V.tab='project';V.pid=h[1];V.ptab='a'}else if(!ilRestoreView()&&h&&!isUitv()){V.tab='project';V.pid=h[1];V.ptab='a'}}
     subscribeData();
   }else{subKey=null;unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];RAW.projects=[];RAW.items=[];RAW.archived=[];rebuild()}
 }
@@ -2433,6 +2460,7 @@ async function startSession(sess){
 }
 function resetSession(switching=false){
   closeModal();IL_ORDER=null;IL_CORE=null;IL_SIGNAL=null;ROSTER=null;rosterAt=0;PDOC={owner:null,rows:new Map(),busy:new Set()};QFIN={owner:null,state:'idle',rows:new Map()};if(!switching)IL_RECOVERY_UID=null;
+  try{sessionStorage.removeItem(IL_VIEW_KEY)}catch(_){}
   sessionUid=null;routed=false;lastMembers='';subKey=null;
   [...unsubs,unMembers].forEach(u=>{try{u&&u()}catch(e){}});unsubs=[];unMembers=null;
   if(AUTH.close){try{AUTH.close()}catch(e){}}
@@ -2557,12 +2585,50 @@ async function fillNames(){
 /* ============ Start ============ */
 load().then(()=>{render();initAuth()});
 
-/* Vernieuwen: knop ↻ bovenaan en naar beneden trekken bovenaan de pagina */
-function hardRefresh(){const r=$('#refr');if(r)r.style.transform='rotate(360deg)';toast('Vernieuwen…');setTimeout(()=>location.reload(),250)}
-(function(){let y0=null,pulled=0;const ind=document.createElement('div');ind.id='ptr';ind.textContent='↻ Loslaten om te vernieuwen';ind.style.cssText='position:fixed;top:0;left:50%;transform:translate(-50%,-60px);background:var(--blk);color:var(--or);padding:8px 16px;border-radius:999px;font-weight:700;font-size:14px;z-index:40;transition:transform .15s;pointer-events:none';document.body.appendChild(ind);
-  addEventListener('touchstart',e=>{y0=(window.scrollY<=0&&!$('#overlay').innerHTML&&e.touches.length===1)?e.touches[0].clientY:null;pulled=0},{passive:true});
-  addEventListener('touchmove',e=>{if(y0==null)return;pulled=e.touches[0].clientY-y0;if(window.scrollY>0){y0=null;pulled=0}const d=Math.max(0,Math.min(pulled,130));ind.style.transform=`translate(-50%,${d>20?Math.min(d-40,60):-60}px)`;ind.textContent=pulled>110?'↻ Loslaten om te vernieuwen':'↓ Trek verder om te vernieuwen'},{passive:true});
-  addEventListener('touchend',()=>{if(y0!=null&&pulled>110)hardRefresh();ind.style.transform='translate(-50%,-60px)';y0=null;pulled=0},{passive:true});
+/* Pull-to-refresh, without leaving the current view. */
+let IL_REFRESHING=false;
+function hardRefresh(){
+ if(IL_REFRESHING||AUTH.state!=='ok'||$('#overlay').innerHTML)return;
+ if(!navigator.onLine){toast('Geen internetverbinding');return}
+ IL_REFRESHING=true;ilRememberView();location.reload();
+}
+addEventListener('pagehide',ilRememberView);
+(function(){
+ let gesture=null;
+ const ind=document.createElement('div');ind.id='ptr';ind.setAttribute('role','status');ind.setAttribute('aria-live','polite');
+ ind.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.2 6M20 4v7h-7"/></svg><span></span>';
+ document.body.appendChild(ind);const label=ind.querySelector('span');
+ const atTop=()=>Math.max(0,window.scrollY,document.scrollingElement?.scrollTop||0)<=1;
+ function innerScroll(target){
+  for(let el=target;el&&el!==document.body;el=el.parentElement){
+   if(el.scrollHeight>el.clientHeight+2&&/auto|scroll/.test(getComputedStyle(el).overflowY))return true;
+  }return false;
+ }
+ function reset(){gesture=null;ind.classList.remove('visible','ready');ind.style.removeProperty('--il-pull')}
+ addEventListener('touchstart',e=>{
+  reset();
+  if(IL_REFRESHING||AUTH.state!=='ok'||$('#overlay').innerHTML||!atTop()||e.touches.length!==1)return;
+  const target=e.target;
+  if(!target.closest?.('#main,.pagehead')||target.closest('input,textarea,select,[contenteditable="true"],[draggable="true"],.il-inbox-revealed')||innerScroll(target))return;
+  const p=e.touches[0];gesture={x:p.clientX,y:p.clientY,dy:0,active:false};
+ },{passive:true});
+ addEventListener('touchmove',e=>{
+  if(!gesture)return;
+  if(e.touches.length!==1||$('#overlay').innerHTML||!atTop()){reset();return}
+  const p=e.touches[0],dx=p.clientX-gesture.x,dy=p.clientY-gesture.y;
+  if(!gesture.active){
+   if(Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy)||dy<-12){reset();return}
+   if(dy<12||dy<Math.abs(dx)*1.3)return;
+   gesture.active=true;
+  }
+  gesture.dy=dy;if(e.cancelable)e.preventDefault();
+  const ready=dy>=100;
+  ind.classList.toggle('visible',dy>15);ind.classList.toggle('ready',ready);
+  ind.style.setProperty('--il-pull',Math.min(65,Math.max(0,dy*.58))+'px');
+  label.textContent=ready?'Loslaten om te vernieuwen':'Trek omlaag om te vernieuwen';
+ },{passive:false});
+ addEventListener('touchend',()=>{const ready=gesture?.active&&gesture.dy>=100;reset();if(ready)hardRefresh()},{passive:true});
+ addEventListener('touchcancel',reset,{passive:true});
 })();
 
 /* Strakke lijn-iconen in plaats van emoji */
